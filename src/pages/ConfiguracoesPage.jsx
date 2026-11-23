@@ -13,7 +13,6 @@ export default function ConfiguracoesPage() {
   const activeTab = useDash(s => s.configActiveTab);
   const setConfigTab = useDash(s => s.setConfigTab);
   const goTo = useDash(s => s.goTo);
-  
   const data = useDash(s => s.data);
   const configData = useDash(s => s.configData);
   const openModal = useDash(s => s.openModal);
@@ -21,7 +20,6 @@ export default function ConfiguracoesPage() {
   const selectedItems = useDash(s => s.selectedItems);
   const toggleSelect = useDash(s => s.toggleSelect);
   const selectAll = useDash(s => s.selectAll);
-  
   // Custom methods
   const resetSystem = useDash(s => s.resetSystem);
   const exportData = useDash(s => s.exportData);
@@ -33,7 +31,6 @@ export default function ConfiguracoesPage() {
   const setZoom = useDash(s => s.setZoom);
   const signOut = useDash(s => s.signOut);
   const resetSetup = useDash(s => s.resetSetup);
-  
   const addNicho = useDash(s => s.addNicho);
   const delNicho = useDash(s => s.delNicho);
   const addCatPessoal = useDash(s => s.addCatPessoal);
@@ -103,7 +100,6 @@ export default function ConfiguracoesPage() {
   });
   const [showPropostaModal, setShowPropostaModal] = useState(false);
   const [propostaData, setPropostaData] = useState({ cliente: '', clienteDoc: '', descricao: '', tipoProjeto: '', prazo: '', valor: '', observacoes: '' });
-  
   const [legalModal, setLegalModal] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -205,7 +201,6 @@ export default function ConfiguracoesPage() {
         await setDoc(uDoc('settings', 'main'), aiPayload, { merge: true });
         useDash.setState(s => ({ configData: { ...s.configData, ...aiPayload } }));
       }
-      
       const empresaChanged = Object.keys(tempEmpresa).some(k => tempEmpresa[k] !== (configData[k] || ''));
       if (empresaChanged) {
         await saveEmpresaData(tempEmpresa);
@@ -271,7 +266,7 @@ export default function ConfiguracoesPage() {
 
   const adminTab = { id: 'cfg-admin', label: 'Painel Admin', icon: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></> };
 
-  const tagStyle = { background: 'var(--bg3)', padding: '4px 8px', borderRadius: 4, fontSize: 12, border: '1px solid var(--border)', display: 'inline-flex', alignItems: 'center', gap: 6 };
+  const tagStyle = { background: 'var(--surface-control)', padding: '4px 11px', borderRadius: 999, fontSize: 12, border: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 };
 
   return (
     <div>
@@ -294,7 +289,6 @@ export default function ConfiguracoesPage() {
       </div>
 
       <div style={{ display: 'flex', gap: 24, alignItems: 'flex-start', minHeight: '75vh' }}>
-        
         {/* Sidebar Tabs — desktop only */}
         <div className="settings-tabs">
           <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 12, paddingLeft: 14 }}>Menu</div>
@@ -327,24 +321,15 @@ export default function ConfiguracoesPage() {
 
           {/* === 1. CONTA === */}
           {currentTab === 'cfg-conta' && (
-            <div className="settings-card">
-              <div className="settings-card-header">
-                <div className="settings-card-title">Minha Conta</div>
-                <div className="settings-card-desc">Gerencie suas informações de perfil, acesso e sessões.</div>
-              </div>
-              
-              <div className="settings-row" style={{ alignItems: 'center' }}>
+            <div className="account-layout">
+              <div className="settings-card account-identity">
                 <div className="settings-row-info">
                   <div className="settings-row-title">Identidade Visual</div>
                   <div className="settings-row-desc">Atualize sua foto de perfil (Máx 200kb).</div>
-                  <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <div className="account-photo-actions">
                     <button className="btn btn-sm btn-secondary" onClick={() => document.getElementById('config-photo-upload').click()}>Alterar Foto</button>
-                    
                     {profile.photoURL && (
-                      <button 
-                        className="btn btn-sm btn-secondary" 
-                        style={{ color: 'var(--red)', borderColor: 'rgba(255,0,0,0.2)' }} 
-                        onClick={async () => {
+                      <button                        className="btn btn-sm btn-secondary"                        style={{ color: 'var(--red)', borderColor: 'rgba(255,0,0,0.2)' }}                        onClick={async () => {
                           if (await showConfirm('Remover foto de perfil?', 'O arquivo sumirá do servidor e você usará o ícone padrão.')) {
                             removeProfilePhoto();
                           }
@@ -355,25 +340,18 @@ export default function ConfiguracoesPage() {
                     )}
 
                     {(currentUser?.photoURL || currentUser?.providerData?.some(p => p.providerId === 'google.com')) && (
-                      <button 
-                        className="btn btn-sm btn-secondary" 
-                        onClick={importGooglePhoto}
+                      <button                        className="btn btn-sm btn-secondary"                        onClick={importGooglePhoto}
                         title="Importar foto original da sua conta Google"
                       >
                         Importar do Google
                       </button>
                     )}
 
-                    <input 
-                      id="config-photo-upload" 
-                      type="file" 
-                      style={{ display: 'none' }} 
-                      accept=".png,.jpg,.jpeg,.webp,.avif"
+                    <input                      id="config-photo-upload"                      type="file"                      style={{ display: 'none' }}                      accept=".png,.jpg,.jpeg,.webp,.avif"
                       onChange={async (e) => {
                         const file = e.target.files[0];
                         if (!file) return;
                         if (file.size > 200 * 1024) return toast('Arquivo muito grande! Máximo 200kb.', 'error');
-                        
                         try {
                           const oldPath = profile.photoPath;
                           const ext = file.name.split('.').pop() || 'png';
@@ -393,26 +371,23 @@ export default function ConfiguracoesPage() {
                 </div>
                 <div>
                    {profile.photoURL ? (
-                    <img 
-                      src={profile.photoURL.includes('googleusercontent.com') ? profile.photoURL : `${profile.photoURL}${profile.photoURL.includes('?') ? '&' : '?'}_t=${profile.photoUpdated || 0}`} 
-                      alt="Avatar" 
-                      style={{ borderRadius: '50%', width: 64, height: 64, border: '2px solid var(--border)', objectFit: 'cover' }} 
-                    />
+                    <img                      src={profile.photoURL.includes('googleusercontent.com') ? profile.photoURL : `${profile.photoURL}${profile.photoURL.includes('?') ? '&' : '?'}_t=${profile.photoUpdated || 0}`}                      alt="Avatar"                      style={{ borderRadius: '50%', width: 64, height: 64, border: '2px solid var(--border)', objectFit: 'cover' }}                    />
                   ) : (
                     <img src={nonProfilePhoto} alt="Avatar" style={{ borderRadius: '50%', width: 64, height: 64, border: '2px solid var(--border)', objectFit: 'cover', background: 'var(--bg3)' }} />
                   )}
                 </div>
               </div>
 
+              <div className="settings-card account-details">
+              <div className="settings-card-header">
+                <div className="settings-card-title">Minha Conta</div>
+                <div className="settings-card-desc">Gerencie suas informações de perfil, acesso e sessões.</div>
+              </div>
               <div className="settings-row">
                 <div className="settings-row-info" style={{ flex: 1 }}>
                   <div className="settings-row-title">Nome de Exibição</div>
                   <div className="form-group" style={{ marginTop: 8, maxWidth: 400, display: 'flex', gap: 10 }}>
-                    <input 
-                      className="form-input" 
-                      value={tempName} 
-                      onChange={(e) => setTempName(e.target.value)} 
-                    />
+                    <input                      className="form-input"                      value={tempName}                      onChange={(e) => setTempName(e.target.value)}                    />
                   </div>
                 </div>
               </div>
@@ -428,8 +403,7 @@ export default function ConfiguracoesPage() {
                 <div className="settings-row-info">
                   <div className="settings-row-title">Segurança de Acesso</div>
                   <div className="settings-row-desc">
-                    {currentUser?.providerData?.some(p => p.providerId === 'password') 
-                      ? 'Gerencie sua senha de login interna do sistema.'
+                    {currentUser?.providerData?.some(p => p.providerId === 'password')                      ? 'Gerencie sua senha de login interna do sistema.'
                       : 'Sua conta está vinculada ao Google. A senha deve ser gerenciada no painel do Google.'}
                   </div>
                 </div>
@@ -452,7 +426,6 @@ export default function ConfiguracoesPage() {
                       </div>
                       <div style={{ fontSize: 24, fontWeight: 500, marginBottom: 8 }}>Membro Pro</div>
                       <div style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 24, maxWidth: 300 }}>Seu acesso é ilimitado até o momento. Todos os módulos desbloqueados.</div>
-                      
                       <div style={{ marginBottom: 8, display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
                         <span style={{ color: 'var(--text2)' }}>Uso de Espaço</span>
                         <span style={{ fontWeight: 500 }}>100% Livre</span>
@@ -469,8 +442,7 @@ export default function ConfiguracoesPage() {
 
               {/* Bloco recolhido no fim da aba: Sessões e Dispositivos */}
               <div style={{ marginTop: 28, borderTop: '1px solid var(--border)', paddingTop: 20 }}>
-                <div 
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', userSelect: 'none' }}
+                <div                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', userSelect: 'none' }}
                   onClick={() => setSessionsOpen(p => !p)}
                 >
                   <div>
@@ -496,7 +468,6 @@ export default function ConfiguracoesPage() {
                             const isWin = s.os === 'Windows';
                             const isApple = s.os === 'iOS' || s.os === 'macOS';
                             const isAndroid = s.os === 'Android';
-                            
                             return (
                               <tr key={s.id} style={{ opacity: s.isCurrent ? 1 : 0.8 }}>
                                 <td style={{ width: 44 }}>
@@ -528,6 +499,7 @@ export default function ConfiguracoesPage() {
                   </div>
                 )}
               </div>
+              </div>
             </div>
           )}
 
@@ -548,7 +520,6 @@ export default function ConfiguracoesPage() {
                   </svg>
                   Cartão de Consulta Rápida
                 </div>
-                
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
                   {[
                     { label: 'Razão / Fantasia', value: tempEmpresa.nomeEmpresa || configData.nomeEmpresa },
@@ -632,13 +603,11 @@ export default function ConfiguracoesPage() {
                         saveEmpresaData({ pdfLogo: null, pdfLogoBase64: null, pdfLogoPath: null, logoUpdated: Date.now() });
                       }}>Remover</button>
                     )}
-                    <input 
-                      id="config-logo-upload" type="file" style={{ display: 'none' }} accept=".png,.jpg,.jpeg,.webp"
+                    <input                      id="config-logo-upload" type="file" style={{ display: 'none' }} accept=".png,.jpg,.jpeg,.webp"
                       onChange={async (e) => {
                         const file = e.target.files[0];
                         if (!file) return;
                         if (file.size > 200 * 1024) return toast('Arquivo muito grande! Máximo 200kb.', 'error');
-                        
                         try {
                           toast('Enviando logo...', 'info');
                           const ext = file.name.split('.').pop() || 'png';
@@ -656,12 +625,10 @@ export default function ConfiguracoesPage() {
                             useDash.getState().uploadFile(renamedFile, 'logo'),
                             base64Promise
                           ]);
-                          
                           const oldPath = configData.pdfLogoPath;
                           if (oldPath && oldPath !== result.path) {
                             await useDash.getState().deleteFile(oldPath).catch(() => {});
                           }
-                          
                           await saveEmpresaData({ pdfLogo: result.url, pdfLogoBase64: base64, pdfLogoPath: result.path, logoUpdated: Date.now() });
                           toast('Logo atualizada!');
                         } catch (err) {
@@ -870,7 +837,6 @@ export default function ConfiguracoesPage() {
                     )}
                   </div>
                 </div>
-                
                 <div className="table-wrap">
                   <table>
                     <thead>
@@ -925,10 +891,7 @@ export default function ConfiguracoesPage() {
                       { id: 'pessoal', label: 'Pessoal', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{width: 18, height: 18}}><rect x="1" y="6" width="22" height="14" rx="2"/><path d="M1 10h22"/><path d="M7 15h2M11 15h4"/></svg> },
                       { id: 'uptime', label: 'Uptime', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{width: 18, height: 18}}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> },
                     ].map(mod => (
-                      <label 
-                        key={mod.id} 
-                        className={`module-card ${tempModules?.[mod.id] ? 'active' : ''}`} 
-                        style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px' }}
+                      <label                        key={mod.id}                        className={`module-card ${tempModules?.[mod.id] ? 'active' : ''}`}                        style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px' }}
                         onClick={() => {
                           setTempModules(prev => ({ ...prev, [mod.id]: !prev[mod.id] }));
                         }}
@@ -986,11 +949,7 @@ export default function ConfiguracoesPage() {
                   <div className="settings-row-desc">Alertas no sistema para tarefas e prazos próximos do vencimento.</div>
                 </div>
                 <label className="switch-label">
-                  <input 
-                    type="checkbox" 
-                    checked={tempNotifEnabled} 
-                    onChange={e => setTempNotifEnabled(e.target.checked)} 
-                  />
+                  <input                    type="checkbox"                    checked={tempNotifEnabled}                    onChange={e => setTempNotifEnabled(e.target.checked)}                  />
                   <span className="switch-slider"></span>
                 </label>
               </div>
@@ -1000,7 +959,12 @@ export default function ConfiguracoesPage() {
                 <div className="settings-row-info" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
                   <div>
                     <div className="settings-row-title" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span>✨ Inteligência Artificial (Leads & CRM)</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 14, height: 14 }}>
+                          <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3Z" />
+                        </svg>
+                        <span>Inteligência Artificial (Leads & CRM)</span>
+                      </span>
                       <span
                         title="Cota diária de chamadas de IA no servidor"
                         style={{
@@ -1186,7 +1150,12 @@ export default function ConfiguracoesPage() {
           {FEATURES.SAAS_ADMIN && currentTab === 'cfg-admin' && isAdmin && (
             <div className="settings-card">
               <div className="settings-card-header">
-                <div className="settings-card-title">🛡 Painel Administrativo</div>
+                <div className="settings-card-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 16, height: 16 }}>
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  </svg>
+                  <span>Painel Administrativo</span>
+                </div>
                 <div className="settings-card-desc">Ferramentas técnicas exclusivas para administradores do sistema.</div>
               </div>
               <AdminPanel />
@@ -1209,11 +1178,7 @@ export default function ConfiguracoesPage() {
         </div>
       </div>
 
-      <LegalModals 
-        show={!!legalModal} 
-        type={legalModal} 
-        onClose={() => setLegalModal(null)} 
-      />
+      <LegalModals        show={!!legalModal}        type={legalModal}        onClose={() => setLegalModal(null)}      />
       {/* PROPOSTA MODAL */}
       {showPropostaModal && (
         <div className="pv-overlay open" style={{ zIndex: 9999 }}>
@@ -1234,22 +1199,14 @@ export default function ConfiguracoesPage() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div className="form-group">
                   <label className="form-label">Valor do Projeto (R$)</label>
-                  <NumberStepper 
-                    value={propostaData.valor} 
-                    onChange={val => setPropostaData({ ...propostaData, valor: val })} 
-                    min={0}
+                  <NumberStepper                    value={propostaData.valor}                    onChange={val => setPropostaData({ ...propostaData, valor: val })}                    min={0}
                     step={50}
                   />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Prazo Estimado (Intervalo)</label>
-                  <input 
-                    type="text" 
-                    className="form-input" 
-                    placeholder="Ex: 15 a 20 dias úteis"
-                    value={propostaData.prazo} 
-                    onChange={e => setPropostaData({ ...propostaData, prazo: e.target.value })} 
-                  />
+                  <input                    type="text"                    className="form-input"                    placeholder="Ex: 15 a 20 dias úteis"
+                    value={propostaData.prazo}                    onChange={e => setPropostaData({ ...propostaData, prazo: e.target.value })}                  />
                 </div>
               </div>
               <div className="form-group"><label className="form-label">Escopo / Anotações</label><textarea className="form-textarea" rows="4" value={propostaData.observacoes} onChange={e => setPropostaData({ ...propostaData, observacoes: e.target.value })} placeholder="Descreva os serviços inclusos..."></textarea></div>

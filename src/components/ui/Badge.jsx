@@ -18,6 +18,7 @@ const STATUS_CONFIG = {
 
   // Projetos
   'Em andamento': { label: 'Em andamento', color: 'var(--blue)', bg: 'var(--blue-bg)' },
+  'Aguardando Aprovação': { label: 'Aguardando Aprovação', color: 'var(--purple)', bg: 'var(--purple-bg)' },
   'Aguardando cliente': { label: 'Aguardando cliente', color: 'var(--amber)', bg: 'var(--amber-bg)' },
   'Concluído': { label: 'Concluído', color: 'var(--green)', bg: 'var(--green-bg)' },
   'Pausado': { label: 'Pausado', color: 'var(--text3)', bg: 'var(--bg3)' },
@@ -37,6 +38,8 @@ const STATUS_CONFIG = {
   'Baixa': { label: 'Baixa', color: 'var(--text3)', bg: 'var(--bg3)' },
 
   // Uptime
+  'pending': { label: 'Pendente', color: 'var(--text3)', bg: 'var(--surface-control)' },
+  'paused': { label: 'Pausado', color: 'var(--amber)', bg: 'var(--amber-bg)' },
   'online': { label: 'Online', color: 'var(--green)', bg: 'var(--green-bg)' },
   'offline': { label: 'Offline', color: 'var(--red)', bg: 'var(--red-bg)' },
 
@@ -100,9 +103,9 @@ export const Badge = forwardRef(function Badge(
         background: cfg.bg,
         color: cfg.color,
         fontSize: isSmall ? 11 : 12,
-        fontWeight: 600,
+        fontWeight: 500,
         letterSpacing: 'normal',
-        border: `1px solid color-mix(in srgb, ${cfg.color} 22%, transparent)`,
+        border: 'none',
         cursor: clickable ? 'pointer' : 'default',
         userSelect: 'none',
         lineHeight: 1.3,

@@ -1,16 +1,14 @@
-﻿.projetos-page { min-width: 0; padding-bottom: 76px; }
+.projetos-page { min-width: 0; padding-bottom: 76px; }
 .projetos-header { gap: 24px; margin-bottom: 26px; }
 .projetos-eyebrow { color: var(--text3); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
-.projetos-page .page-title { margin: 0; font-size: 34px; font-weight: 600; letter-spacing: -.04em; line-height: 1.15; }
 .projetos-description { margin: 8px 0 0; font-size: 13px; color: var(--text2); }
-.projetos-page .btn { border-radius: var(--radius-pill); min-height: 38px; }
 .projetos-page .btn-primary { background: var(--color-accent); color: var(--on-accent); border-color: var(--color-accent); }
 body.light .projetos-page .btn-primary { color: var(--on-accent); }
 .projetos-workspace { background: var(--surface-glass); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 20px; min-width: 0; box-shadow: var(--shadow-card); }
 .projetos-toolbar-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
 .projetos-toolbar-heading h2 { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; margin: 0; }
 .projetos-toolbar-heading > span { color: var(--text3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.projetos-count { background: var(--bg4); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 3px 9px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.projetos-count { background: var(--bg4); border: none; border-radius: var(--radius-pill); padding: 3px 9px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .projetos-page .projetos-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
 .projetos-filters .search-wrap { grid-column: 1 / 4; max-width: none; min-width: 0; width: 100%; }
 .projetos-filters .search-wrap input { width: 100%; height: 42px; border-radius: var(--radius-pill); background: var(--surface-control); }
@@ -49,7 +47,7 @@ body.light .projetos-page .btn-primary { color: var(--on-accent); }
 .projetos-actions-menu .row-btn { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; height: 38px; padding: 0 12px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text2); font: inherit; font-size: 13px; cursor: pointer; }
 .projetos-actions-menu .row-btn:hover, .projetos-actions-menu .row-btn:focus-visible { background: var(--bg4); color: var(--text); }
 .projetos-actions-menu .del { color: var(--red); }
-.projetos-page :focus-visible, .projetos-actions-menu :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.projetos-page :is(button, a, select, textarea):focus-visible, .projetos-actions-menu :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .projetos-page #proj-bulk-actions { position: fixed; bottom: 24px; left: calc(50% + 40px); transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 20px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface-floating); box-shadow: var(--shadow-lg); backdrop-filter: blur(22px); white-space: nowrap; }
 /* App also renders a generic bulk bar. Only the Projects selection has this local replacement. */
 body:has(.projetos-page #proj-bulk-actions) #bulk-bar { display: none !important; }
@@ -69,7 +67,6 @@ body:has(.projetos-page #proj-bulk-actions) #bulk-bar { display: none !important
   .projetos-table th:nth-child(11) { width: 60px; }
 }
 @media (max-width: 1024px) {
-  .projetos-page .page-title { font-size: 26px; }
   .projetos-workspace { padding: 12px; }
   .projetos-page .projetos-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .projetos-filters .search-wrap { grid-column: 1 / -1; }

@@ -41,7 +41,7 @@ function SystemStats({ users, data, maintenanceMode, onToggleMaintenance, isTogg
   return (
     <div>
       {/* Stats Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 12, marginBottom: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 150px), 1fr))', gap: 12, marginBottom: 24 }}>
         {[
           { label: 'Usuários', value: users.length, icon: ICONS.users, color: 'var(--blue)' },
           { label: 'Leads', value: totalLeads, icon: ICONS.leads, color: 'var(--accent)' },
@@ -50,7 +50,7 @@ function SystemStats({ users, data, maintenanceMode, onToggleMaintenance, isTogg
           { label: 'Despesas', value: totalDespesas, icon: ICONS.despesas, color: 'var(--red)' },
         ].map(s => (
           <div key={s.label} style={{
-            background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 'var(--radius)',
+            background: 'var(--surface-control)', borderRadius: 'var(--radius-tile)',
             padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 8
           }}>
             <Icon d={s.icon} color={s.color} size={20} />
@@ -70,8 +70,7 @@ function SystemStats({ users, data, maintenanceMode, onToggleMaintenance, isTogg
         display: 'flex', alignItems: 'center', justifyContent: 'space-between'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div style={{ 
-            width: 40, height: 40, borderRadius: '50%', background: maintenanceMode ? 'rgba(239,68,68,0.1)' : 'var(--border)',
+          <div style={{            width: 40, height: 40, borderRadius: '50%', background: maintenanceMode ? 'rgba(239,68,68,0.1)' : 'var(--border)',
             display: 'flex', alignItems: 'center', justifyContent: 'center'
           }}>
              <Icon d={ICONS.maintenance} color={maintenanceMode ? 'var(--red)' : 'var(--text3)'} size={20} />
@@ -144,9 +143,9 @@ function UserList({ users, onSetRole, currentUserEmail, isMasterAdmin }) {
             <span style={{
               padding: '3px 10px', borderRadius: 99, fontSize: 11, fontWeight: 500,
               display: 'flex', alignItems: 'center', gap: 6,
-              background: u.role === 'admin' ? 'rgba(0,197,115,0.12)' : 'var(--bg4)',
+              background: u.role === 'admin' ? 'var(--accent-bg)' : 'var(--bg4)',
               color: u.role === 'admin' ? 'var(--accent)' : 'var(--text3)',
-              border: '1px solid', borderColor: u.role === 'admin' ? 'rgba(0,197,115,0.3)' : 'var(--border2)'
+              border: '1px solid', borderColor: u.role === 'admin' ? 'var(--border)' : 'var(--border2)'
             }}>
               <Icon d={u.role === 'admin' ? "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" : "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"} size={12} />
               {u.role === 'admin' ? 'Admin' : 'User'}
@@ -422,7 +421,6 @@ export default function AdminPanel() {
       role === 'admin',
       action // confirmLabel
     );
-    
     if (!confirm) return;
 
     await adminSetUserRole(uid, role);
@@ -459,42 +457,30 @@ export default function AdminPanel() {
   ];
 
   return (
-    <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
+    <div className="admin-layout">
       {/* Sub-sidebar */}
-      <div style={{
-        width: 180, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 4,
-        background: 'var(--bg3)', borderRadius: 'var(--radius)', padding: 10,
-        border: '1px solid var(--border)'
-      }}>
+      <nav className="admin-sections" aria-label="Seções administrativas">
         {SECTIONS.map(s => (
           <button
             key={s.id}
             onClick={() => setActiveSection(s.id)}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
-              borderRadius: 'var(--radius-sm)', border: 'none', width: '100%', textAlign: 'left',
-              background: activeSection === s.id ? 'var(--accent-bg)' : 'transparent',
-              color: activeSection === s.id ? 'var(--accent)' : 'var(--text2)',
-              fontFamily: 'var(--sans)', fontSize: 13, fontWeight: 500, cursor: 'pointer',
-              transition: 'all .1s'
-            }}
+            aria-current={activeSection === s.id ? 'page' : undefined}
           >
             <Icon d={s.icon} size={14} />
             {s.label}
           </button>
         ))}
-      </div>
+      </nav>
 
       {/* Content */}
       <div style={{ flex: 1, minWidth: 0 }}>
         {/* Badge de identificação do admin */}
         <div style={{
-          marginBottom: 20, padding: '12px 18px', borderRadius: 'var(--radius)',
-          background: 'var(--bg3)', border: '1px solid var(--border)',
+          marginBottom: 20, paddingBottom: 12, borderBottom: '1px solid var(--border)', overflowWrap: 'anywhere',
           fontSize: 12, color: 'var(--text3)', display: 'flex', alignItems: 'center', justifyContent: 'space-between'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ padding: 6, background: 'rgba(0,197,115,0.1)', borderRadius: 6 }}>
+            <div style={{ padding: 6, background: 'var(--accent-bg)', borderRadius: 6 }}>
               <Icon d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" color="var(--accent)" size={16} />
             </div>
             <div>
@@ -503,7 +489,7 @@ export default function AdminPanel() {
             </div>
           </div>
           {isMaster && (
-             <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '.1em', padding: '4px 8px', background: 'rgba(0,197,115,0.05)', borderRadius: 4 }}>
+             <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '.1em', padding: '4px 8px', background: 'var(--accent-bg)', borderRadius: 4 }}>
                Master Access
              </span>
           )}
@@ -529,7 +515,12 @@ export default function AdminPanel() {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <div className="settings-card-title">Controle de Usuários</div>
-              <button className="btn btn-sm btn-secondary" onClick={fetchUsers}>↻ Sincronizar</button>
+              <button className="btn btn-sm btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={fetchUsers}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 13, height: 13 }}>
+                  <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+                </svg>
+                <span>Sincronizar</span>
+              </button>
             </div>
             {loadingUsers
               ? <div style={{ color: 'var(--text3)', fontSize: 13 }}>Buscando base de usuários...</div>

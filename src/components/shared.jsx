@@ -1,25 +1,6 @@
 import { useState } from 'react';
 
-export function Badge({ status, children }) {
-  const map = {
-    'Novo': 'badge-novo', 'Abordado': 'badge-abordado', 'Em negociação': 'badge-negociacao',
-    'Follow-up': 'badge-followup', 'Fechado': 'badge-fechado', 'Perdido': 'badge-perdido',
-    'Ativo': 'badge-ativo', 'Inativo': 'badge-inativo',
-    'Pago': 'badge-pago', 'Pendente': 'badge-pendente', 'Parcial (50%)': 'badge-parcial',
-    'Em andamento': 'badge-em-andamento', 'Aguardando cliente': 'badge-followup',
-    'Concluído': 'badge-fechado', 'Pausado': 'badge-inativo', 'Aguardando Aprovação': 'badge-aguardando',
-    'Receita': 'badge-receita', 'Despesa': 'badge-despesa',
-    'sim': 'badge-nf-sim', 'nao': 'badge-nf-nao',
-    'Alta': 'badge-alta', 'Média': 'badge-media', 'Baixa': 'badge-baixa',
-  };
-  const label = status === 'sim' ? 'Com NF' : status === 'nao' ? 'Sem NF' : status;
-  return (
-    <span className={`badge ${map[status] || 'badge-inativo'}`}>
-      {label}
-      {children}
-    </span>
-  );
-}
+export { Badge } from './ui/Badge';
 
 export function EmptyState({ msg = 'Nenhum registro encontrado', colSpan = 10 }) {
   return (

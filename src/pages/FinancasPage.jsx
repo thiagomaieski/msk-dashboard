@@ -11,7 +11,16 @@ import './FinancasPessoaisPage.css';
 const CURRENT_YEAR = new Date().getFullYear();
 const YEARS = [CURRENT_YEAR, CURRENT_YEAR - 1, CURRENT_YEAR - 2];
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-const PIE_COLORS = ['#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#14b8a6', '#06b6d4', '#0ea5e9', '#3b82f6', '#6366f1', '#8b5cf6', '#d946ef', '#ec4899'];
+const PIE_COLORS = [
+  'var(--blue)', 'var(--green)', 'var(--red)', 'var(--amber)', 'var(--purple)', 'var(--cyan)',
+  'color-mix(in srgb, var(--blue), var(--purple))',
+  'color-mix(in srgb, var(--green), var(--amber))',
+  'color-mix(in srgb, var(--red), var(--purple))',
+  'color-mix(in srgb, var(--cyan), var(--green))',
+  'color-mix(in srgb, var(--purple), var(--text3))',
+  'color-mix(in srgb, var(--amber), var(--red))',
+  'var(--text3)',
+];
 
 export function getReceitaTipo(m) {
   if (!m || m.tipo !== 'Receita') return null;
@@ -28,21 +37,21 @@ export function isReceitaRecebida(m, todayISO = new Date().toISOString().split('
 function ReceitaTipoChip({ tipo }) {
   if (!tipo) return null;
   const styles = {
-    'Projeto': { bg: 'rgba(59,130,246,0.12)', color: '#3b82f6', border: 'rgba(59,130,246,0.28)' },
-    'Recorrência': { bg: 'var(--accent-bg)', color: 'var(--accent)', border: 'var(--accent)' },
-    'Avulso': { bg: 'var(--bg3)', color: 'var(--text2)', border: 'var(--border)' },
-  }[tipo] || { bg: 'var(--bg3)', color: 'var(--text2)', border: 'var(--border)' };
+    'Projeto': { bg: 'var(--blue-bg)', color: 'var(--blue)' },
+    'Recorrência': { bg: 'var(--accent-bg)', color: 'var(--accent)' },
+    'Avulso': { bg: 'var(--surface-control)', color: 'var(--text2)' },
+  }[tipo] || { bg: 'var(--surface-control)', color: 'var(--text2)' };
 
   return (
     <span
       style={{
-        fontSize: 10,
-        fontWeight: 600,
-        padding: '2px 7px',
-        borderRadius: 99,
+        fontSize: 11,
+        fontWeight: 500,
+        padding: '2px 8px',
+        borderRadius: 999,
         background: styles.bg,
         color: styles.color,
-        border: `1px solid ${styles.border}`,
+        border: 'none',
         whiteSpace: 'nowrap',
         flexShrink: 0,
       }}
@@ -79,17 +88,16 @@ function PayStatusPill({ id, pago, colPrefix, isRec = false }) {
         alignItems: 'center',
         gap: 5,
         padding: '3px 10px',
-        borderRadius: 99,
-        border: `1px solid ${pago ? 'var(--green)' : 'rgba(245,158,11,0.35)'}`,
+        borderRadius: 999,
+        border: 'none',
         background: pago ? 'var(--green-bg)' : 'var(--amber-bg)',
         color: pago ? 'var(--green)' : 'var(--amber)',
         fontSize: 11,
-        fontWeight: 600,
+        fontWeight: 500,
         cursor: 'pointer',
         transition: 'all .18s ease',
         whiteSpace: 'nowrap',
         flexShrink: 0,
-        letterSpacing: '0.02em',
       }}
     >
       {pago ? (
@@ -176,7 +184,7 @@ function FinanceColList({ list, isRec, onEdit, onDelete, selectedItems, toggleSe
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   {recTipo && <ReceitaTipoChip tipo={recTipo} />}
-                  <span style={{ fontSize: 10, background: 'var(--accent-bg)', color: 'var(--accent)', padding: '2px 7px', borderRadius: 99, fontWeight: 700, whiteSpace: 'nowrap' }}>
+                  <span style={{ fontSize: 11, background: 'var(--surface-control)', color: 'var(--text2)', padding: '2px 8px', borderRadius: 999, fontWeight: 500, whiteSpace: 'nowrap' }}>
                     {pagasCount}/{totalParcelas} pagas
                   </span>
                   <div className="finance-card-val" style={{ color: isRec ? 'var(--green)' : 'var(--red)' }}>
@@ -198,28 +206,30 @@ function FinanceColList({ list, isRec, onEdit, onDelete, selectedItems, toggleSe
                 <button
                   type="button"
                   className="btn btn-sm btn-secondary"
-                  style={{ fontSize: 10, padding: '2px 8px' }}
+                  style={{ fontSize: 11, minHeight: 28, padding: '2px 10px' }}
                   onClick={() => setExpandedGroups(p => ({ ...p, [grupoId]: !p[grupoId] }))}
                 >
                   {isExpanded ? 'Ocultar parcelas' : `Ver ${itemsToRender.length} parcelas`}
                 </button>
                 <button
+                  type="button"
                   className="row-btn del"
-                  style={{ color: 'var(--red)', fontSize: 10, display: 'flex', alignItems: 'center', gap: 3 }}
+                  style={{ color: 'var(--red)', fontSize: 11, fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 5, width: 'auto', minHeight: 28, padding: '2px 10px', borderRadius: 999 }}
                   onClick={() => bulkDeleteParcelamento(grupoId)}
                   title={`Excluir todas as ${totalParcelas} parcelas deste grupo`}
                 >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 11, height: 11 }}><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
-                  Grupo
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 12, height: 12, flexShrink: 0 }}><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+                  <span>Excluir grupo</span>
                 </button>
               </div>
             </div>
           </div>
 
           {isExpanded && (
-            <div style={{ marginTop: 6, paddingTop: 8, borderTop: '1px dashed var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ marginTop: 8, paddingTop: 10, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
               {itemsToRender.map(inst => {
                 const instPaid = isItemPaid(inst);
+                const isCurrent = inst.id === m.id;
                 return (
                   <div
                     key={inst.id}
@@ -227,16 +237,17 @@ function FinanceColList({ list, isRec, onEdit, onDelete, selectedItems, toggleSe
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
+                      flexWrap: 'wrap',
                       gap: 8,
-                      padding: '6px 10px',
-                      borderRadius: 6,
-                      background: inst.id === m.id ? 'var(--bg3)' : 'var(--bg2)',
-                      border: `1px solid ${inst.id === m.id ? 'var(--accent)' : 'var(--border)'}`,
+                      padding: '8px 12px',
+                      borderRadius: 12,
+                      background: isCurrent ? 'var(--surface-hover)' : 'var(--surface-control)',
+                      border: 'none',
                       fontSize: 12,
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                      <span style={{ fontFamily: 'var(--mono)', fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 600, color: isCurrent ? 'var(--accent)' : 'var(--text2)', background: isCurrent ? 'var(--accent-bg)' : 'transparent', padding: isCurrent ? '1px 7px' : 0, borderRadius: 999 }}>
                         {inst.parcelamento?.parcela}/{totalParcelas}
                       </span>
                       <span style={{ color: 'var(--text2)' }}>{fmtDate(inst.data)}</span>
@@ -344,7 +355,6 @@ export function FinancasNegocioPage() {
   const selectedItems = useDash(s => s.selectedItems);
   const toggleSelect = useDash(s => s.toggleSelect);
   const exportFinancasCSV = useDash(s => s.exportFinancasCSV);
-  
   const now = new Date();
   const todayISO = now.toISOString().split('T')[0];
   const [ano, setAno] = useState(String(CURRENT_YEAR));
@@ -411,7 +421,6 @@ export function FinancasNegocioPage() {
         countAReceber++;
       }
     }
-    
     const despList = list.filter(m => m.tipo === 'Despesa').filter(m => {
       if (catDesp && m.categoria !== catDesp) return false;
       if (searchDesp && !((m.descricao || '') + (m.entidade || '')).toLowerCase().includes(searchDesp.toLowerCase())) return false;
@@ -422,7 +431,6 @@ export function FinancasNegocioPage() {
     const totalRecGatewayLiq = recList.reduce((s, m) => s + (m.valorLiquido !== undefined && m.valorLiquido !== '' ? parseFloat(m.valorLiquido) : (m.valor || 0)), 0);
     const totalDesp = despList.reduce((s, m) => s + (m.valor || 0), 0);
     const totalRecAnual = data.negocio.filter(m => m.tipo === 'Receita' && m.data && new Date(m.data + 'T12:00:00').getFullYear() === parseInt(ano || CURRENT_YEAR)).reduce((s, m) => s + (m.valor || 0), 0);
-    
     const aliquota = configData.aliquotaImposto || 0;
     const recLiq = totalRecGatewayLiq * (1 - (aliquota / 100));
 
@@ -479,6 +487,7 @@ export function FinancasNegocioPage() {
   const alerteLimite = pctLimite >= 80;
 
   const [forecastHorizon, setForecastHorizon] = useState(6);
+  const [showFixedExpenses, setShowFixedExpenses] = useState(false);
 
   const forecastInfo = useMemo(() => {
     const metaMensal = parseFloat(configData.metaFaturamento) || Math.round((limitValue / 12) * 100) / 100;
@@ -566,11 +575,11 @@ export function FinancasNegocioPage() {
       <div className="page-header">
         <div><span className="finance-pj-eyebrow">Gestão financeira • PJ</span><h1 className="page-title">Finanças do Negócio</h1><p className="finance-pj-description">Receitas, despesas e planejamento do negócio.</p></div>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn btn-secondary" style={{ fontSize: 12, gap: 6 }} onClick={() => openModal('importFinancas', 'negocio')}>
+          <button className="btn btn-secondary" onClick={() => openModal('importFinancas', 'negocio')}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
             Importar Dados
           </button>
-          <button className="btn btn-secondary" style={{ fontSize: 12, gap: 6 }} onClick={() => exportFinancasCSV('negocio', filtered, `financas_negocio_${ano}_${mes !== '' ? MESES[parseInt(mes)] : 'ano'}.csv`)}>
+          <button className="btn btn-secondary" onClick={() => exportFinancasCSV('negocio', filtered, `financas_negocio_${ano}_${mes !== '' ? MESES[parseInt(mes)] : 'ano'}.csv`)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
             Exportar CSV
           </button>
@@ -601,101 +610,106 @@ export function FinancasNegocioPage() {
         <button className="btn btn-sm btn-secondary" onClick={() => setQuickFilter('esteMes')}>Este Mês</button>
         <button className="btn btn-sm btn-secondary" onClick={() => setQuickFilter('mesPassado')}>Mês Passado</button>
         <button className="btn btn-sm btn-secondary" onClick={() => setQuickFilter('esteAno')}>Este Ano</button>
-        <div className="search-wrap" style={{ width: 160, marginLeft: 8 }}>
+        <div className="search-wrap" style={{ flex: '1 1 180px', maxWidth: 260, marginLeft: 4 }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-          <input className="filter-input" placeholder="Filtrar Cliente..." aria-label="Filtrar cliente" value={clienteFilter} onChange={e => setClienteFilter(e.target.value)} />
+          <input className="filter-input" style={{ width: '100%', minWidth: 0 }} placeholder="Filtrar cliente..." aria-label="Filtrar cliente" value={clienteFilter} onChange={e => setClienteFilter(e.target.value)} />
         </div>
-        <div style={{ marginLeft: 'auto', display: 'flex', background: 'var(--bg2)', borderRadius: 'var(--radius)', border: '1px solid var(--border)', overflow: 'hidden' }}>
-          <button className={`btn-icon ${viewMode === 'cols' ? 'active' : ''}`} style={{ borderRadius: 0, border: 'none', background: viewMode === 'cols' ? 'var(--bg3)' : 'transparent' }} onClick={() => setViewMode('cols')} title="Colunas" aria-pressed={viewMode === 'cols'}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="18"/><rect x="14" y="3" width="7" height="18"/></svg>
+        <div style={{ marginLeft: 'auto', display: 'inline-flex', background: 'var(--surface-control)', borderRadius: 'var(--radius-pill)', padding: 3, border: '1px solid var(--border)', gap: 2 }}>
+          <button
+            type="button"
+            className="btn-icon"
+            style={{ width: 32, height: 30, borderRadius: 'var(--radius-pill)', border: 'none', background: viewMode === 'cols' ? 'var(--bg4)' : 'transparent', color: viewMode === 'cols' ? 'var(--text)' : 'var(--text3)' }}
+            onClick={() => setViewMode('cols')}
+            title="Colunas"
+            aria-pressed={viewMode === 'cols'}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="14" y="3" width="7" height="18" rx="1.5"/></svg>
           </button>
-          <button className={`btn-icon ${viewMode === 'extrato' ? 'active' : ''}`} style={{ borderRadius: 0, border: 'none', background: viewMode === 'extrato' ? 'var(--bg3)' : 'transparent' }} onClick={() => setViewMode('extrato')} title="Extrato Completo" aria-pressed={viewMode === 'extrato'}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          <button
+            type="button"
+            className="btn-icon"
+            style={{ width: 32, height: 30, borderRadius: 'var(--radius-pill)', border: 'none', background: viewMode === 'extrato' ? 'var(--bg4)' : 'transparent', color: viewMode === 'extrato' ? 'var(--text)' : 'var(--text3)' }}
+            onClick={() => setViewMode('extrato')}
+            title="Extrato Completo"
+            aria-pressed={viewMode === 'extrato'}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
           </button>
         </div>
       </div>
-      
       <div className="finance-pj-overview">
         <div className="summary-cards finance-pj-kpis">
-          {/* Receita Bruta — seta para cima com cifrao: entrada bruta de caixa */}
+          {/* Receita Bruta */}
           <Card className="summary-card finance-pj-kpi">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-              <div style={{ width: 32, height: 32, borderRadius: 8, background: 'rgba(16,185,129,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 16, height: 16 }}>
-                  <line x1="12" y1="1" x2="12" y2="23" />
-                  <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-                </svg>
-              </div>
+            <div className="finance-pj-kpi-icon" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="12" y1="1" x2="12" y2="23" />
+                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+              </svg>
             </div>
             <div className="summary-card-label">Receita Bruta</div>
             <div className="summary-card-val green">{fmtBRL(rec)}</div>
           </Card>
 
-          {/* Receita Líquida Real — escudo com check: valor protegido após taxas e impostos */}
+          {/* Receita Líquida Real */}
           <Card className="summary-card finance-pj-kpi" title={`Após taxas (Asaas) e tributação (${configData.aliquotaImposto || 0}%)`}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-              <div style={{ width: 32, height: 32, borderRadius: 8, background: 'rgba(16,185,129,0.10)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 16, height: 16 }}>
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  <polyline points="9 12 11 14 15 10" />
-                </svg>
-              </div>
+            <div className="finance-pj-kpi-icon" style={{ background: 'var(--surface-control)', color: 'var(--text2)' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                <polyline points="9 12 11 14 15 10" />
+              </svg>
             </div>
             <div className="summary-card-label">Receita Líquida Real</div>
-            <div className="summary-card-val" style={{ color: 'var(--green)' }}>{fmtBRL(recLiq)}</div>
+            <div className="summary-card-val" style={{ color: 'var(--text)' }}>{fmtBRL(recLiq)}</div>
           </Card>
 
-          {/* Total Despesas — seta para baixo com tracos: saída de recursos */}
+          {/* Total Despesas */}
           <Card className="summary-card finance-pj-kpi">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-              <div style={{ width: 32, height: 32, borderRadius: 8, background: 'rgba(239,68,68,0.10)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 16, height: 16 }}>
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="8" x2="12" y2="16" />
-                  <line x1="8" y1="12" x2="12" y2="16" />
-                  <line x1="16" y1="12" x2="12" y2="16" />
-                </svg>
-              </div>
+            <div className="finance-pj-kpi-icon" style={{ background: 'var(--red-bg)', color: 'var(--red)' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="16" />
+                <line x1="8" y1="12" x2="12" y2="16" />
+                <line x1="16" y1="12" x2="12" y2="16" />
+              </svg>
             </div>
             <div className="summary-card-label">Total Despesas</div>
             <div className="summary-card-val red">{fmtBRL(desp)}</div>
           </Card>
 
-          {/* Saldo Operacional — balanca: equilibrio entre entradas e saídas */}
+          {/* Saldo Operacional */}
           <Card className="summary-card finance-pj-kpi">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-              <div style={{ width: 32, height: 32, borderRadius: 8, background: saldo >= 0 ? 'rgba(16,185,129,0.10)' : 'rgba(239,68,68,0.10)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke={saldo >= 0 ? '#10b981' : '#ef4444'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 16, height: 16 }}>
-                  <line x1="12" y1="3" x2="12" y2="21" />
-                  <path d="M5 9l7-6 7 6" />
-                  <line x1="3" y1="14" x2="9" y2="14" />
-                  <line x1="15" y1="14" x2="21" y2="14" />
-                  <path d="M3 14c0 2 1.5 3.5 3 3.5S9 16 9 14" />
-                  <path d="M15 14c0 2 1.5 3.5 3 3.5s3-1.5 3-3.5" />
-                </svg>
-              </div>
+            <div className="finance-pj-kpi-icon" style={{ background: saldo >= 0 ? 'var(--accent-bg)' : 'var(--red-bg)', color: saldo >= 0 ? 'var(--accent)' : 'var(--red)' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="12" y1="3" x2="12" y2="21" />
+                <path d="M5 9l7-6 7 6" />
+                <line x1="3" y1="14" x2="9" y2="14" />
+                <line x1="15" y1="14" x2="21" y2="14" />
+                <path d="M3 14c0 2 1.5 3.5 3 3.5S9 16 9 14" />
+                <path d="M15 14c0 2 1.5 3.5 3 3.5s3-1.5 3-3.5" />
+              </svg>
             </div>
             <div className="summary-card-label">Saldo Operacional</div>
             <div className={`summary-card-val ${saldo >= 0 ? 'green' : 'red'}`}>{fmtBRL(saldo)}</div>
           </Card>
         </div>
         <Card className="finance-pj-chart" style={{ gap: 8 }}>
-           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text3)', marginBottom: 8 }}>Balanço do Período</div>
+           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 8 }}>Balanço do Período</div>
            <ResponsiveContainer width="100%" height={170}>
              <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                <XAxis dataKey="name" tick={{ fill: 'var(--text3)', fontSize: 11 }} axisLine={false} tickLine={false} />
-               <Tooltip formatter={(v) => fmtBRL(v)} cursor={{ fill: 'var(--bg3)' }} contentStyle={{ background: 'var(--bg1)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }} />
-               <Bar dataKey="rec" name="Receita" fill="var(--green)" radius={[2, 2, 0, 0]} />
-               <Bar dataKey="desp" name="Despesa" fill="var(--red)" radius={[2, 2, 0, 0]} />
+               <Tooltip formatter={(v) => fmtBRL(v)} cursor={{ fill: 'var(--surface-hover)' }} contentStyle={{ background: 'var(--surface-floating)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 12 }} />
+               <Bar dataKey="rec" name="Receita" fill="var(--green)" radius={[4, 4, 0, 0]} />
+               <Bar dataKey="desp" name="Despesa" fill="var(--red)" radius={[4, 4, 0, 0]} />
              </BarChart>
            </ResponsiveContainer>
         </Card>
         <Card className="finance-pj-chart" style={{ gap: 8 }}>
-           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text3)', marginBottom: 8 }}>Despesas por Categoria</div>
+           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 8 }}>Despesas por Categoria</div>
            <ResponsiveContainer width="100%" height={170}>
              <PieChart>
-               <Tooltip contentStyle={{ background: 'var(--bg1)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }} formatter={(v) => fmtBRL(v)} />
-               <Pie data={pieData} cx="50%" cy="50%" innerRadius={40} outerRadius={60} paddingAngle={2} dataKey="value" stroke="none">
+               <Tooltip contentStyle={{ background: 'var(--surface-floating)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 12 }} formatter={(v) => fmtBRL(v)} />
+               <Pie data={pieData} cx="50%" cy="50%" innerRadius={42} outerRadius={62} paddingAngle={2} dataKey="value" stroke="none">
                  {pieData.map((entry, index) => <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}
                </Pie>
              </PieChart>
@@ -703,38 +717,50 @@ export function FinancasNegocioPage() {
         </Card>
       </div>
       {/* Limite MEI / empresa */}
-      <Card className="finance-pj-mei" style={{ gap: 8, borderColor: alerteLimite ? 'var(--amber)' : undefined }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
-          <div style={{ fontSize: 13, fontWeight: 600 }}>Limite Anual {configData.tipoEmpresa || 'Empresa'} ({parseInt(ano) || CURRENT_YEAR})</div>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-            <span style={{ fontSize: 12, color: 'var(--text3)' }}>{fmtBRL(usadoLimite)} de {fmtBRL(limitValue)}</span>
-            <span style={{ fontSize: 12, fontWeight: 700, color: alerteLimite ? 'var(--amber)' : 'var(--green)' }}>{pctLimite.toFixed(1)}% usado</span>
+      <Card className="finance-pj-mei" style={{ gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text)' }}>Limite Anual {configData.tipoEmpresa || 'Empresa'} ({parseInt(ano) || CURRENT_YEAR})</div>
+            {alerteLimite && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--amber)', background: 'var(--amber-bg)', padding: '2px 9px', borderRadius: 999 }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12, flexShrink: 0 }}>
+                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+                  <path d="M12 9v4M12 17h.01" />
+                </svg>
+                <span>Atenção: {pctLimite.toFixed(0)}% do teto anual utilizado</span>
+              </span>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <span style={{ fontSize: 12.5, color: 'var(--text2)', fontVariantNumeric: 'tabular-nums' }}>{fmtBRL(usadoLimite)} <span style={{ color: 'var(--text3)' }}>de {fmtBRL(limitValue)}</span></span>
+            <span style={{ fontSize: 11.5, fontWeight: 600, color: pctLimite >= 100 ? 'var(--red)' : alerteLimite ? 'var(--amber)' : 'var(--green)', background: pctLimite >= 100 ? 'var(--red-bg)' : alerteLimite ? 'var(--amber-bg)' : 'var(--green-bg)', padding: '2px 9px', borderRadius: 999, fontVariantNumeric: 'tabular-nums' }}>
+              {pctLimite.toFixed(1)}% usado
+            </span>
           </div>
         </div>
-        <div style={{ height: 8, background: 'var(--bg3)', borderRadius: 4, overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: `${pctLimite}%`, background: pctLimite >= 100 ? 'var(--red)' : pctLimite >= 80 ? 'var(--amber)' : 'var(--green)', borderRadius: 4, transition: 'width .5s' }} />
+        <div style={{ height: 6, background: 'var(--surface-control)', borderRadius: 999, overflow: 'hidden' }}>
+          <div style={{ height: '100%', width: `${pctLimite}%`, background: pctLimite >= 100 ? 'var(--red)' : pctLimite >= 80 ? 'var(--amber)' : 'var(--green)', borderRadius: 999, transition: 'width .5s' }} />
         </div>
-        {alerteLimite && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 6, fontWeight: 600 }}>⚠ Atenção: você usou {pctLimite.toFixed(0)}% do limite de faturamento {configData.tipoEmpresa || 'Empresa'}.</div>}
       </Card>
 
       {/* Previsão de 3 a 6 meses (T2.4) */}
-      <Card className="finance-pj-forecast" style={{ gap: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+      <Card className="finance-pj-forecast" style={{ gap: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>Previsão de Faturamento ({forecastHorizon} meses)</span>
-              <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 99, background: 'var(--bg3)', color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.04em' }}>
+              <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>Previsão de Faturamento ({forecastHorizon} meses)</span>
+              <span style={{ fontSize: 11, fontWeight: 500, padding: '2px 8px', borderRadius: 999, background: 'var(--surface-control)', color: 'var(--text3)' }}>
                 Estimativa
               </span>
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3 }}>
-              Meta mensal: <strong style={{ color: 'var(--text2)' }}>{fmtBRL(forecastInfo.metaMensal)}</strong>
+            <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>
+              Meta mensal: <strong style={{ color: 'var(--text2)', fontWeight: 500 }}>{fmtBRL(forecastInfo.metaMensal)}</strong>
               {' • '}
-              Ticket médio (12m): <strong style={{ color: 'var(--text2)' }}>{forecastInfo.ticketMedio > 0 ? fmtBRL(forecastInfo.ticketMedio) : 'Sem base'}</strong>
+              Ticket médio (12m): <strong style={{ color: 'var(--text2)', fontWeight: 500 }}>{forecastInfo.ticketMedio > 0 ? fmtBRL(forecastInfo.ticketMedio) : 'Sem base'}</strong>
               {forecastInfo.sampleCount > 0 && ` (${forecastInfo.sampleCount} proj.)`}
             </div>
           </div>
-          <div style={{ display: 'inline-flex', background: 'var(--bg3)', borderRadius: 8, padding: 2, border: '1px solid var(--border)' }}>
+          <div style={{ display: 'inline-flex', background: 'var(--surface-control)', borderRadius: 'var(--radius-pill)', padding: 3, border: '1px solid var(--border)', gap: 2 }}>
             {[3, 6].map(h => (
               <button
                 key={h}
@@ -743,13 +769,14 @@ export function FinancasNegocioPage() {
                 onClick={() => setForecastHorizon(h)}
                 style={{
                   border: 'none',
-                  background: forecastHorizon === h ? 'var(--bg1)' : 'transparent',
+                  background: forecastHorizon === h ? 'var(--bg4)' : 'transparent',
                   color: forecastHorizon === h ? 'var(--text)' : 'var(--text3)',
-                  fontSize: 11,
-                  fontWeight: 600,
-                  padding: '4px 10px',
-                  borderRadius: 6,
+                  fontSize: 12,
+                  fontWeight: 500,
+                  padding: '5px 12px',
+                  borderRadius: 'var(--radius-pill)',
                   cursor: 'pointer',
+                  transition: 'all var(--t-fast)',
                 }}
               >
                 {h} meses
@@ -763,71 +790,70 @@ export function FinancasNegocioPage() {
             <div
               key={m.monthKey}
               className="finance-pj-forecast-month"
-              style={{
-                background: 'var(--bg3)',
-                border: '1px solid var(--border)',
-                borderRadius: 8,
-                padding: '10px 12px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
-              }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{m.label}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{m.label}</span>
                 {m.faltaFechar <= 0 ? (
-                  <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--green)', background: 'var(--green-bg)', padding: '2px 6px', borderRadius: 99 }}>
-                    Meta atingida ✓
+                  <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--green)', background: 'var(--green-bg)', padding: '2px 8px', borderRadius: 999, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ width: 10, height: 10 }}><path d="m20 6-11 11-5-5"/></svg>
+                    <span>Meta atingida</span>
                   </span>
                 ) : m.projetosFaltantes > 0 ? (
-                  <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--amber)', background: 'rgba(245,158,11,0.12)', padding: '2px 6px', borderRadius: 99 }} title="Calculado pelo ticket médio dos projetos dos últimos 12 meses">
-                    ≈ {m.projetosFaltantes} proj.
+                  <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text2)', background: 'var(--bg4)', padding: '2px 8px', borderRadius: 999 }} title="Calculado pelo ticket médio dos projetos dos últimos 12 meses">
+                    ≈ {m.projetosFaltantes} proj. p/ meta
                   </span>
                 ) : null}
               </div>
 
-              {/* Barra empilhada: Garantido vs Falta fechar */}
-              <div style={{ height: 8, background: 'rgba(245,158,11,0.18)', borderRadius: 4, overflow: 'hidden', display: 'flex' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
+                <div>
+                  <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 2 }}>Garantido</div>
+                  <div style={{ fontSize: 19, fontWeight: 600, color: 'var(--green)', letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }} title={`Recorrência: ${fmtBRL(m.recorrenciaValor)} + Parcelas/Receitas: ${fmtBRL(m.parcelasValor)}`}>
+                    {fmtBRL(m.garantido)}
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 2 }}>{m.faltaFechar > 0 ? 'Falta p/ meta' : 'Excedente/Status'}</div>
+                  <div style={{ fontSize: 13, fontWeight: 500, color: m.faltaFechar > 0 ? 'var(--amber)' : 'var(--text2)', fontVariantNumeric: 'tabular-nums' }}>
+                    {m.faltaFechar > 0 ? fmtBRL(m.faltaFechar) : '100% coberto'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Barra de progresso alinhada */}
+              <div style={{ height: 6, background: 'var(--bg4)', borderRadius: 999, overflow: 'hidden', display: 'flex', margin: '2px 0' }}>
                 <div
                   style={{
                     width: `${m.pctGarantido}%`,
                     background: 'var(--green)',
                     height: '100%',
+                    borderRadius: 999,
                     transition: 'width 0.35s ease',
                   }}
                   title={`Garantido: ${fmtBRL(m.garantido)}`}
                 />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginTop: 2 }}>
-                <span style={{ color: 'var(--green)', fontWeight: 600 }} title={`Recorrência: ${fmtBRL(m.recorrenciaValor)} + Parcelas/Receitas: ${fmtBRL(m.parcelasValor)}`}>
-                  Garantido: {fmtBRL(m.garantido)}
-                </span>
-                <span style={{ color: m.faltaFechar > 0 ? 'var(--amber)' : 'var(--text3)', fontWeight: 600 }}>
-                  {m.faltaFechar > 0 ? `Falta: ${fmtBRL(m.faltaFechar)}` : 'R$ 0,00'}
-                </span>
-              </div>
-
-              <div style={{ fontSize: 10, color: 'var(--text3)', display: 'flex', justifyContent: 'space-between' }}>
-                <span>Recorr.: {fmtBRL(m.recorrenciaValor)}</span>
-                <span>Parcelas: {fmtBRL(m.parcelasValor)}</span>
+              <div style={{ fontSize: 11.5, color: 'var(--text3)', display: 'flex', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid var(--border)', fontVariantNumeric: 'tabular-nums' }}>
+                <span>Recorrência: <strong style={{ color: 'var(--text2)', fontWeight: 500 }}>{fmtBRL(m.recorrenciaValor)}</strong></span>
+                <span>Parcelas: <strong style={{ color: 'var(--text2)', fontWeight: 500 }}>{fmtBRL(m.parcelasValor)}</strong></span>
               </div>
             </div>
           ))}
         </div>
 
         {forecastInfo.openPendingCount > 0 && (
-          <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 11, color: 'var(--text2)' }}>
+          <div style={{ paddingTop: 10, borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 12, color: 'var(--text2)' }}>
             <span>
-              <strong style={{ color: 'var(--amber)' }}>Estimado (projetos em aberto sem parcelas):</strong>{' '}
+              <strong style={{ color: 'var(--amber)', fontWeight: 500 }}>Estimado (projetos em aberto sem parcelas):</strong>{' '}
               {fmtBRL(forecastInfo.estimadoAbertoValor)} em {forecastInfo.openPendingCount} projeto(s) com pagamento pendente/50% adiantado.
             </span>
-            <span style={{ fontSize: 10, color: 'var(--text3)' }}>Não somado ao garantido por não ter parcelas agendadas</span>
+            <span style={{ fontSize: 11, color: 'var(--text3)' }}>Não somado ao garantido por não ter parcelas agendadas</span>
           </div>
         )}
       </Card>
 
-      {/* Painel Despesas Fixas do Negócio + DAS do MEI */}
+      {/* Painel Despesas Fixas do Negócio + DAS do MEI (expansível sob demanda para evitar sobrecarga visual) */}
       {(() => {
         const fixasNegocio = (data.despesasFixas || []).filter(d => d.contexto === 'negocio');
         const dasItem = fixasNegocio.find(d => (d.descricao || '').toUpperCase().includes('DAS'));
@@ -835,11 +861,11 @@ export function FinancasNegocioPage() {
         const totalFixasMes = fixasNegocio.reduce((s, d) => s + (Number(d.valor) || 0), 0);
 
         return (
-          <Card className="finance-pj-fixed" style={{ gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: fixasNegocio.length ? 12 : 0 }}>
+          <Card className="finance-pj-fixed" style={{ gap: 12, padding: '14px 18px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>Despesas Fixas do Negócio</span>
-                <span style={{ fontSize: 11, color: 'var(--text3)', background: 'var(--bg3)', padding: '2px 8px', borderRadius: 99 }}>
+                <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text)' }}>Despesas Fixas do Negócio</span>
+                <span style={{ fontSize: 11.5, color: 'var(--text2)', background: 'var(--surface-control)', padding: '2px 10px', borderRadius: 999, fontVariantNumeric: 'tabular-nums' }}>
                   {fixasNegocio.length} cadastrada(s) • {fmtBRL(totalFixasMes)}/mês
                 </span>
                 {isJanuaryOrOutdatedDas && (
@@ -849,27 +875,42 @@ export function FinancasNegocioPage() {
                       alignItems: 'center',
                       gap: 6,
                       fontSize: 11,
-                      fontWeight: 600,
+                      fontWeight: 500,
                       padding: '3px 10px',
-                      borderRadius: 99,
-                      background: 'rgba(245,158,11,0.12)',
+                      borderRadius: 999,
+                      background: 'var(--amber-bg)',
                       color: 'var(--amber)',
-                      border: '1px solid rgba(245,158,11,0.3)',
                       cursor: 'pointer',
                     }}
                     onClick={() => openModal('despesaFixa', dasItem.id)}
                     title="Clique para atualizar o valor anual do DAS"
                   >
-                    ⚠ Atualizar valor do DAS ({CURRENT_YEAR})
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}>
+                      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+                      <path d="M12 9v4M12 17h.01" />
+                    </svg>
+                    <span>Atualizar valor do DAS ({CURRENT_YEAR})</span>
                   </span>
                 )}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                {fixasNegocio.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12 }}
+                    onClick={() => setShowFixedExpenses(v => !v)}
+                    aria-expanded={showFixedExpenses}
+                  >
+                    <span>{showFixedExpenses ? 'Ocultar lista' : 'Ver detalhes'}</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13, transform: showFixedExpenses ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s ease' }}><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                )}
                 {!dasItem && (
                   <button
                     type="button"
                     className="btn btn-sm btn-secondary"
-                    style={{ fontSize: 11, color: 'var(--amber)', borderColor: 'rgba(245,158,11,0.35)' }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: 'var(--amber)' }}
                     onClick={() =>
                       openModal('despesaFixa', null, {
                         contexto: 'negocio',
@@ -881,48 +922,39 @@ export function FinancasNegocioPage() {
                       })
                     }
                   >
-                    + Adicionar DAS do MEI (dia 20)
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}><path d="M12 5v14M5 12h14"/></svg>
+                    <span>Adicionar DAS do MEI (dia 20)</span>
                   </button>
                 )}
                 <button
                   type="button"
                   className="btn btn-sm btn-secondary"
-                  style={{ fontSize: 11 }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5 }}
                   onClick={() => openModal('despesaFixa', null, { contexto: 'negocio' })}
                 >
-                  + Nova Despesa Fixa
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}><path d="M12 5v14M5 12h14"/></svg>
+                  <span>Nova Despesa Fixa</span>
                 </button>
               </div>
             </div>
 
-            {fixasNegocio.length > 0 && (
-              <div className="finance-pj-fixed-grid">
+            {showFixedExpenses && fixasNegocio.length > 0 && (
+              <div className="finance-pj-fixed-grid" style={{ paddingTop: 8, borderTop: '1px solid var(--border)' }}>
                 {fixasNegocio.map(df => (
                   <div
                     key={df.id}
                     className="finance-pj-fixed-item"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 8,
-                      padding: '8px 12px',
-                      borderRadius: 8,
-                      background: 'var(--bg3)',
-                      border: '1px solid var(--border)',
-                      fontSize: 12,
-                    }}
                   >
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {df.descricao}
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--text3)' }}>
+                      <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
                         Dia {df.dia || 1} • {df.categoria || 'Impostos'}
                       </div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                      <span style={{ fontWeight: 700, color: 'var(--red)' }}>{fmtBRL(df.valor)}</span>
+                      <span style={{ fontWeight: 600, color: 'var(--red)', fontVariantNumeric: 'tabular-nums' }}>{fmtBRL(df.valor)}</span>
                       <button className="row-btn" onClick={() => openModal('despesaFixa', df.id)} title="Editar">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg>
                       </button>
@@ -954,12 +986,12 @@ export function FinancasNegocioPage() {
                 </div>
                 <span className="finance-col-total green">{fmtBRL(rec)}</span>
               </div>
-              <div style={{ display: 'flex', gap: 8, borderTop: '1px dashed var(--border)', paddingTop: 10, justifyContent: 'flex-start', flexWrap: 'wrap' }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10, fontWeight: 600, color: 'var(--green)', background: 'rgba(0,197,115,0.08)', padding: '3px 8px', borderRadius: 99, border: '1px solid rgba(0,197,115,0.15)' }}>
+              <div style={{ display: 'flex', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10, justifyContent: 'flex-start', flexWrap: 'wrap' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--green)', background: 'var(--green-bg)', padding: '3px 10px', borderRadius: 999 }}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 10, height: 10 }}><polyline points="20 6 9 17 4 12" /></svg>
                   {countRecebido} recebida(s) • {fmtBRL(recRecebido)}
                 </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10, fontWeight: 600, color: 'var(--amber)', background: 'rgba(245,158,11,0.08)', padding: '3px 8px', borderRadius: 99, border: '1px solid rgba(245,158,11,0.15)' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--amber)', background: 'var(--amber-bg)', padding: '3px 10px', borderRadius: 999 }}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 10, height: 10 }}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                   {countAReceber} a receber • {fmtBRL(recAReceber)}
                 </span>
@@ -983,7 +1015,7 @@ export function FinancasNegocioPage() {
               </select>
               <div className="search-wrap" style={{ flex: 1, minWidth: 130 }}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-                <input className="filter-input" style={{ width: '100%' }} placeholder="Buscar..." aria-label="Buscar receitas" value={searchRec} onChange={e => setSearchRec(e.target.value)} />
+                <input className="filter-input" style={{ width: '100%', minWidth: 0 }} placeholder="Buscar..." aria-label="Buscar receitas" value={searchRec} onChange={e => setSearchRec(e.target.value)} />
               </div>
             </div>
             <FinanceColList list={receitas} isRec={true} showNf={true} selectedItems={selectedItems} toggleSelect={toggleSelect} colPrefix="negocio"
@@ -1003,12 +1035,12 @@ export function FinancasNegocioPage() {
               </div>
               <span className="finance-col-total red">{fmtBRL(desp)}</span>
             </div>
-            <div style={{ display: 'flex', gap: 8, borderTop: '1px dashed var(--border)', paddingTop: 10, justifyContent: 'flex-start' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10, fontWeight: 600, color: 'var(--green)', background: 'rgba(0,197,115,0.08)', padding: '3px 8px', borderRadius: 99, border: '1px solid rgba(0,197,115,0.15)' }}>
+            <div style={{ display: 'flex', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10, justifyContent: 'flex-start' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--green)', background: 'var(--green-bg)', padding: '3px 10px', borderRadius: 999 }}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 10, height: 10 }}><polyline points="20 6 9 17 4 12" /></svg>
                 {despesas.filter(d => !d.cartao && d.pago).length} pagas
               </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10, fontWeight: 600, color: 'var(--amber)', background: 'rgba(245,158,11,0.08)', padding: '3px 8px', borderRadius: 99, border: '1px solid rgba(245,158,11,0.15)' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--amber)', background: 'var(--amber-bg)', padding: '3px 10px', borderRadius: 999 }}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 10, height: 10 }}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                 {despesas.filter(d => !d.cartao && !d.pago).length} pendentes
               </span>
@@ -1021,7 +1053,7 @@ export function FinancasNegocioPage() {
             </select>
             <div className="search-wrap" style={{ flex: 1 }}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-              <input className="filter-input" style={{ width: '100%' }} placeholder="Buscar..." aria-label="Buscar despesas" value={searchDesp} onChange={e => setSearchDesp(e.target.value)} />
+              <input className="filter-input" style={{ width: '100%', minWidth: 0 }} placeholder="Buscar..." aria-label="Buscar despesas" value={searchDesp} onChange={e => setSearchDesp(e.target.value)} />
             </div>
           </div>
           <FinanceColList list={despesas} isRec={false} showNf={true} showPayStatus={true} selectedItems={selectedItems} toggleSelect={toggleSelect} colPrefix="negocio"
@@ -1267,7 +1299,6 @@ export function FinancasPessoaisPage() {
 
   const [editingMeta, setEditingMeta] = useState(false);
   const [metaInput, setMetaInput] = useState('');
-  
   const now = new Date();
   const [ano, setAno] = useState(String(CURRENT_YEAR));
   const [mes, setMes] = useState(String(now.getMonth()));
@@ -1293,7 +1324,6 @@ export function FinancasPessoaisPage() {
       if (searchRec && !((p.descricao || '') + (p.categoria || '')).toLowerCase().includes(searchRec.toLowerCase())) return false;
       return true;
     });
-    
     const despList = list.filter(p => p.tipo === 'Despesa').filter(p => {
       if (catDesp && p.categoria !== catDesp) return false;
       if (tipoDesp === 'investimento' && !p.investimento) return false;
@@ -1307,7 +1337,6 @@ export function FinancasPessoaisPage() {
     const totalRec = recList.reduce((s, p) => s + (p.valor || 0), 0);
     const totalDesp = despList.filter(p => !p.investimento).reduce((s, p) => s + (p.valor || 0), 0);
     const totalInvestido = despList.filter(p => p.investimento).reduce((s, p) => s + (p.valor || 0), 0);
-    
     return {
       filtered: list,
       receitas: recList,
@@ -1344,11 +1373,11 @@ export function FinancasPessoaisPage() {
       <div className="page-header">
         <div><span className="finance-pf-eyebrow">Gestão financeira • PF</span><h1 className="page-title">Finanças Pessoais</h1><p className="finance-pf-description">Receitas, despesas e seus investimentos.</p></div>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn btn-secondary" style={{ fontSize: 12, gap: 6 }} onClick={() => openModal('importFinancas', 'pessoal')}>
+          <button className="btn btn-secondary" onClick={() => openModal('importFinancas', 'pessoal')}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
             Importar Dados
           </button>
-          <button className="btn btn-secondary" style={{ fontSize: 12, gap: 6 }} onClick={() => exportFinancasCSV('pessoal', filtered, `financas_pessoais_${ano}_${mes !== '' ? MESES[parseInt(mes)] : 'ano'}.csv`)}>
+          <button className="btn btn-secondary" onClick={() => exportFinancasCSV('pessoal', filtered, `financas_pessoais_${ano}_${mes !== '' ? MESES[parseInt(mes)] : 'ano'}.csv`)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
             Exportar CSV
           </button>
@@ -1378,9 +1407,9 @@ export function FinancasPessoaisPage() {
             ]}
           />
         </div>
-        <div style={{ display: 'flex', background: 'var(--bg3)', borderRadius: 8, padding: 3, border: '1px solid var(--border)' }}>
-          <button className="btn btn-sm" style={{ background: viewMode === 'cols' ? 'var(--bg1)' : 'transparent', color: viewMode === 'cols' ? 'var(--text)' : 'var(--text3)', border: 'none', borderRadius: 6 }} aria-pressed={viewMode === 'cols'} onClick={() => setViewMode('cols')}>Colunas</button>
-          <button className="btn btn-sm" style={{ background: viewMode === 'extrato' ? 'var(--bg1)' : 'transparent', color: viewMode === 'extrato' ? 'var(--text)' : 'var(--text3)', border: 'none', borderRadius: 6 }} aria-pressed={viewMode === 'extrato'} onClick={() => setViewMode('extrato')}>Extrato</button>
+        <div style={{ display: 'inline-flex', background: 'var(--surface-control)', borderRadius: 'var(--radius-pill)', padding: 3, border: '1px solid var(--border)', gap: 2 }}>
+          <button className="btn btn-sm" style={{ background: viewMode === 'cols' ? 'var(--bg4)' : 'transparent', color: viewMode === 'cols' ? 'var(--text)' : 'var(--text3)', border: 'none', borderRadius: 'var(--radius-pill)', minHeight: 30, padding: '4px 12px' }} aria-pressed={viewMode === 'cols'} onClick={() => setViewMode('cols')}>Colunas</button>
+          <button className="btn btn-sm" style={{ background: viewMode === 'extrato' ? 'var(--bg4)' : 'transparent', color: viewMode === 'extrato' ? 'var(--text)' : 'var(--text3)', border: 'none', borderRadius: 'var(--radius-pill)', minHeight: 30, padding: '4px 12px' }} aria-pressed={viewMode === 'extrato'} onClick={() => setViewMode('extrato')}>Extrato</button>
         </div>
       </div>
       <div className="summary-cards finance-pf-kpis">
@@ -1396,27 +1425,19 @@ export function FinancasPessoaisPage() {
                 <button className="btn btn-xs btn-secondary" onClick={() => setEditingMeta(false)} style={{ padding: '2px 6px', fontSize: 10 }} aria-label="Cancelar edição da meta">Cancelar</button>
               </div>
             ) : (
-              <button 
-                className="row-btn" 
-                style={{ color: 'var(--amber)', padding: 0, opacity: 0.7 }} 
-                onClick={startEditMeta}
+              <button                className="row-btn"                style={{ color: 'var(--amber)', padding: 0, opacity: 0.7 }}                onClick={startEditMeta}
                 title="Ajustar Meta Mensal"
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 12, height: 12 }}><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg>
               </button>
             )}
           </div>
-          
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span className="summary-card-val" style={{ color: 'var(--amber)' }}>{fmtBRL(totalInvestido)}</span>
             <span style={{ fontSize: 11, color: 'var(--text3)' }}>
               de {editingMeta ? (
                 <span style={{ display: 'inline-block', verticalAlign: 'middle' }}>
-                  <NumberStepper 
-                    mode="currency" 
-                    value={metaInput} 
-                    onChange={setMetaInput} 
-                    style={{ width: 120, height: 26, fontSize: 11, display: 'inline-flex' }}
+                  <NumberStepper                    mode="currency"                    value={metaInput}                    onChange={setMetaInput}                    style={{ width: 120, height: 26, fontSize: 11, display: 'inline-flex' }}
                     className="form-input"
                   />
                 </span>
@@ -1491,12 +1512,12 @@ export function FinancasPessoaisPage() {
               </div>
               <span className="finance-col-total red">{fmtBRL(desp)}</span>
             </div>
-            <div style={{ display: 'flex', gap: 8, borderTop: '1px dashed var(--border)', paddingTop: 10, justifyContent: 'flex-start' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10, fontWeight: 600, color: 'var(--green)', background: 'rgba(0,197,115,0.08)', padding: '3px 8px', borderRadius: 99, border: '1px solid rgba(0,197,115,0.15)' }}>
+            <div style={{ display: 'flex', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10, justifyContent: 'flex-start' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--green)', background: 'var(--green-bg)', padding: '3px 10px', borderRadius: 999 }}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 10, height: 10 }}><polyline points="20 6 9 17 4 12" /></svg>
                 {despesas.filter(d => !d.cartao && d.pago).length} pagas
               </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10, fontWeight: 600, color: 'var(--amber)', background: 'rgba(245,158,11,0.08)', padding: '3px 8px', borderRadius: 99, border: '1px solid rgba(245,158,11,0.15)' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--amber)', background: 'var(--amber-bg)', padding: '3px 10px', borderRadius: 999 }}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 10, height: 10 }}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                 {despesas.filter(d => !d.cartao && !d.pago).length} pendentes
               </span>

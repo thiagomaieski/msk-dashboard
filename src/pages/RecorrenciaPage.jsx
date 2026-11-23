@@ -518,7 +518,10 @@ export default function RecorrenciaPage() {
                       <TableCell>
                         {isPaid ? (
                           <span className="recorrencia-pay-pill is-paid">
-                            ✓ Pago
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ width: 11, height: 11 }}>
+                              <path d="m20 6-11 11-5-5" />
+                            </svg>
+                            <span>Pago</span>
                           </span>
                         ) : (
                           <span className="recorrencia-pay-pill is-pending">

@@ -40,8 +40,9 @@ export default function ProjetoForm({ item }) {
       <span>
         Cadastre clientes em <span
           className="projeto-form-nocli-link"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
           onClick={() => { closeModal(); goTo('clientes'); }}
-        >Negócio &rarr; Clientes</span> antes de criar projetos.
+        ><span>Negócio</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 11, height: 11 }}><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Clientes</span></span> antes de criar projetos.
       </span>
     </div>
   );
@@ -52,7 +53,7 @@ export default function ProjetoForm({ item }) {
   return (
     <div className="form-grid projeto-form">
       <div className="projeto-form-grid">
-        <section className="projeto-form-section" aria-label="Identificação do projeto">
+        <section className="form-section projeto-form-section" aria-label="Identificação do projeto">
           <div className="projeto-form-section-head">
             <h3>Identificação do projeto</h3>
             <span className="projeto-form-tag">Escopo</span>
@@ -90,7 +91,7 @@ export default function ProjetoForm({ item }) {
           </div>
         </section>
 
-        <section className="projeto-form-section" aria-label="Cliente vinculado e classificação">
+        <section className="form-section projeto-form-section" aria-label="Cliente vinculado e classificação">
           <div className="projeto-form-subsection">
             <div className="projeto-form-section-head">
               <h3>Cliente vinculado</h3>
@@ -132,7 +133,7 @@ export default function ProjetoForm({ item }) {
       </div>
 
       <div className="projeto-form-grid">
-        <section className="projeto-form-section" aria-label="Valor, pagamento e nota fiscal">
+        <section className="form-section projeto-form-section" aria-label="Valor, pagamento e nota fiscal">
           <div className="projeto-form-subsection">
             <div className="projeto-form-section-head">
               <h3>Valor e pagamento</h3>
@@ -175,7 +176,7 @@ export default function ProjetoForm({ item }) {
           </div>
         </section>
 
-        <section className="projeto-form-section" aria-label="Datas e prazo">
+        <section className="form-section projeto-form-section" aria-label="Datas e prazo">
           <div className="projeto-form-section-head">
             <h3>Datas e prazo</h3>
             <span className="projeto-form-tag">Cronograma</span>
@@ -191,7 +192,7 @@ export default function ProjetoForm({ item }) {
         </section>
       </div>
 
-      <section className="projeto-form-section" aria-label="Anotações do projeto">
+      <section className="form-section projeto-form-section" aria-label="Anotações do projeto">
         <div className="projeto-form-section-head">
           <h3>Anotações e estrutura</h3>
           <span className="projeto-form-tag">Complementar</span>

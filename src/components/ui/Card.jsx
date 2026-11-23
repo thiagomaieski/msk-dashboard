@@ -7,12 +7,8 @@ export const Card = forwardRef(function Card(
   return (
     <div
       ref={ref}
-      className={`ui-card ${hover ? 'ui-card-hover' : ''} ${className}`}
+      className={`ui-card panel-surface ${hover ? 'ui-card-hover' : ''} ${className}`}
       style={{
-        background: 'var(--surface-glass)',
-        border: '1px solid var(--border-light)',
-        borderRadius: 'var(--radius-card)',
-        boxShadow: 'var(--shadow-1)',
         padding: 'var(--card-padding)',
         display: 'flex',
         flexDirection: 'column',

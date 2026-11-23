@@ -7,6 +7,7 @@ import Drawer from '../ui/Drawer';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
 import Badge from '../ui/Badge';
+import Icon from '../ui/Icon';
 import './LeadDrawer.css';
 import { PageSpeedScore } from './LeadForm';
 import { navToConfigTab } from './shared';
@@ -371,10 +372,10 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
             className="btn btn-sm btn-secondary"
             disabled={!prevLeadId}
             onClick={() => prevLeadId && openModal('lead', prevLeadId)}
-            title="Lead anterior na lista (Seta ↑)"
+            title="Lead anterior na lista"
             aria-label="Lead anterior"
           >
-            ↑
+            <Icon name="arrow-up" size={14} />
           </button>
           <span style={{ fontSize: 11, color: 'var(--text3)', fontWeight: 500 }}>
             {currentIdx + 1}/{navListIds.length}
@@ -384,10 +385,10 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
             className="btn btn-sm btn-secondary"
             disabled={!nextLeadId}
             onClick={() => nextLeadId && openModal('lead', nextLeadId)}
-            title="Próximo lead na lista (Seta ↓)"
+            title="Próximo lead na lista"
             aria-label="Próximo lead"
           >
-            ↓
+            <Icon name="arrow-down" size={14} />
           </button>
         </span>
       )}
@@ -440,18 +441,18 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
       title={titleNode}
       description={item ? 'Carteira comercial / Leads' : 'Cadastre uma nova oportunidade comercial'}
       footer={footerNode}
-      width={760}
+      width={620}
       className="lead-drawer"
       navigation={
         <nav className="lead-drawer-nav" aria-label="Seções do lead">
-          {[["resumo", "01", "Resumo"], ["qualificacao", "02", "Qualificação"], ["historico", "03", "Histórico"]].map(([id, number, label]) => (
+          {[["resumo", "Resumo"], ["qualificacao", "Qualificação"], ["historico", "Histórico"]].map(([id, label]) => (
             <button type="button" key={id} id={`lead-nav-${id}`} aria-controls={`lead-panel-${id}`}
               aria-current={activeSection === id ? 'step' : undefined}
               onClick={() => {
                 setActiveSection(id);
                 identityRef.current?.parentElement.scrollTo({ top: 0 });
               }}>
-              <span>{number}</span>{label}
+              {label}
             </button>
           ))}
         </nav>
@@ -485,9 +486,10 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                       href={getWaLink(f.telefone)}
                       target="_blank"
                       rel="noreferrer"
-                      style={{ color: 'var(--green)', fontSize: 11, fontWeight: 600, textDecoration: 'none' }}
+                      style={{ color: 'var(--green)', fontSize: 11, fontWeight: 600, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 3 }}
                     >
-                      Abrir WhatsApp ↗
+                      <span>Abrir WhatsApp</span>
+                      <Icon name="arrow-up-right" size={11} />
                     </a>
                   )}
                 </label>
@@ -507,10 +509,11 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                   <span>Nicho</span>
                   <button type="button"
                     className="lead-drawer-text-action"
-                    style={{ fontSize: 10, color: 'var(--text3)', cursor: 'pointer' }}
+                    style={{ fontSize: 10, color: 'var(--text3)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 3 }}
                     onClick={() => navTo('cfg-negocios')}
                   >
-                    Gerenciar →
+                    <span>Gerenciar</span>
+                    <Icon name="arrow-right" size={11} />
                   </button>
                 </label>
                 <CustomSelect variant="form" ariaLabel="Nicho" value={f.nicho} onChange={u('nicho')}>
@@ -557,9 +560,10 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                       href={f.site.trim().startsWith('http') ? f.site.trim() : `https://${f.site.trim()}`}
                       target="_blank"
                       rel="noreferrer"
-                      style={{ color: 'var(--accent)', fontSize: 11, fontWeight: 600, textDecoration: 'none' }}
+                      style={{ color: 'var(--accent)', fontSize: 11, fontWeight: 600, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 3 }}
                     >
-                      Abrir ↗
+                      <span>Abrir</span>
+                      <Icon name="arrow-up-right" size={11} />
                     </a>
                   )}
                 </label>
@@ -661,14 +665,15 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                   disabled={isAiQualifying}
                   title="Analisar dados e print com IA para sugerir chips, resumo e prioridade"
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 5, fontSize: 11,
-                    borderColor: 'rgba(16,185,129,0.45)',
-                    background: isAiQualifying ? 'var(--bg2)' : 'rgba(16,185,129,0.14)',
-                    color: 'var(--green)',
+                    display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11,
+                    borderColor: 'color-mix(in srgb, var(--accent) 38%, var(--border))',
+                    background: isAiQualifying ? 'var(--bg2)' : 'var(--accent-bg)',
+                    color: 'var(--accent)',
                     fontWeight: 600,
                   }}
                 >
-                  <span>✨ {isAiQualifying ? 'Analisando com IA...' : (item?.aiQualificacao ? 'Refazer IA' : 'Qualificar com IA')}</span>
+                  <Icon name="sparkles" size={12} />
+                  <span>{isAiQualifying ? 'Analisando com IA...' : (item?.aiQualificacao ? 'Refazer IA' : 'Qualificar com IA')}</span>
                 </button>
               </div>
             )}
@@ -677,7 +682,7 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
           {aiError && (
             <div style={{ background: 'var(--red-bg)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: 'var(--red)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <span>{aiError}</span>
-              <button type="button" onClick={() => setAiError(null)} style={{ background: 'transparent', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 14 }}>×</button>
+              <button type="button" onClick={() => setAiError(null)} style={{ background: 'transparent', border: 'none', color: 'var(--red)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}><Icon name="x" size={13} /></button>
             </div>
           )}
 
@@ -685,8 +690,9 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
           {aiDraft && (
             <div style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.35)', borderRadius: 8, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--green)' }}>
-                  ✨ Sugestão da IA (confirme ou ajuste os chips abaixo)
+                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--green)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <Icon name="sparkles" size={12} />
+                  <span>Sugestão da IA (confirme ou ajuste os chips abaixo)</span>
                 </span>
                 <span
                   style={{
@@ -725,8 +731,9 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
           {!aiDraft && item?.aiQualificacao?.resumo && (
             <div style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 8, padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase' }}>
-                  ✨ Resumo IA
+                <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <Icon name="sparkles" size={11} />
+                  <span>Resumo IA</span>
                 </span>
                 {item.aiQualificacao.prioridade && (
                   <span style={{ fontSize: 10, fontWeight: 700, color: item.aiQualificacao.prioridade === 'alta' ? 'var(--red)' : item.aiQualificacao.prioridade === 'media' ? 'var(--amber)' : 'var(--text3)', textTransform: 'uppercase' }}>
@@ -759,17 +766,21 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                       };
                     })}
                     style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
                       fontSize: 11,
                       padding: '4px 10px',
                       borderRadius: 99,
                       cursor: 'pointer',
                       fontWeight: active ? 600 : 500,
                       border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
-                      background: active ? 'rgba(99,102,241,0.16)' : 'var(--bg2)',
+                      background: active ? 'var(--accent-bg)' : 'var(--bg2)',
                       color: active ? 'var(--accent)' : 'var(--text2)',
                     }}
                   >
-                    {active ? '✓ ' : '+ '}{chip.label}
+                    <Icon name={active ? 'check' : 'plus'} size={11} strokeWidth={2.2} />
+                    <span>{chip.label}</span>
                   </button>
                 );
               })}
@@ -778,6 +789,9 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                 aria-pressed={f.botBarreira}
                 onClick={() => setF(p => ({ ...p, botBarreira: !p.botBarreira }))}
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
                   fontSize: 11,
                   padding: '4px 10px',
                   borderRadius: 99,
@@ -788,7 +802,9 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                   color: f.botBarreira ? 'var(--amber)' : 'var(--text2)',
                 }}
               >
-                🤖 Bot no WhatsApp {f.botBarreira ? '✓' : ''}
+                <Icon name="bot" size={12} />
+                <span>Bot no WhatsApp</span>
+                {f.botBarreira && <Icon name="check" size={11} strokeWidth={2.3} />}
               </button>
             </div>
           </div>
@@ -804,7 +820,7 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                   {singleProgress.status === 'skipped'    && (singleProgress.message || 'Lead ignorado')}
                 </span>
                 {(singleProgress.status === 'error' || singleProgress.status === 'skipped') && (
-                  <button type="button" className="prequal-single-log-close" onClick={() => setSingleProgress(null)}>×</button>
+                  <button type="button" className="prequal-single-log-close" onClick={() => setSingleProgress(null)}><Icon name="x" size={12} /></button>
                 )}
               </div>
               {Object.keys(singleProgress.steps || {}).length > 0 && (
@@ -922,6 +938,9 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
               type="button"
               className="btn btn-sm btn-secondary"
               style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
                 fontSize: 11,
                 padding: '3px 10px',
                 color: (f.interacoes || []).some(i => i.tipo === 'resposta_recebida') ? 'var(--green)' : 'var(--text2)',
@@ -933,7 +952,8 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                 setF(p => ({ ...p, interacoes: [...(p.interacoes || []), newInt], ultimoContato: nowISO.split('T')[0] }));
               }}
             >
-              ✓ Marcar resposta
+              <Icon name="check" size={12} strokeWidth={2.2} />
+              <span>Marcar resposta</span>
             </button>
           </div>
 
@@ -957,10 +977,10 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                     type="button"
                     className="row-btn del"
                     aria-label="Remover interação"
-                    style={{ marginLeft: 'auto', padding: 0, flexShrink: 0 }}
+                    style={{ marginLeft: 'auto', padding: 0, flexShrink: 0, display: 'inline-flex', alignItems: 'center' }}
                     onClick={() => setF(p => ({ ...p, interacoes: p.interacoes.filter((_, idx) => idx !== i) }))}
                   >
-                    ×
+                    <Icon name="x" size={12} />
                   </button>
                 </div>
               ))}
@@ -1021,11 +1041,12 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                   Mensagem de Abordagem
                 </span>
                 <button type="button" className="lead-drawer-text-action"
-                  style={{ fontSize: 10, color: 'var(--text3)', cursor: 'pointer' }}
+                  style={{ fontSize: 10, color: 'var(--text3)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 3 }}
                   onClick={() => navTo('cfg-sistema')}
                   title="Personalizar tom de voz e instruções da IA em Configurações > Sistema"
                 >
-                  Instruções da IA →
+                  <span>Instruções da IA</span>
+                  <Icon name="arrow-right" size={11} />
                 </button>
               </div>
               <div style={{ display: 'inline-flex', gap: 4 }}>
@@ -1055,30 +1076,35 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                 onClick={handleGenerateAiMessage}
                 disabled={isGeneratingMsg}
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
                   fontSize: 11,
-                  borderColor: 'rgba(99,102,241,0.45)',
-                  background: isGeneratingMsg ? 'var(--bg2)' : 'rgba(99,102,241,0.14)',
+                  borderColor: 'color-mix(in srgb, var(--accent) 38%, var(--border))',
+                  background: isGeneratingMsg ? 'var(--bg2)' : 'var(--accent-bg)',
                   color: 'var(--accent)',
                   fontWeight: 600,
                 }}
               >
-                ✨ {isGeneratingMsg ? 'Gerando mensagem...' : 'Gerar mensagem com IA'}
+                <Icon name="sparkles" size={12} />
+                <span>{isGeneratingMsg ? 'Gerando mensagem...' : 'Gerar mensagem com IA'}</span>
               </button>
               <button
                 type="button"
                 className="btn btn-sm btn-secondary"
                 onClick={handleGenerateOfflineMessage}
-                style={{ fontSize: 11 }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11 }}
                 title="Gerar mensagem usando o modelo local sem consumir cota de IA"
               >
-                ⚡ Modelo rápido (offline)
+                <Icon name="zap" size={12} />
+                <span>Modelo rápido (offline)</span>
               </button>
             </div>
 
             {msgError && (
               <div style={{ background: 'var(--red-bg)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: 8, padding: '6px 10px', fontSize: 11, color: 'var(--red)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <span>{msgError}</span>
-                <button type="button" onClick={() => setMsgError(null)} style={{ background: 'transparent', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 13 }}>×</button>
+                <button type="button" onClick={() => setMsgError(null)} style={{ background: 'transparent', border: 'none', color: 'var(--red)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}><Icon name="x" size={12} /></button>
               </div>
             )}
 
@@ -1096,15 +1122,19 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                     type="button"
                     className="btn btn-sm btn-secondary"
                     onClick={handleCopyMessage}
-                    style={{ fontSize: 11 }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11 }}
                   >
-                    📋 Copiar
+                    <Icon name="copy" size={12} />
+                    <span>Copiar</span>
                   </button>
                   <button
                     type="button"
                     className="btn btn-sm btn-primary"
                     onClick={handleOpenWhatsAppWithText}
                     style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
                       fontSize: 11,
                       background: 'var(--color-accent)',
                       borderColor: 'var(--color-accent)',
@@ -1112,7 +1142,9 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                       fontWeight: 600,
                     }}
                   >
-                    💬 Abrir WhatsApp com o texto ↗
+                    <Icon name="message-circle" size={12} />
+                    <span>Abrir WhatsApp com o texto</span>
+                    <Icon name="arrow-up-right" size={11} />
                   </button>
                 </div>
               </div>

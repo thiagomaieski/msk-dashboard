@@ -192,8 +192,12 @@ function PreQualProgressModal({ modal, onClose }) {
         </div>
 
         {modal.aiLimitWarning && (
-          <div style={{ margin: '0 20px 12px', padding: '8px 12px', borderRadius: 8, background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.4)', fontSize: 12, color: 'var(--amber)', fontWeight: 500 }}>
-            ⚠️ {modal.aiLimitWarning}
+          <div style={{ margin: '0 20px 12px', padding: '8px 12px', borderRadius: 8, background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.4)', fontSize: 12, color: 'var(--amber)', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 14, height: 14, flexShrink: 0 }}>
+              <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+              <path d="M12 9v4M12 17h.01" />
+            </svg>
+            <span>{modal.aiLimitWarning}</span>
           </div>
         )}
 
@@ -240,7 +244,10 @@ function PreQualProgressModal({ modal, onClose }) {
                     )}
                     {item.result.aiPrioridade && (
                       <span className={"prequal-tag prequal-tag--" + (item.result.aiPrioridade === 'alta' ? 'red' : item.result.aiPrioridade === 'media' ? 'amber' : 'green')} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        ✨ IA ({item.result.aiPrioridade})
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 10, height: 10 }}>
+                          <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3Z" />
+                        </svg>
+                        <span>IA ({item.result.aiPrioridade})</span>
                       </span>
                     )}
                   </div>
@@ -482,7 +489,6 @@ export default function LeadsPage() {
   };
 
   const resolvedPageSize = Math.max(1, parseInt(pageSize, 10) || 30);
-  
   const { totalLeadsNovos, totalLeadsAbordados, totalLeadsFollowUp, totalLeadsEmNegociacao, totalLeadsPerdidos, totalLeadsFechados, list, paginated, totalItems, totalPages, safePage } = useMemo(() => {
     const leads = data.leads;
     const totals = {
@@ -607,8 +613,22 @@ export default function LeadsPage() {
   };
 
   const sortIndicator = (key) => {
-    if (columnSort.key !== key) return '↕';
-    return columnSort.direction === 'asc' ? '↑' : '↓';
+    if (columnSort.key !== key) {
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 11, height: 11, verticalAlign: '-1px', marginLeft: 3 }}>
+          <path d="m7 15 5 5 5-5M7 9l5-5 5 5" />
+        </svg>
+      );
+    }
+    return columnSort.direction === 'asc' ? (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 11, height: 11, verticalAlign: '-1px', marginLeft: 3 }}>
+        <path d="M12 19V5M6 11l6-6 6 6" />
+      </svg>
+    ) : (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 11, height: 11, verticalAlign: '-1px', marginLeft: 3 }}>
+        <path d="M12 5v14M18 13l-6 6-6-6" />
+      </svg>
+    );
   };
 
   const copyLeadInfo = async (l) => {
@@ -684,7 +704,7 @@ export default function LeadsPage() {
       <div className="leads-page-header desktop-only">
         <div className="leads-page-header-left">
           <div className="leads-page-title-wrap" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <h1 className="leads-page-title">Leads & CRM</h1>
+            <h1 className="leads-page-title page-title">Leads & CRM</h1>
             <span className="leads-page-count-badge">
               {totalLeads.toLocaleString('pt-BR')} leads
             </span>
@@ -774,15 +794,15 @@ export default function LeadsPage() {
 
       {/* ─── STATUS METRICS ROW (Only in List View) ────────────── */}
       {effectiveViewMode === 'list' && (
-        <div className="leads-status-grid desktop-only">
+        <div className="leads-status-grid desktop-only" role="group" aria-label="Indicadores e filtros de status dos leads">
           {[
-            { label: 'Total de Leads', status: '', value: totalLeads, color: 'var(--text3)', bg: 'rgba(255, 255, 255, 0.05)', dot: 'var(--text3)' },
-            { label: 'Novos', status: 'Novo', value: totalLeadsNovos, color: 'var(--blue)', bg: 'rgba(56, 189, 248, 0.12)', dot: 'var(--blue)' },
-            { label: 'Abordados', status: 'Abordado', value: totalLeadsAbordados, color: 'var(--amber)', bg: 'rgba(59, 130, 246, 0.12)', dot: 'var(--amber)' },
-            { label: 'Follow-up', status: 'Follow-up', value: totalLeadsFollowUp, color: 'var(--cyan)', bg: 'rgba(245, 158, 11, 0.12)', dot: 'var(--cyan)' },
-            { label: 'Em Negociação', status: 'Em negociação', value: totalLeadsEmNegociacao, color: 'var(--purple)', bg: 'rgba(168, 85, 247, 0.12)', dot: 'var(--purple)' },
-            { label: 'Fechados', status: 'Fechado', value: totalLeadsFechados, color: 'var(--green)', bg: 'rgba(16, 185, 129, 0.12)', dot: 'var(--green)' },
-            { label: 'Perdidos', status: 'Perdido', value: totalLeadsPerdidos, color: 'var(--red)', bg: 'rgba(239, 68, 68, 0.12)', dot: 'var(--red)' },
+            { label: 'Total de Leads', status: '', value: totalLeads, color: 'var(--text2)', bg: 'rgba(255, 255, 255, 0.06)', dot: 'var(--text2)' },
+            { label: 'Novos', status: 'Novo', value: totalLeadsNovos, color: 'var(--blue)', bg: 'rgba(56, 189, 248, 0.14)', dot: 'var(--blue)' },
+            { label: 'Abordados', status: 'Abordado', value: totalLeadsAbordados, color: 'var(--amber)', bg: 'rgba(245, 158, 11, 0.14)', dot: 'var(--amber)' },
+            { label: 'Follow-up', status: 'Follow-up', value: totalLeadsFollowUp, color: 'var(--cyan)', bg: 'rgba(6, 182, 212, 0.14)', dot: 'var(--cyan)' },
+            { label: 'Em Negociação', status: 'Em negociação', value: totalLeadsEmNegociacao, color: 'var(--purple)', bg: 'rgba(168, 85, 247, 0.14)', dot: 'var(--purple)' },
+            { label: 'Fechados', status: 'Fechado', value: totalLeadsFechados, color: 'var(--green)', bg: 'rgba(196, 239, 79, 0.14)', dot: 'var(--green)' },
+            { label: 'Perdidos', status: 'Perdido', value: totalLeadsPerdidos, color: 'var(--red)', bg: 'rgba(239, 68, 68, 0.14)', dot: 'var(--red)' },
           ].map((item) => {
             const isSelected = item.status === '' ? status === '' : status === item.status;
             return (
@@ -805,16 +825,18 @@ export default function LeadsPage() {
                 }}
                 title={item.status ? `Filtrar por ${item.label}` : 'Ver todos os leads'}
               >
-                <div className="leads-status-card-header">
-                  <span className="leads-status-card-label">{item.label}</span>
+                <span className="leads-status-card-indicator" aria-hidden="true">
                   <span
                     className="leads-status-card-dot"
-                    style={{ background: item.dot, boxShadow: `0 0 0 3px ${item.bg}` }}
+                    style={{ background: item.dot }}
                   />
-                </div>
-                <div className="leads-status-card-value">
-                  {item.value.toLocaleString('pt-BR')}
-                </div>
+                </span>
+                <span className="leads-status-card-content">
+                  <span className="leads-status-card-value">
+                    {item.value.toLocaleString('pt-BR')}
+                  </span>
+                  <span className="leads-status-card-label">{item.label}</span>
+                </span>
               </button>
             );
           })}
@@ -1148,9 +1170,12 @@ export default function LeadsPage() {
                         setSavingFilterOpen(true);
                       }}
                       title="Salvar combinação de filtros atual"
-                      style={{ cursor: 'pointer', color: 'var(--accent)', borderColor: 'rgba(99,102,241,0.35)' }}
+                      style={{ cursor: 'pointer', color: 'var(--accent)', borderColor: 'color-mix(in srgb, var(--accent) 35%, var(--border))', display: 'inline-flex', alignItems: 'center', gap: 5 }}
                     >
-                      <span>+ Salvar filtro</span>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}>
+                        <path d="M12 5v14M5 12h14" />
+                      </svg>
+                      <span>Salvar filtro</span>
                     </button>
                   ) : (
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -1184,10 +1209,13 @@ export default function LeadsPage() {
                       <button
                         type="button"
                         className="btn btn-sm btn-secondary"
-                        style={{ padding: '4px 6px', fontSize: 11 }}
+                        style={{ padding: '4px 6px', fontSize: 11, display: 'inline-flex', alignItems: 'center' }}
+                        aria-label="Cancelar"
                         onClick={() => setSavingFilterOpen(false)}
                       >
-                        ×
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}>
+                          <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
                       </button>
                     </div>
                   )}
@@ -1266,9 +1294,12 @@ export default function LeadsPage() {
                         deleteLeadFilter(sf.id);
                       }}
                       title="Excluir filtro salvo"
-                      style={{ background: 'transparent', border: 'none', color: 'var(--text3)', cursor: 'pointer', padding: 0, fontSize: 13, lineHeight: 1 }}
+                      aria-label={`Excluir filtro ${sf.nome}`}
+                      style={{ background: 'transparent', border: 'none', color: 'var(--text3)', cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center' }}
                     >
-                      ×
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 11, height: 11 }}>
+                        <path d="M18 6 6 18M6 6l12 12" />
+                      </svg>
                     </button>
                   </div>
                 );
@@ -1690,9 +1721,7 @@ export default function LeadsPage() {
 
       {/* ─── KANBAN BOARD ───────────────────────────────── */}
       {FEATURES.LEADS_KANBAN && effectiveViewMode === 'kanban' && (
-        <div 
-          className="kanban-board" 
-          onMouseDown={(e) => {
+        <div          className="kanban-board"          onMouseDown={(e) => {
             const el = e.currentTarget;
             if (e.target.closest('.card-in')) return;
             el.dataset.grabbing = 'true';
@@ -1723,9 +1752,7 @@ export default function LeadsPage() {
           {LEAD_STATUSES.map(colStatus => {
             const colLeads = kanbanFilteredLeads.filter(l => (l.status || 'Novo') === colStatus);
             return (
-              <div 
-                key={colStatus} 
-                className="kanban-col"
+              <div                key={colStatus}                className="kanban-col"
                 onDragOver={e => e.preventDefault()}
                 onDrop={async (e) => {
                   e.preventDefault();
@@ -1741,11 +1768,7 @@ export default function LeadsPage() {
                 </div>
                 <div className="kanban-cards-list" style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1, overflowY: 'auto', maxHeight: 'calc(100vh - 280px)', paddingRight: 4, minHeight: 200 }}>
                   {!colLeads.length ? <div style={{ fontSize: 12, color: 'var(--text3)', textAlign: 'center', padding: '20px 0', border: '1px dashed var(--border)', borderRadius: 8 }}>Solte aqui</div> : colLeads.map(l => (
-                    <div 
-                      key={l.id} 
-                      className="card-in" 
-                      draggable 
-                      onDragStart={e => {
+                    <div                      key={l.id}                      className="card-in"                      draggable                      onDragStart={e => {
                         e.dataTransfer.setData('leadId', l.id);
                         e.currentTarget.style.opacity = '0.5';
                       }}
@@ -1902,11 +1925,8 @@ export default function LeadsPage() {
           <thead>
             <tr>
               <th style={{ width: 30 }}>
-                <input 
-                  type="checkbox" aria-label="Selecionar leads desta página"
-                  onChange={() => selectAll('leads', pageIds)} 
-                  checked={paginated.length > 0 && paginated.every(p => selectedItems.includes(p.id))} 
-                />
+                <input                  type="checkbox" aria-label="Selecionar leads desta página"
+                  onChange={() => selectAll('leads', pageIds)}                  checked={paginated.length > 0 && paginated.every(p => selectedItems.includes(p.id))}                />
               </th>
               <th scope="col" aria-sort={columnSort.key === 'nome' ? (columnSort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}><button type="button" onClick={() => handleColumnSort('nome')}>Nome / Empresa {sortIndicator('nome')}</button><button type="button" className="leads-niche-sort" aria-label="Ordenar por nicho" onClick={() => handleColumnSort('nicho')}>Nicho {sortIndicator('nicho')}</button></th>
               <th scope="col">Cidade / Lote</th>
@@ -1958,10 +1978,7 @@ export default function LeadsPage() {
                   </td>
                   <td className="leads-site-cell">
                     {(l.site && (l.site.includes('.') || l.site.startsWith('http'))) ? (
-                      <a 
-                        href={l.site.trim().startsWith('http') ? l.site.trim() : `https://${l.site.trim()}`} 
-                        target="_blank" 
-                        rel="noreferrer"
+                      <a                        href={l.site.trim().startsWith('http') ? l.site.trim() : `https://${l.site.trim()}`}                        target="_blank"                        rel="noreferrer"
                         className="link-btn"
                         style={{ fontSize: 11, display: 'inline-block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                         onClick={e => e.stopPropagation()}
@@ -1977,8 +1994,7 @@ export default function LeadsPage() {
                       e.currentTarget.querySelector('.status-badge-arrow')?.focus();
                     }
                   }}>
-                    <div 
-                      className="status-badge-interactive" role="group"
+                    <div                      className="status-badge-interactive" role="group"
                       onClick={(e) => handleNextStatus(l, e)}
                       title={`Clique para avançar de "${l.status || 'Novo'}" para o próximo status, ou na seta para escolher direto`}
                     >
@@ -2059,7 +2075,11 @@ export default function LeadsPage() {
                               }}
                             >
                               <span>{st}</span>
-                              {isCurr && <span style={{ fontSize: 10 }}>✓</span>}
+                              {isCurr && (
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}>
+                                  <path d="m20 6-11 11-5-5" />
+                                </svg>
+                              )}
                             </button>
                           );
                         })}
@@ -2091,8 +2111,7 @@ export default function LeadsPage() {
                       )}
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                         {l.prequalData && (
-                          <span 
-                            title="Lead Pré-Qualificado"
+                          <span                            title="Lead Pré-Qualificado"
                             style={{
                               display: 'inline-flex',
                               alignItems: 'center',

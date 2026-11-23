@@ -18,7 +18,6 @@ export default function LegalModals({ show, type, onClose }) {
     text: (
       <>
         <p>Bem-vindo ao <strong>MSK Dashboard</strong>. Ao acessar ou utilizar nossa plataforma, você concorda em cumprir e estar vinculado aos seguintes termos de uso. Leia-os atentamente.</p>
-        
         <h3>1. Aceitação dos Termos</h3>
         <p>O acesso a este sistema é concedido sob a condição de aceitação integral destes termos. Se você não concorda com qualquer parte deste documento, não deve utilizar a plataforma.</p>
 
@@ -46,7 +45,6 @@ export default function LegalModals({ show, type, onClose }) {
     text: (
       <>
         <p>Sua privacidade é nossa prioridade. Esta política explica como tratamos seus dados no <strong>MSK Dashboard</strong>.</p>
-        
         <h3>1. Coleta de Informações</h3>
         <p>Coletamos informações básicas de identificação, como <strong>Nome, E-mail e Foto de Perfil</strong>, fornecidas voluntariamente no cadastro ou através do Google Login.</p>
         <p>Para fins de auditoria e segurança, também coletamos automaticamente seu <strong>Endereço IP, Sistema Operacional e Geolocalização (Cidade/Estado)</strong> a cada acesso, permitindo o controle de sessões ativas por você.</p>
@@ -91,7 +89,12 @@ export default function LegalModals({ show, type, onClose }) {
         >
           <div className="legal-modal-header">
             <h2>{content.title}</h2>
-            <button className="legal-close" onClick={onClose}>&times;</button>
+            <button className="legal-close" onClick={onClose} aria-label="Fechar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 16, height: 16 }}>
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
           </div>
           <div className="legal-modal-body">
             {content.text}

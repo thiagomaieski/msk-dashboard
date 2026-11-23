@@ -290,7 +290,7 @@ export default function ImportLeadsModal() {
                 }}>
                   <option value="">Valor padrão: Vazio / Nenhum</option>
                   {configData.nichos.map(n => <option key={n} value={n}>Valor padrão: {n}</option>)}
-                  <option value="__FROM_COL__">Mapear da Planilha ↓</option>
+                  <option value="__FROM_COL__">Mapear da Planilha</option>
                 </select>
                 {mapping.nicho && (
                   <select className="form-select" style={{ marginTop: 4 }} value={mapping.nicho} onChange={e => setMapping(p => ({ ...p, nicho: e.target.value }))}>
@@ -307,7 +307,7 @@ export default function ImportLeadsModal() {
                   else { setMapping(p => ({ ...p, status: '' })); setDefaultStatus(e.target.value); }
                 }}>
                   {LEAD_STATUSES.map(s => <option key={s} value={s}>Valor padrão: {s}</option>)}
-                  <option value="__FROM_COL__">Mapear da Planilha ↓</option>
+                  <option value="__FROM_COL__">Mapear da Planilha</option>
                 </select>
                 {mapping.status && (
                   <select className="form-select" style={{ marginTop: 4 }} value={mapping.status} onChange={e => setMapping(p => ({ ...p, status: e.target.value }))}>
@@ -324,7 +324,7 @@ export default function ImportLeadsModal() {
                   else { setMapping(p => ({ ...p, cidade: '' })); }
                 }}>
                   <option value="__FIXED__">Definir Cidade Fixa (escolher ou digitar)</option>
-                  <option value="__FROM_COL__">Mapear da Planilha ↓</option>
+                  <option value="__FROM_COL__">Mapear da Planilha</option>
                 </select>
                 {mapping.cidade ? (
                   <select className="form-select" style={{ marginTop: 4 }} value={mapping.cidade} onChange={e => setMapping(p => ({ ...p, cidade: e.target.value }))}>
@@ -333,13 +333,7 @@ export default function ImportLeadsModal() {
                   </select>
                 ) : (
                   <div style={{ marginTop: 4 }}>
-                    <input 
-                      className="form-input" 
-                      list="existing-cidades-list" 
-                      placeholder="Ex: São Paulo - SP ou selecione..." 
-                      value={defaultCidade} 
-                      onChange={e => setDefaultCidade(e.target.value)} 
-                    />
+                    <input                      className="form-input"                      list="existing-cidades-list"                      placeholder="Ex: São Paulo - SP ou selecione..."                      value={defaultCidade}                      onChange={e => setDefaultCidade(e.target.value)}                    />
                     <datalist id="existing-cidades-list">
                       {existingCidades.map(c => <option key={c} value={c} />)}
                     </datalist>

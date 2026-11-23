@@ -196,7 +196,7 @@ export default function DesktopShell({ mobile = false }) {
     {activePage === 'configuracoes' && <nav className="desktop-settings-nav" aria-label="Seções de configurações">
       <a href={getHrefForPage(previousPage)} onClick={e => navigate(e, previousPage || 'dashboard')}>Voltar ao sistema</a>
       {SETTINGS.map(([id, label]) => <button key={id} aria-current={normalizedTab === id ? 'page' : undefined} onClick={() => setConfigTab(id)}>{label}</button>)}
-      {FEATURES.SAAS_ADMIN && userRole === 'admin' && <button onClick={() => setConfigTab('cfg-admin')}>Administração</button>}
+      {FEATURES.SAAS_ADMIN && userRole === 'admin' && <button aria-current={normalizedTab === 'cfg-admin' ? 'page' : undefined} onClick={() => setConfigTab('cfg-admin')}>Administração</button>}
     </nav>}
     <CommandPalette mobile={mobile} isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
   </>;

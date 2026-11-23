@@ -77,6 +77,7 @@
   .mobile-shell .desktop-menu-divider { height: 1px; margin: 6px; background: var(--border); }
   .mobile-shell .desktop-popover .desktop-danger { color: var(--red); }
   .mobile-shell .desktop-logout-confirm p { margin: 10px 12px; }
+  .mobile-shell:has(.desktop-settings-nav) .settings-tabs-mobile { display: none; }
   .mobile-shell .desktop-settings-nav { display: flex; gap: 6px; overflow-x: auto; padding: 4px; margin: 0 0 20px; }
   .mobile-shell .desktop-settings-nav a, .mobile-shell .desktop-settings-nav button {
     flex-shrink: 0; min-height: 44px; padding: 10px 16px; border: 1px solid var(--border); border-radius: 999px;

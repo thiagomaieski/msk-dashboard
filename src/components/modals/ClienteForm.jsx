@@ -227,7 +227,7 @@ export default function ClienteForm({ item }) {
 
   return (
     <div className="form-grid cliente-form">
-      <section className="cliente-form-section">
+      <section className="form-section cliente-form-section">
       <h3>Identificação</h3>
       <p className="cliente-form-hint">Dados do cliente e consulta de CNPJ. Nome / Empresa é obrigatório.</p>
       <div className="form-grid form-grid-2">
@@ -350,7 +350,7 @@ export default function ClienteForm({ item }) {
       )}
 
       </section>
-      <section className="cliente-form-section">
+      <section className="form-section cliente-form-section">
       <h3>Contato e cadastro</h3>
       <div className="form-grid form-grid-2">
         <div className="form-group"><label className="form-label" htmlFor="cliente-email">E-mail</label><input className="form-input" id="cliente-email" value={f.email} onChange={u('email')} /></div>
@@ -368,7 +368,7 @@ export default function ClienteForm({ item }) {
       <div className="form-group"><label className="form-label" htmlFor="cliente-observacoes">Observações</label><textarea className="form-textarea" style={{ minHeight: 60 }} id="cliente-observacoes" value={f.observacoes} onChange={u('observacoes')} /></div>
       
       </section>
-      <section className="cliente-form-section">
+      <section className="form-section cliente-form-section">
       <div className="form-group" style={{ marginTop: 8 }}>
         <label className="form-label" style={{ marginBottom: 12 }}>Links e Redes Sociais</label>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>

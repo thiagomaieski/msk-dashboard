@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useDash } from '../store/useStore';
 import { leadHasValidSiteOrInstagram } from '../utils/prequalUtils';
 import CustomSelect from './CustomSelect';
+import Icon from './ui/Icon';
 
 export default function BulkBar() {
   const selectedItems = useDash(s => s.selectedItems);
@@ -86,7 +87,8 @@ export default function BulkBar() {
                 fontWeight: withAi ? 600 : 500,
               }}
             >
-              ✨ {withAi ? '+ IA ativo' : 'Sem IA'}
+              <Icon name="sparkles" size={12} />
+              <span>{withAi ? 'IA ativa' : 'Sem IA'}</span>
             </button>
             <CustomSelect value="" variant="chip"
               ariaLabel="Alterar status em massa"

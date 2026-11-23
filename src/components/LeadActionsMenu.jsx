@@ -39,7 +39,13 @@ export default function LeadActionsMenu({ name, children }) {
         const rect = trigger.current.getBoundingClientRect();
         setPosition({ left: Math.max(8, Math.min(rect.right - 230, window.innerWidth - 238)),
           ...(rect.bottom + 290 > window.innerHeight ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }) });
-      }}>•••</button>
+      }}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 15, height: 15 }} aria-hidden="true">
+        <circle cx="5" cy="12" r="1.2" />
+        <circle cx="12" cy="12" r="1.2" />
+        <circle cx="19" cy="12" r="1.2" />
+      </svg>
+    </button>
     {position && createPortal(
       <div ref={menu} className="leads-actions-menu" role="menu" aria-label={`Ações de ${name || 'lead'}`}
         style={position} onClick={e => { if (e.target.closest('button')) close(); }}

@@ -73,7 +73,7 @@ const CustomTooltip = ({ active, payload, label }) => {
         backdropFilter: 'blur(12px)',
         fontSize: 12,
         color: 'var(--tooltip-text)',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
+        boxShadow: 'var(--shadow-overlay)',
       }}>
         <div style={{ color: 'var(--text3)', marginBottom: 6, fontWeight: 500 }}>{label}</div>
         {payload.map(p => (
@@ -102,7 +102,7 @@ const CustomPieTooltip = ({ active, payload }) => {
         backdropFilter: 'blur(12px)',
         fontSize: 12,
         color: 'var(--tooltip-text)',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
+        boxShadow: 'var(--shadow-overlay)',
       }}>
         <span style={{ color: payload[0].payload.fill, fontWeight: 600 }}>{payload[0].name}: </span>
         <span style={{ color: 'var(--text)' }}>
@@ -125,7 +125,7 @@ const CustomBarTooltip = ({ active, payload, label }) => {
         backdropFilter: 'blur(12px)',
         fontSize: 12,
         color: 'var(--tooltip-text)',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
+        boxShadow: 'var(--shadow-overlay)',
       }}>
         <div style={{ fontWeight: 600, marginBottom: 4 }}>{label}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -753,10 +753,19 @@ export default function DashboardPage() {
               {hojeStats.abordagensHoje}/{hojeStats.metaAbordagens}
             </span>
           </div>
-          <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>
-            {hojeStats.abordagensHoje >= hojeStats.metaAbordagens
-              ? 'Meta batida! 🎯'
-              : `Faltam ${Math.max(0, hojeStats.metaAbordagens - hojeStats.abordagensHoje)}`}
+          <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            {hojeStats.abordagensHoje >= hojeStats.metaAbordagens ? (
+              <>
+                <span>Meta batida!</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 16, height: 16 }}>
+                  <circle cx="12" cy="12" r="9" />
+                  <circle cx="12" cy="12" r="5" />
+                  <circle cx="12" cy="12" r="1.5" fill="var(--green)" />
+                </svg>
+              </>
+            ) : (
+              `Faltam ${Math.max(0, hojeStats.metaAbordagens - hojeStats.abordagensHoje)}`
+            )}
           </div>
           <div style={{ height: 5, background: 'var(--bg3)', borderRadius: 99, overflow: 'hidden' }}>
             <div style={{
@@ -794,8 +803,16 @@ export default function DashboardPage() {
               borderRadius: 99,
               background: (hojeStats.nfsPendentes + hojeStats.mensalidadesPendentes) === 0 ? 'var(--green-bg)' : 'rgba(245,158,11,0.12)',
               color: (hojeStats.nfsPendentes + hojeStats.mensalidadesPendentes) === 0 ? 'var(--green)' : 'var(--amber)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 3,
             }}>
-              {(hojeStats.nfsPendentes + hojeStats.mensalidadesPendentes) === 0 ? 'Em dia ✓' : 'Atenção'}
+              {(hojeStats.nfsPendentes + hojeStats.mensalidadesPendentes) === 0 ? (
+                <>
+                  <span>Em dia</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ width: 10, height: 10 }}><path d="m20 6-11 11-5-5"/></svg>
+                </>
+              ) : 'Atenção'}
             </span>
           </div>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>
@@ -832,8 +849,16 @@ export default function DashboardPage() {
               borderRadius: 99,
               background: hojeStats.dasPendente ? 'rgba(245,158,11,0.12)' : 'var(--green-bg)',
               color: hojeStats.dasPendente ? 'var(--amber)' : 'var(--green)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 3,
             }}>
-              {hojeStats.dasPendente ? 'Vence dia 20' : hojeStats.dasPago ? 'DAS Pago ✓' : 'Ver fixas'}
+              {hojeStats.dasPendente ? 'Vence dia 20' : hojeStats.dasPago ? (
+                <>
+                  <span>DAS Pago</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ width: 10, height: 10 }}><path d="m20 6-11 11-5-5"/></svg>
+                </>
+              ) : 'Ver fixas'}
             </span>
           </div>
           <div style={{ fontSize: 15, fontWeight: 700, color: hojeStats.dasPendente ? 'var(--amber)' : 'var(--text)' }}>
@@ -902,11 +927,12 @@ export default function DashboardPage() {
               Previsão {MESES_CURTOS[mesAtual]}
             </span>
             {hojeStats.faltaFecharMes <= 0 ? (
-              <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 99, background: 'var(--green-bg)', color: 'var(--green)' }}>
-                Meta batida ✓
+              <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 99, background: 'var(--green-bg)', color: 'var(--green)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                <span>Meta batida</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ width: 10, height: 10 }}><path d="m20 6-11 11-5-5"/></svg>
               </span>
             ) : hojeStats.projFaltantesMes > 0 ? (
-              <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 99, background: 'rgba(245,158,11,0.12)', color: 'var(--amber)' }}>
+              <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 99, background: 'var(--amber-bg)', color: 'var(--amber)' }}>
                 ≈ {hojeStats.projFaltantesMes} proj.
               </span>
             ) : null}
@@ -1063,9 +1089,7 @@ export default function DashboardPage() {
             </div>
             <div className="dash-glass-card-body" style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
               {stats.projetosAtrasados.map(p => (
-                <div 
-                  key={p.id} 
-                  className="card-in"
+                <div                  key={p.id}                  className="card-in"
                   onClick={() => useDash.getState().openProjectView(p.id)}
                   style={{ background: 'var(--bg1)', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border)', flex: 1, minWidth: 200, cursor: 'pointer' }}
                 >
@@ -1075,9 +1099,7 @@ export default function DashboardPage() {
                 </div>
               ))}
               {stats.recorrenciasVencendo.map(r => (
-                <div 
-                  key={r.id} 
-                  className="card-in"
+                <div                  key={r.id}                  className="card-in"
                   onClick={() => { useDash.getState().goTo('recorrencia'); }}
                   style={{ background: 'var(--bg1)', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border)', flex: 1, minWidth: 200, cursor: 'pointer' }}
                 >
@@ -1301,7 +1323,7 @@ export default function DashboardPage() {
                       </div>
                       <div className="dash-reminder-meta">
                         {r.categoria && <span className="task-cat-tag">{r.categoria}</span>}
-                        <Badge status={r.prioridade} />
+                        {r.prioridade && <Badge status={r.prioridade} />}
                         <span style={{ display: 'flex', alignItems: 'center', gap: 3, color: deadlineColor }}>
                           <IconCalendar />{fmtDate(r.prazo)}
                         </span>
@@ -1507,17 +1529,11 @@ export default function DashboardPage() {
           )}
         </AnimatePresence>
 
-        <motion.button 
-          className="btn btn-primary" 
-          whileHover={{ scale: 1.05 }}
+        <motion.button          className="btn btn-primary"          whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
-          style={{ 
-            width: 60, height: 60, borderRadius: '50%', 
-            boxShadow: '0 8px 24px rgba(34,197,94,0.4)', 
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          style={{            width: 60, height: 60, borderRadius: '50%',            boxShadow: '0 8px 24px rgba(34,197,94,0.4)',            display: 'flex', alignItems: 'center', justifyContent: 'center',
             position: 'relative', zIndex: 101, border: 'none'
-          }} 
-          onClick={() => setIsFabOpen(!isFabOpen)}
+          }}          onClick={() => setIsFabOpen(!isFabOpen)}
         >
           <motion.div
             animate={{ rotate: isFabOpen ? 135 : 0 }}

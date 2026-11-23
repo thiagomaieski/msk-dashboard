@@ -11,21 +11,16 @@ export default function ImportFinancasModal({ type }) {
     if (step === 3) setModalSize('xl');
     else setModalSize('md');
   }, [step, setModalSize]);
-  
   const [workbook, setWorkbook] = useState(null);
   const [sheets, setSheets] = useState([]);
   const [selectedSheet, setSelectedSheet] = useState('');
-  
   const [allRows, setAllRows] = useState([]);
   const [headerRowIdx, setHeaderRowIdx] = useState(0);
   const [headers, setHeaders] = useState([]);
   const [dataRows, setDataRows] = useState([]);
-  
   const [mapping, setMapping] = useState({
-    data: '', descricao: '', valor: '', categoria: '', entidade: '', 
-    tipo: '', nf: '', formaPagamento: '', parcela: '', observacoes: ''
+    data: '', descricao: '', valor: '', categoria: '', entidade: '',    tipo: '', nf: '', formaPagamento: '', parcela: '', observacoes: ''
   });
-  
   const [importMode, setImportMode] = useState(''); // 'Receita' or 'Despesa'
   const [defaultCategoria, setDefaultCategoria] = useState('');
   const [isImporting, setIsImporting] = useState(false);
@@ -37,7 +32,6 @@ export default function ImportFinancasModal({ type }) {
   const fileInputRef = useRef(null);
 
   const colName = type.startsWith('pessoal') ? 'pessoal' : 'negocio';
-  
   const categorias = useMemo(() => {
     if (colName === 'pessoal') return configData.categoriasPessoal || [];
     return importMode === 'Receita' ? (configData.categoriasReceita || []) : (configData.categoriasNegocioDespesa || []);
@@ -88,7 +82,6 @@ export default function ImportFinancasModal({ type }) {
     const head = rows[idx].map(h => String(h || '').trim());
     setHeaders(head);
     setDataRows(rows.slice(idx + 1));
-    
     const newMapping = mapFinanceHeaders(head);
     setMapping(newMapping);
   };
@@ -188,7 +181,6 @@ export default function ImportFinancasModal({ type }) {
                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 14, height: 14 }}><path d="M4 21v-7m0 0V4m0 10h8m-8 0H4m16 7v-3m0 0V4m0 14h-4m4 0h4m-8-7V4m0 0H8m4 0h4"/></svg>
                1. CONFIGURAÇÃO DA PLANILHA
             </div>
-            
             <div className="form-grid form-grid-2" style={{ marginBottom: 20 }}>
                <div className="form-group">
                  <label className="form-label" style={{ fontSize: 11 }}>Aba (Página)</label>
@@ -242,7 +234,7 @@ export default function ImportFinancasModal({ type }) {
                  }}>
                    <option value="">Padrão: Outros</option>
                    {categorias.map(c => <option key={c} value={c}>{c}</option>)}
-                   <option value="__FROM_COL__">Mapear da Planilha ↓</option>
+                   <option value="__FROM_COL__">Mapear da Planilha</option>
                  </select>
                  {mapping.categoria && (
                    <select className="form-select" style={{ marginTop: 4 }} value={mapping.categoria} onChange={e => setMapping(p => ({ ...p, categoria: e.target.value }))}>

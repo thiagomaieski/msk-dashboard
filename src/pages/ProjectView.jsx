@@ -53,9 +53,7 @@ export default function ProjectView() {
   };
 
   return createPortal(
-    <div 
-      className="pv-overlay open" 
-      onMouseDown={handleMouseDown}
+    <div      className="pv-overlay open"      onMouseDown={handleMouseDown}
       onMouseUp={handleMouseUp}
     >
       <div
@@ -393,7 +391,6 @@ function PVTarefas({ p, onUpdate }) {
   const [newTask, setNewTask] = useState({ col: null, titulo: '', prio: 'Baixa' });
   const [draggedIdx, setDraggedIdx] = useState(null);
   const [dropTargetCol, setDropTargetCol] = useState(null);
-  
   const [editingIdx, setEditingIdx] = useState(null);
   const [editingTitle, setEditingTitle] = useState('');
 
@@ -443,7 +440,6 @@ function PVTarefas({ p, onUpdate }) {
   const handleDrop = async (e, colKey) => {
     e.preventDefault();
     if (draggedIdx === null) return;
-    
     const newTs = tarefas.map((t, i) => i === draggedIdx ? { ...t, col: colKey } : t);
     setDraggedIdx(null);
     setDropTargetCol(null);
@@ -463,9 +459,7 @@ function PVTarefas({ p, onUpdate }) {
         const isOver = dropTargetCol === key;
 
         return (
-          <div 
-            key={key} 
-            className={`kanban-col ${isOver ? 'drag-over' : ''}`}
+          <div            key={key}            className={`kanban-col ${isOver ? 'drag-over' : ''}`}
             onDragOver={(e) => handleDragOver(e, key)}
             onDragLeave={() => setDropTargetCol(null)}
             onDrop={(e) => handleDrop(e, key)}
@@ -475,9 +469,7 @@ function PVTarefas({ p, onUpdate }) {
               <span className="kanban-count">{colItems.length}</span>
             </div>
             {colItems.map(({ t, i }) => (
-              <div 
-                key={i} 
-                className="kanban-card card-in"
+              <div                key={i}                className="kanban-card card-in"
                 draggable={editingIdx !== i ? "true" : "false"}
                 onDragStart={(e) => handleDragStart(e, i)}
                 onDragEnd={handleDragEnd}
@@ -510,7 +502,11 @@ function PVTarefas({ p, onUpdate }) {
                         }} title="Mover">
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                         </button>
-                        <button className="row-btn del" onClick={() => delTask(i)} title="Remover">✕</button>
+                        <button className="row-btn del" onClick={() => delTask(i)} title="Remover" aria-label="Remover tarefa">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 13, height: 13 }}>
+                            <path d="M18 6 6 18M6 6l12 12" />
+                          </svg>
+                        </button>
                       </>
                     )}
                   </div>
@@ -532,11 +528,20 @@ function PVTarefas({ p, onUpdate }) {
                 </select>
                 <div className="kanban-new-btns">
                   <button className="btn btn-sm btn-primary" style={{ flex: 1 }} onClick={addTask}>Salvar</button>
-                  <button className="btn btn-sm btn-secondary" onClick={() => setNewTask({ col: null, titulo: '', prio: 'Baixa' })}>X</button>
+                  <button className="btn btn-sm btn-secondary" aria-label="Cancelar" onClick={() => setNewTask({ col: null, titulo: '', prio: 'Baixa' })}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 13, height: 13 }}>
+                      <path d="M18 6 6 18M6 6l12 12" />
+                    </svg>
+                  </button>
                 </div>
               </div>
             ) : (
-              <button className="kanban-add" onClick={() => setNewTask({ col: key, titulo: '', prio: 'Baixa' })}>+ Adicionar Tarefa</button>
+              <button className="kanban-add" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }} onClick={() => setNewTask({ col: key, titulo: '', prio: 'Baixa' })}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 14, height: 14 }}>
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                <span>Adicionar Tarefa</span>
+              </button>
             )}
           </div>
         );

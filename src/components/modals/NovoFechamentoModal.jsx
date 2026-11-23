@@ -272,6 +272,10 @@ export default function NovoFechamentoModal({ lead }) {
                   if (s.id < step || validateCurrentStep()) setStep(s.id);
                 }}
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 4,
                   background: active ? 'var(--accent-bg)' : done ? 'var(--green-bg)' : 'var(--bg3)',
                   color: active ? 'var(--accent)' : done ? 'var(--green)' : 'var(--text3)',
                   border: `1px solid ${active ? 'var(--accent)' : done ? 'var(--green)' : 'var(--border)'}`,
@@ -286,7 +290,12 @@ export default function NovoFechamentoModal({ lead }) {
                   textOverflow: 'ellipsis',
                 }}
               >
-                {done ? `✓ ${s.label.slice(3)}` : s.label}
+                {done && (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ width: 11, height: 11, flexShrink: 0 }}>
+                    <path d="m20 6-11 11-5-5" />
+                  </svg>
+                )}
+                <span>{done ? s.label.slice(3) : s.label}</span>
               </button>
             );
           })}
@@ -319,7 +328,10 @@ export default function NovoFechamentoModal({ lead }) {
               className={`btn btn-sm ${clienteMode === 'new' ? 'btn-primary' : 'btn-secondary'}`}
               onClick={() => setClienteMode('new')}
             >
-              + Criar novo cliente
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}>
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              <span>Criar novo cliente</span>
             </button>
             <button
               type="button"
@@ -365,7 +377,14 @@ export default function NovoFechamentoModal({ lead }) {
                           {c.cnpjCpf || c.cpfCnpj || 'Sem CPF/CNPJ'} {c.telefone ? `• ${c.telefone}` : ''}
                         </div>
                       </div>
-                      {isSel && <span style={{ color: 'var(--accent)', fontWeight: 700, fontSize: 12 }}>✓ Selecionado</span>}
+                      {isSel && (
+                        <span style={{ color: 'var(--accent)', fontWeight: 700, fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}>
+                            <path d="m20 6-11 11-5-5" />
+                          </svg>
+                          <span>Selecionado</span>
+                        </span>
+                      )}
                     </div>
                   );
                 })}

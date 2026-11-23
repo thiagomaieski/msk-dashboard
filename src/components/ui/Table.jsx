@@ -10,9 +10,9 @@ export const Table = forwardRef(function Table(
       style={{
         width: '100%',
         overflowX: 'auto',
-        borderRadius: 'var(--radius-tile)',
-        border: '1px solid var(--border)',
-        background: 'var(--surface-glass)',
+        borderRadius: 0,
+        border: 'none',
+        background: 'transparent',
         ...containerStyle,
       }}
     >
@@ -40,7 +40,7 @@ export const TableHeader = forwardRef(function TableHeader({ children, className
       ref={ref}
       className={className}
       style={{
-        background: 'var(--bg3)',
+        background: 'transparent',
         borderBottom: '1px solid var(--border)',
         position: 'sticky',
         top: 0,
@@ -104,11 +104,23 @@ export const TableHead = forwardRef(function TableHead(
       }}
       {...props}
     >
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
         {children}
         {sortable && (
-          <span style={{ display: 'inline-flex', color: sorted ? 'var(--accent)' : 'var(--text3)', opacity: sorted ? 1 : 0.4 }}>
-            {sortDirection === 'desc' ? '▼' : '▲'}
+          <span style={{ display: 'inline-flex', alignItems: 'center', color: sorted ? 'var(--accent)' : 'var(--text3)', opacity: sorted ? 1 : 0.45 }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 11, height: 11 }}>
+              {sortDirection === 'desc' ? (
+                <>
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <polyline points="19 12 12 19 5 12" />
+                </>
+              ) : (
+                <>
+                  <line x1="12" y1="19" x2="12" y2="5" />
+                  <polyline points="5 12 12 5 19 12" />
+                </>
+              )}
+            </svg>
           </span>
         )}
       </div>

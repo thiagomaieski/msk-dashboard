@@ -15,13 +15,13 @@ const TRASH_LABELS = {
 const TRASH_DAYS = 15;
 
 const TRASH_COLORS = {
-  leads: { bg: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8' },
-  projetos: { bg: 'rgba(99, 102, 241, 0.12)', color: '#6366f1' },
-  recorrencia: { bg: 'rgba(168, 85, 247, 0.12)', color: '#a855f7' },
-  negocio: { bg: 'rgba(34, 197, 94, 0.12)', color: '#22c55e' },
-  pessoal: { bg: 'rgba(34, 197, 94, 0.12)', color: '#22c55e' },
-  clientes: { bg: 'rgba(245, 158, 11, 0.12)', color: '#f59e0b' },
-  despesasFixas: { bg: 'rgba(239, 68, 68, 0.12)', color: '#ef4444' }
+  leads: { bg: 'var(--cyan-bg)', color: 'var(--cyan)' },
+  projetos: { bg: 'var(--blue-bg)', color: 'var(--blue)' },
+  recorrencia: { bg: 'var(--purple-bg)', color: 'var(--purple)' },
+  negocio: { bg: 'var(--green-bg)', color: 'var(--green)' },
+  pessoal: { bg: 'var(--green-bg)', color: 'var(--green)' },
+  clientes: { bg: 'var(--amber-bg)', color: 'var(--amber)' },
+  despesasFixas: { bg: 'var(--red-bg)', color: 'var(--red)' }
 };
 
 const IcoTrash = () => (
@@ -224,11 +224,11 @@ export default function LixeiraPage() {
       <div className="page-header" style={{ marginBottom: 14 }}>
         <div className="page-title">Lixeira</div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: 12 }} onClick={load} title="Atualizar lixeira">
+          <button className="btn btn-secondary" onClick={load} title="Atualizar lixeira">
             <IcoRefresh /> Atualizar
           </button>
           {hasItems && selectedIds.length === 0 && (
-            <button className="btn btn-danger" style={{ padding: '6px 12px', fontSize: 12 }} onClick={handleEmpty}>
+            <button className="btn btn-danger" onClick={handleEmpty}>
               Esvaziar Lixeira
             </button>
           )}
@@ -240,23 +240,23 @@ export default function LixeiraPage() {
 
       {/* Top Filter and Search Toolbar */}
       {rawItems && hasItems && (
-        <div style={{ background: 'var(--bg2)', padding: '16px 20px', borderRadius: 12, border: '1px solid var(--border)', marginBottom: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ marginBottom: 16, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, flex: '1 1 340px', minWidth: 0, alignItems: 'center' }}>
             {/* Search Input */}
-            <div className="search-wrap" style={{ flex: 1, minWidth: 260, maxWidth: 400 }}>
+            <div className="search-wrap" style={{ flex: '1 1 260px', minWidth: 0, maxWidth: 400 }}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
               </svg>
-              <input className="filter-input" placeholder="Buscar por nome ou descrição..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+              <input className="filter-input" style={{ width: '100%' }} placeholder="Buscar por nome ou descrição..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
             </div>
 
             {/* Bulk actions display */}
             {selectedIds.length > 0 && (
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', background: 'var(--accent-bg)', padding: '6px 14px', borderRadius: 8, border: '1px solid var(--accent)' }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '6px 0', borderRadius: 999, border: 'none' }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)' }}>
                   {selectedIds.length} selecionado(s)
                 </span>
-                <button className="btn btn-sm btn-secondary" style={{ color: 'var(--accent)', borderColor: 'var(--accent)' }} onClick={handleBulkRestore}>
+                <button className="btn btn-sm btn-secondary" style={{ color: 'var(--accent)' }} onClick={handleBulkRestore}>
                   Restaurar Selecionados
                 </button>
                 <button className="btn btn-sm btn-danger" onClick={handleBulkDelete}>
@@ -267,17 +267,17 @@ export default function LixeiraPage() {
           </div>
 
           {/* Categories Tab Row */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             <button 
               onClick={() => setSelectedCol('all')} 
               style={{
-                background: selectedCol === 'all' ? 'var(--accent-bg)' : 'var(--bg3)',
-                color: selectedCol === 'all' ? 'var(--accent)' : 'var(--text2)',
-                border: `1px solid ${selectedCol === 'all' ? 'var(--accent)' : 'var(--border)'}`,
-                padding: '6px 12px',
-                borderRadius: 20,
+                background: selectedCol === 'all' ? 'var(--bg4)' : 'var(--surface-control)',
+                color: selectedCol === 'all' ? 'var(--text)' : 'var(--text2)',
+                border: 'none',
+                padding: '6px 14px',
+                borderRadius: 999,
                 fontSize: 12,
-                fontWeight: 600,
+                fontWeight: selectedCol === 'all' ? 600 : 500,
                 cursor: 'pointer',
                 transition: 'all 0.2s'
               }}
@@ -292,13 +292,13 @@ export default function LixeiraPage() {
                   key={col}
                   onClick={() => setSelectedCol(col)} 
                   style={{
-                    background: selectedCol === col ? 'var(--accent-bg)' : 'var(--bg3)',
-                    color: selectedCol === col ? 'var(--accent)' : 'var(--text2)',
-                    border: `1px solid ${selectedCol === col ? 'var(--accent)' : 'var(--border)'}`,
-                    padding: '6px 12px',
-                    borderRadius: 20,
+                    background: selectedCol === col ? 'var(--bg4)' : 'var(--surface-control)',
+                    color: selectedCol === col ? 'var(--text)' : 'var(--text2)',
+                    border: 'none',
+                    padding: '6px 14px',
+                    borderRadius: 999,
                     fontSize: 12,
-                    fontWeight: 600,
+                    fontWeight: selectedCol === col ? 600 : 500,
                     cursor: 'pointer',
                     transition: 'all 0.2s'
                   }}
@@ -313,13 +313,13 @@ export default function LixeiraPage() {
 
       {/* Main List Area */}
       {rawItems === null ? null : !hasItems ? (
-        <div className="trash-empty" style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 12, padding: '48px 24px', textAlign: 'center' }}>
+        <div className="trash-empty panel-surface" style={{ padding: '48px 24px', textAlign: 'center' }}>
           <IcoTrash />
-          <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }}>Lixeira vazia</div>
+          <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', marginBottom: 6 }}>Lixeira vazia</div>
           <div style={{ fontSize: 13, color: 'var(--text3)' }}>Nenhum item excluído recentemente.</div>
         </div>
       ) : filteredList.length === 0 ? (
-        <div style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 12, padding: '48px 24px', textAlign: 'center', color: 'var(--text3)' }}>
+        <div className="panel-surface" style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--text3)' }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ width: 36, height: 36, margin: '0 auto 12px', opacity: .4 }}>
             <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
           </svg>
@@ -327,7 +327,7 @@ export default function LixeiraPage() {
           <div style={{ fontSize: 12 }}>Tente alterar o filtro de categoria ou termo de busca.</div>
         </div>
       ) : (
-        <div className="table-wrap" style={{ border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden' }}>
+        <div className="table-wrap" style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-card)', boxShadow: 'var(--shadow-card)', overflowX: 'auto' }}>
           <table style={{ margin: 0 }}>
             <thead>
               <tr>
@@ -375,15 +375,13 @@ export default function LixeiraPage() {
                       />
                     </td>
                     <td>
-                      <span style={{ 
-                        fontSize: 10, 
-                        fontWeight: 700, 
-                        background: colors.bg, 
-                        color: colors.color, 
-                        padding: '2px 8px', 
-                        borderRadius: 6,
-                        textTransform: 'uppercase',
-                        letterSpacing: '.04em'
+                      <span style={{
+                        fontSize: 11,
+                        fontWeight: 500,
+                        background: colors.bg,
+                        color: colors.color,
+                        padding: '3px 10px',
+                        borderRadius: 999,
                       }}>
                         {TRASH_LABELS[item.colName]}
                       </span>
@@ -400,13 +398,13 @@ export default function LixeiraPage() {
                     </td>
                     <td style={{ fontSize: 12, color: 'var(--text2)' }}>{dt}</td>
                     <td>
-                      <span style={{ 
-                        fontSize: 11, 
-                        fontWeight: 700, 
-                        color: expColor, 
-                        background: expBg, 
-                        padding: '2px 8px', 
-                        borderRadius: 6,
+                      <span style={{
+                        fontSize: 11,
+                        fontWeight: 500,
+                        color: expColor,
+                        background: expBg,
+                        padding: '3px 10px',
+                        borderRadius: 999,
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: 4

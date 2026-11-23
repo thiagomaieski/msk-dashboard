@@ -66,7 +66,13 @@ function ProjectActionsMenu({ name, children }) {
         const rect = trigger.current.getBoundingClientRect();
         setPosition({ left: Math.max(8, Math.min(rect.right - 208, window.innerWidth - 216)),
           ...(rect.bottom + 200 > window.innerHeight ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }) });
-      }}>•••</button>
+      }}>
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ width: 15, height: 15 }}>
+        <circle cx="5" cy="12" r="1.75" />
+        <circle cx="12" cy="12" r="1.75" />
+        <circle cx="19" cy="12" r="1.75" />
+      </svg>
+    </button>
     {position && createPortal(<div ref={menu} className="projetos-actions-menu" role="menu"
       aria-label={`Ações de ${name}`} style={position}
       onClick={e => { e.stopPropagation(); if (e.target.closest('button')) close(); }}
@@ -333,7 +339,11 @@ export default function ProjetosPage() {
       ) : !list.length ? (
         data.projetos.length === 0 ? (
           <div className="projetos-empty">
-            <span className="projetos-empty-icon" aria-hidden="true">+</span>
+            <span className="projetos-empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 22, height: 22 }}>
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </span>
             <h3>Comece seu primeiro projeto</h3>
             <p>Organize seu histórico, prazos e pagamentos em um só lugar.</p>
             <button className="btn btn-primary" onClick={() => openModal('projeto')}>Novo Projeto</button>
@@ -713,7 +723,6 @@ export default function ProjetosPage() {
                 const total = ts.length;
                 const pct = total ? Math.round((feito / total) * 100) : 0;
                 const isSelected = selectedItems.includes(p.id);
-                
                 const now = new Date();
                 const tsPrazo = p.prazo ? new Date(p.prazo + 'T12:00:00').getTime() : null;
                 const isAtrasado = tsPrazo && tsPrazo < now.getTime() && !['Concluído', 'Cancelado', 'Aguardando Aprovação'].includes(p.status);

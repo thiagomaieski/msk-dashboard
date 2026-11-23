@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useDash } from '../../store/useStore';
 import { INTERACAO_TIPO_LABELS, INTERACAO_TIPOS, LEAD_STATUSES, QUAL_CHIPS } from '../../utils/crmAnalyticsUtils';
 import CustomSelect from '../CustomSelect';
+import Icon from '../ui/Icon';
 import { navToConfigTab } from './shared';
 
 export function PageSpeedScore({ label, value, icon }) {
@@ -153,13 +154,7 @@ export default function LeadForm({ item }) {
           <div className="form-grid form-grid-2">
             <div className="form-group">
               <label className="form-label">Cidade / Localização</label>
-              <input 
-                className="form-input" 
-                value={f.cidade} 
-                onChange={u('cidade')} 
-                list="existing-cidades-lead" 
-                placeholder="Ex: São Paulo - SP" 
-              />
+              <input                className="form-input"                value={f.cidade}                onChange={u('cidade')}                list="existing-cidades-lead"                placeholder="Ex: São Paulo - SP"              />
               <datalist id="existing-cidades-lead">
                 {existingCidades.map(c => <option key={c} value={c} />)}
               </datalist>
@@ -216,6 +211,9 @@ export default function LeadForm({ item }) {
                   type="button"
                   className="btn btn-sm btn-secondary"
                   style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
                     fontSize: 11,
                     padding: '3px 8px',
                     color: (f.interacoes || []).some(i => i.tipo === 'resposta_recebida') ? 'var(--green)' : 'var(--text2)',
@@ -227,12 +225,16 @@ export default function LeadForm({ item }) {
                     setF(p => ({ ...p, interacoes: [...(p.interacoes || []), newInt], ultimoContato: nowISO.split('T')[0] }));
                   }}
                 >
-                  ✓ Marcar resposta
+                  <Icon name="check" size={11} strokeWidth={2.2} />
+                  <span>Marcar resposta</span>
                 </button>
                 <button
                   type="button"
                   className="btn btn-sm btn-secondary"
                   style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
                     fontSize: 11,
                     padding: '3px 8px',
                     color: f.botBarreira ? 'var(--amber)' : 'var(--text2)',
@@ -241,7 +243,8 @@ export default function LeadForm({ item }) {
                   }}
                   onClick={() => setF(p => ({ ...p, botBarreira: !p.botBarreira }))}
                 >
-                  🤖 Bot no WhatsApp {f.botBarreira ? '• Ativo' : ''}
+                  <Icon name="bot" size={12} />
+                  <span>Bot no WhatsApp{f.botBarreira ? ' • Ativo' : ''}</span>
                 </button>
               </div>
             </div>
@@ -259,7 +262,7 @@ export default function LeadForm({ item }) {
                         </span>
                       )}
                       <span style={{ color: 'var(--text)', flex: 1 }}>{int.texto}</span>
-                      <button type="button" className="row-btn del" style={{ marginLeft: 'auto', padding: 0, flexShrink: 0 }} onClick={() => setF(p => ({ ...p, interacoes: p.interacoes.filter((_, idx) => idx !== i) }))}>×</button>
+                      <button type="button" className="row-btn del" style={{ marginLeft: 'auto', padding: 0, flexShrink: 0, display: 'inline-flex', alignItems: 'center' }} onClick={() => setF(p => ({ ...p, interacoes: p.interacoes.filter((_, idx) => idx !== i) }))}><Icon name="x" size={12} /></button>
                     </div>
                   ))}
                 </div>
@@ -329,18 +332,22 @@ export default function LeadForm({ item }) {
                       };
                     })}
                     style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
                       fontSize: 11,
                       padding: '4px 10px',
                       borderRadius: 99,
                       cursor: 'pointer',
                       fontWeight: active ? 600 : 500,
                       border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
-                      background: active ? 'rgba(99,102,241,0.16)' : 'var(--bg3)',
+                      background: active ? 'var(--accent-bg)' : 'var(--bg3)',
                       color: active ? 'var(--accent)' : 'var(--text2)',
                       transition: 'all 0.15s',
                     }}
                   >
-                    {active ? '✓ ' : '+ '}{chip.label}
+                    <Icon name={active ? 'check' : 'plus'} size={11} strokeWidth={2.2} />
+                    <span>{chip.label}</span>
                   </button>
                 );
               })}
@@ -357,20 +364,20 @@ export default function LeadForm({ item }) {
         <div className="prequal-panel">
           <div className="prequal-panel-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 15, height: 15, color: '#8b5cf6' }}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M11 8v3l2 2"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 15, height: 15, color: 'var(--accent)' }}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M11 8v3l2 2"/></svg>
               <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>Pré-Qualificação</span>
             </div>
             {item?.id && (
               <button
                 type="button"
-                className="btn btn-sm btn-secondary"
+                className="btn btn-sm btn-primary"
                 onClick={handleSinglePreQual}
                 disabled={isPrequaling}
                 style={{
-                  display: 'flex', alignItems: 'center', gap: 5, fontSize: 11,
-                  background: isPrequaling ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-                  color: '#fff', border: 'none',
-                  boxShadow: isPrequaling ? 'none' : '0 1px 8px rgba(99,102,241,.3)',
+                  display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11,
+                  background: isPrequaling ? 'var(--bg3)' : 'var(--color-accent)',
+                  color: isPrequaling ? 'var(--text2)' : 'var(--on-accent)',
+                  border: 'none',
                 }}
               >
                 {isPrequaling
@@ -409,7 +416,7 @@ export default function LeadForm({ item }) {
                   {singleProgress.status === 'skipped'    && (singleProgress.message || 'Lead ignorado')}
                 </span>
                 {(singleProgress.status === 'error' || singleProgress.status === 'skipped') && (
-                  <button type="button" className="prequal-single-log-close" onClick={() => setSingleProgress(null)}>×</button>
+                  <button type="button" className="prequal-single-log-close" onClick={() => setSingleProgress(null)}><Icon name="x" size={12} /></button>
                 )}
               </div>
 
@@ -480,16 +487,8 @@ export default function LeadForm({ item }) {
                     Google PageSpeed
                   </div>
                   <div className="prequal-speed-row">
-                    <PageSpeedScore 
-                      label="Mobile" 
-                      value={prequalData.pagespeed.mobile} 
-                      icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 13, height: 13 }}><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></svg>} 
-                    />
-                    <PageSpeedScore 
-                      label="Desktop" 
-                      value={prequalData.pagespeed.desktop} 
-                      icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 13, height: 13 }}><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>} 
-                    />
+                    <PageSpeedScore                      label="Mobile"                      value={prequalData.pagespeed.mobile}                      icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 13, height: 13 }}><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></svg>}                    />
+                    <PageSpeedScore                      label="Desktop"                      value={prequalData.pagespeed.desktop}                      icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 13, height: 13 }}><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>}                    />
                   </div>
                 </div>
               )}

@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import Badge from '../components/ui/Badge';
 import { useDash } from '../store/useStore';
 
 // ─── Animation Variants ──────────────────────────────────────────────────────
@@ -12,11 +13,11 @@ const fadeUp = {
 };
 
 // ─── Status Config ────────────────────────────────────────────────────────────
-const STATUS_CONFIG = {
-  online:  { label: 'Online',   color: 'var(--green)', bg: 'var(--green-bg)' },
-  offline: { label: 'Offline',  color: 'var(--red)',   bg: 'var(--red-bg)' },
-  pending: { label: 'Pendente', color: 'var(--text3)', bg: 'var(--bg4)' },
-  paused:  { label: 'Pausado',  color: 'var(--amber)', bg: 'var(--amber-bg)' },
+const statusColors = {
+  online: 'var(--green)',
+  offline: 'var(--red)',
+  pending: 'var(--text3)',
+  paused: 'var(--amber)',
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -35,45 +36,18 @@ function cleanDomain(domain) {
   return domain.replace(/^https?:\/\//, '').replace(/\/$/, '');
 }
 
-// ─── Status Badge ─────────────────────────────────────────────────────────────
-function StatusBadge({ status }) {
-  const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.pending;
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 6,
-      padding: '4px 10px', borderRadius: 99,
-      background: cfg.bg, color: cfg.color,
-      fontSize: 12, fontWeight: 600, letterSpacing: '.02em',
-      border: `1px solid color-mix(in srgb, ${cfg.color} 20%, transparent)`,
-    }}>
-      <span style={{ 
-        width: 6, 
-        height: 6, 
-        borderRadius: '50%', 
-        background: status === 'pending' ? 'transparent' : cfg.color, 
-        border: status === 'pending' ? `1.5px solid ${cfg.color}` : 'none',
-        display: 'inline-block' 
-      }} />
-      {cfg.label}
-    </span>
-  );
-}
-
 // ─── Pulse Dot ────────────────────────────────────────────────────────────────
 function PulseDot({ status }) {
-  const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.pending;
+  const color = statusColors[status] || statusColors.pending;
   return (
-    <span style={{ position: 'relative', display: 'inline-flex', width: 10, height: 10, flexShrink: 0 }}>
-      {status === 'online' && (
-        <span style={{
-          position: 'absolute', inset: -4, borderRadius: '50%',
-          background: cfg.color, opacity: 0.15,
-        }} />
-      )}
+    <span style={{
+      position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      width: 34, height: 34, borderRadius: '50%', background: 'var(--surface-control)', flexShrink: 0
+    }}>
       <span style={{
-        position: 'relative', width: 10, height: 10, borderRadius: '50%',
-        background: status === 'pending' ? 'transparent' : cfg.color,
-        border: status === 'pending' ? '2px solid var(--text3)' : 'none',
+        position: 'relative', width: 8, height: 8, borderRadius: '50%',
+        background: status === 'pending' ? 'transparent' : color,
+        border: status === 'pending' ? '1.5px solid var(--text3)' : 'none',
       }} />
     </span>
   );
@@ -87,22 +61,17 @@ function KpiChip({ label, value, color, bg, index }) {
       variants={fadeUp}
       initial="hidden"
       animate="visible"
-      style={{
-        background: 'var(--bg2)', border: '1px solid var(--border)',
-        borderRadius: 'var(--radius)', padding: '14px 18px',
-        display: 'flex', flexDirection: 'column', gap: 6,
-        minWidth: 120, flex: 1,
-      }}
+      className="uptime-metric"
     >
-      <span style={{ fontSize: 11, color: 'var(--text3)', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '.08em' }}>
-        {label}
-      </span>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, boxShadow: `0 0 0 4px ${bg}`, flexShrink: 0 }} />
-        <span style={{ fontSize: 26, fontWeight: 500, color: 'var(--text)', fontFamily: 'var(--sans)', letterSpacing: '-.02em' }}>
-          {value}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <span style={{ fontSize: 12, color: 'var(--text3)', fontWeight: 500 }}>
+          {label}
         </span>
+        <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, boxShadow: `0 0 0 4px ${bg}`, flexShrink: 0 }} />
       </div>
+      <span style={{ fontSize: 21, fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--sans)', letterSpacing: '-.04em', lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>
+        {value}
+      </span>
     </motion.div>
   );
 }
@@ -209,42 +178,23 @@ function MonitorCard({ monitor, onDelete, onUpdate }) {
   const displayUrl = cleanDomain(monitor.domain);
   const lastChecked = formatLastChecked(monitor.lastChecked);
 
-  const statusGlow = effectiveStatus === 'online'
-    ? 'radial-gradient(ellipse 200px 140px at 95% 15%, rgba(34, 197, 94, 0.15) 0%, transparent 75%), var(--bg2)'
-    : effectiveStatus === 'offline'
-    ? 'radial-gradient(ellipse 200px 140px at 95% 15%, rgba(239, 68, 68, 0.2) 0%, transparent 75%), var(--bg2)'
-    : 'radial-gradient(ellipse 200px 140px at 95% 15%, rgba(148, 163, 184, 0.09) 0%, transparent 75%), var(--bg2)';
-
-  const borderColor = effectiveStatus === 'online'
-    ? 'rgba(34, 197, 94, 0.22)'
-    : effectiveStatus === 'offline'
-    ? 'rgba(239, 68, 68, 0.32)'
-    : 'rgba(255, 255, 255, 0.08)';
-
-  const shadowGlow = effectiveStatus === 'online'
-    ? '0 10px 28px -8px rgba(0, 0, 0, 0.5), 0 0 20px -4px rgba(34, 197, 94, 0.12)'
-    : effectiveStatus === 'offline'
-    ? '0 10px 28px -8px rgba(0, 0, 0, 0.5), 0 0 22px -4px rgba(239, 68, 68, 0.18)'
-    : '0 10px 28px -8px rgba(0, 0, 0, 0.4)';
-
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, scale: 0.95 }}
+      className="panel-surface"
+      initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.95 }}
-      whileHover={{ y: -2, transition: { duration: 0.2 } }}
-      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+      exit={{ opacity: 0, scale: 0.98 }}
+      whileHover={{ y: -2, transition: { duration: 0.18 } }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
       style={{
-        background: statusGlow,
-        border: 'none',
-        borderRadius: 'var(--radius)',
-        padding: '20px',
+        backdropFilter: 'var(--glass-filter)',
+        WebkitBackdropFilter: 'var(--glass-filter)',
+        padding: '18px 20px',
         display: 'flex',
         flexDirection: 'column',
         gap: '14px',
         position: 'relative',
-        boxShadow: shadowGlow,
         overflow: 'hidden',
         opacity: isPaused ? 0.78 : 1,
       }}
@@ -258,7 +208,7 @@ function MonitorCard({ monitor, onDelete, onUpdate }) {
               <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <input
                   className="form-input"
-                  style={{ height: 30, fontSize: 12.5, padding: '4px 8px' }}
+                  style={{ height: 32, minHeight: 32, fontSize: 12.5, padding: '4px 10px' }}
                   placeholder="Apelido (ex: Loja Principal)"
                   value={editLabel}
                   onChange={e => setEditLabel(e.target.value)}
@@ -266,17 +216,17 @@ function MonitorCard({ monitor, onDelete, onUpdate }) {
                 />
                 <input
                   className="form-input"
-                  style={{ height: 30, fontSize: 12, padding: '4px 8px', fontFamily: 'var(--mono)' }}
+                  style={{ height: 32, minHeight: 32, fontSize: 12, padding: '4px 10px', fontFamily: 'var(--font-mono)' }}
                   placeholder="dominio.com.br"
                   value={editDomain}
                   onChange={e => setEditDomain(e.target.value)}
                   required
                 />
                 <div style={{ display: 'flex', gap: 6, marginTop: 2 }}>
-                  <button type="submit" className="btn btn-primary btn-xs" disabled={saving}>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
                     {saving ? 'Salvando...' : 'Salvar'}
                   </button>
-                  <button type="button" className="btn btn-ghost btn-xs" onClick={() => setEditing(false)} disabled={saving}>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(false)} disabled={saving}>
                     Cancelar
                   </button>
                 </div>
@@ -284,7 +234,7 @@ function MonitorCard({ monitor, onDelete, onUpdate }) {
             ) : (
               <>
                 <div style={{
-                  fontSize: 15, fontWeight: 600, color: 'var(--text)',
+                  fontSize: 15.5, fontWeight: 600, color: 'var(--text)', letterSpacing: '-0.02em',
                   whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'
                 }}>
                   {displayName}
@@ -302,18 +252,17 @@ function MonitorCard({ monitor, onDelete, onUpdate }) {
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
-          <StatusBadge status={effectiveStatus} />
+          <Badge status={Object.hasOwn(statusColors, effectiveStatus) ? effectiveStatus : 'pending'} />
           {!isPaused && monitor.httpCode != null && monitor.httpCode > 0 && (
             <span style={{
-              fontSize: 10,
-              fontWeight: 600,
-              fontFamily: 'monospace',
-              padding: '2px 7px',
-              borderRadius: 5,
-              background: monitor.httpCode >= 200 && monitor.httpCode < 400 ? 'rgba(34, 197, 94, 0.1)' : 'rgba(239, 68, 68, 0.12)',
+              fontSize: 10.5,
+              fontWeight: 500,
+              fontFamily: 'var(--font-mono)',
+              padding: '2px 8px',
+              borderRadius: 999,
+              background: monitor.httpCode >= 200 && monitor.httpCode < 400 ? 'var(--green-bg)' : 'var(--red-bg)',
               color: monitor.httpCode >= 200 && monitor.httpCode < 400 ? 'var(--green)' : 'var(--red)',
-              border: monitor.httpCode >= 200 && monitor.httpCode < 400 ? '1px solid rgba(34, 197, 94, 0.2)' : '1px solid rgba(239, 68, 68, 0.25)',
-              letterSpacing: '.02em'
+              border: 'none',
             }}>
               HTTP {monitor.httpCode}
             </span>
@@ -324,74 +273,70 @@ function MonitorCard({ monitor, onDelete, onUpdate }) {
       {/* Diagnostic Alert Box */}
       {!isPaused && monitor.errorDetail && (
         <div style={{
-          background: 'rgba(239, 68, 68, 0.08)',
-          border: '1px solid rgba(239, 68, 68, 0.22)',
-          borderRadius: 8,
+          background: 'var(--red-bg)',
+          border: 'none',
+          borderRadius: 12,
           padding: '10px 12px',
           display: 'flex',
           alignItems: 'flex-start',
           gap: 9,
-          color: '#fca5a5',
-          fontSize: 11.5,
+          color: 'var(--red)',
+          fontSize: 12,
           lineHeight: 1.45,
         }}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14, flexShrink: 0, marginTop: 2, color: '#ef4444' }}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14, flexShrink: 0, marginTop: 2, color: 'var(--red)' }}>
             <circle cx="12" cy="12" r="10"/>
             <line x1="12" y1="8" x2="12" y2="12"/>
             <line x1="12" y1="16" x2="12.01" y2="16"/>
           </svg>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 600, color: '#f87171', marginBottom: 2 }}>Diagnóstico:</div>
+            <div style={{ fontWeight: 600, color: 'var(--red)', marginBottom: 2 }}>Diagnóstico</div>
             <div style={{ color: 'var(--text2)' }}>{monitor.errorDetail}</div>
           </div>
         </div>
       )}
 
-      {/* Elegant Divider */}
+      {/* Bottom Section: Metrics & Actions (Inset Surface Tile) */}
       <div style={{
-        height: 1,
-        width: '100%',
-        background: 'linear-gradient(90deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 80%, transparent 100%)',
-      }} />
-
-      {/* Bottom Section: Metrics & Actions */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 'auto' }}>
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto',
+        padding: '11px 13px', borderRadius: 14, background: 'var(--surface-control)'
+      }}>
         <div>
-          <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 4, fontWeight: 500 }}>
-            Tempo de Resposta
+          <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 3, fontWeight: 500 }}>
+            Tempo de resposta
           </div>
           {!isPaused && monitor.responseTime != null ? (
             <div style={{
-              fontSize: 16, fontFamily: 'var(--sans)', fontWeight: 600,
+              fontSize: 17, fontFamily: 'var(--sans)', fontWeight: 600, fontVariantNumeric: 'tabular-nums',
               color: monitor.responseTime < 500 ? 'var(--green)' : monitor.responseTime < 1500 ? 'var(--amber)' : 'var(--red)',
-              display: 'flex', alignItems: 'baseline', gap: 2
+              display: 'flex', alignItems: 'baseline', gap: 3
             }}>
               {monitor.responseTime}
-              <span style={{ fontSize: 12, color: 'var(--text3)', fontWeight: 500 }}>ms</span>
+              <span style={{ fontSize: 11.5, color: 'var(--text3)', fontWeight: 500 }}>ms</span>
             </div>
           ) : (
-            <div style={{ color: 'var(--text3)', fontSize: 15 }}>{isPaused ? 'Pausado' : '—'}</div>
+            <div style={{ color: 'var(--text3)', fontSize: 14, fontWeight: 500 }}>{isPaused ? 'Pausado' : '—'}</div>
           )}
-          <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span>
               {isPaused
                 ? 'Ignorado pelo cron até retomar'
-                : `Última verificação: ${lastChecked || 'Aguardando verificação...'}`}
+                : `Verificado ${lastChecked || 'recentemente'}`}
             </span>
             {!isPaused && monitor.attempts != null && (
               <span style={{
                 fontSize: 10,
-                fontWeight: 600,
-                padding: '1px 6px',
-                borderRadius: 4,
-                background: monitor.status === 'offline' ? 'rgba(239, 68, 68, 0.12)' : 'var(--bg3)',
+                fontWeight: 500,
+                padding: '1px 7px',
+                borderRadius: 999,
+                background: monitor.status === 'offline' ? 'var(--red-bg)' : 'var(--bg4)',
                 color: monitor.status === 'offline' ? 'var(--red)' : 'var(--text3)',
-                border: monitor.status === 'offline' ? '1px solid rgba(239, 68, 68, 0.25)' : '1px solid var(--border)'
+                border: 'none'
               }}>
-                {monitor.status === 'offline' 
-                  ? `${monitor.attempts}/3 falharam` 
-                  : monitor.attempts > 1 
-                  ? `Recuperado na tentativa ${monitor.attempts}/3` 
+                {monitor.status === 'offline'
+                  ? `${monitor.attempts}/3 falharam`
+                  : monitor.attempts > 1
+                  ? `Recuperado (${monitor.attempts}/3)`
                   : '1/3 tentativa'}
               </span>
             )}
@@ -406,12 +351,12 @@ function MonitorCard({ monitor, onDelete, onUpdate }) {
             onClick={handleTogglePause}
             disabled={saving}
             style={{
-              background: isPaused ? 'var(--amber-bg)' : 'var(--bg3)',
-              color: isPaused ? 'var(--amber)' : 'var(--text3)',
+              background: isPaused ? 'var(--amber-bg)' : 'var(--bg4)',
+              color: isPaused ? 'var(--amber)' : 'var(--text2)',
               border: 'none',
               width: 32,
               height: 32,
-              borderRadius: 8
+              borderRadius: '50%'
             }}
           >
             {isPaused ? (
@@ -430,12 +375,12 @@ function MonitorCard({ monitor, onDelete, onUpdate }) {
             title="Editar URL e apelido"
             onClick={handleStartEdit}
             style={{
-              background: editing ? 'var(--accent-bg)' : 'var(--bg3)',
-              color: editing ? 'var(--accent)' : 'var(--text3)',
+              background: editing ? 'var(--accent-bg)' : 'var(--bg4)',
+              color: editing ? 'var(--accent)' : 'var(--text2)',
               border: 'none',
               width: 32,
               height: 32,
-              borderRadius: 8
+              borderRadius: '50%'
             }}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}>
@@ -449,11 +394,12 @@ function MonitorCard({ monitor, onDelete, onUpdate }) {
             className="btn-icon"
             title="Abrir site em nova aba"
             style={{
-              background: 'var(--bg3)',
+              background: 'var(--bg4)',
+              color: 'var(--text2)',
               border: 'none',
               width: 32,
               height: 32,
-              borderRadius: 8
+              borderRadius: '50%'
             }}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}>
@@ -466,12 +412,12 @@ function MonitorCard({ monitor, onDelete, onUpdate }) {
             title={confirming ? 'Clique novamente para EXCLUIR' : 'Excluir monitor'}
             onClick={handleDelete}
             style={{
-              background: confirming ? 'var(--red)' : 'var(--bg3)',
+              background: confirming ? 'var(--red)' : 'var(--bg4)',
               border: 'none',
-              color: confirming ? '#fff' : 'var(--text3)',
+              color: confirming ? '#fff' : 'var(--text2)',
               width: confirming ? 'auto' : 32,
               height: 32,
-              borderRadius: 8,
+              borderRadius: 999,
               padding: confirming ? '0 12px' : 0,
               gap: 6
             }}
@@ -656,7 +602,7 @@ export default function UptimePage() {
       </motion.div>
 
       {/* ─── KPI Strip ───────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
+      <div className="uptime-summary">
         <KpiChip index={0} label="Total Monitorado" value={total} color="var(--text3)" bg="var(--bg4)" />
         <KpiChip index={1} label="Online" value={online} color="var(--green)" bg="var(--green-bg)" />
         <KpiChip index={2} label="Offline" value={offline} color="var(--red)" bg="var(--red-bg)" />
@@ -668,12 +614,17 @@ export default function UptimePage() {
 
       {/* ─── Add + Email Config ───────────────────────────────────────────── */}
       <motion.div
-        className="dash-glass-card"
+        className="panel-surface"
         custom={1}
         variants={fadeUp}
         initial="hidden"
         animate="visible"
-        style={{ marginBottom: 24, padding: '20px 24px' }}
+        style={{
+          marginBottom: 24,
+          padding: '20px 24px',
+          backdropFilter: 'var(--glass-filter)',
+          WebkitBackdropFilter: 'var(--glass-filter)',
+        }}
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24 }}>
           {/* Add site */}
@@ -726,7 +677,11 @@ export default function UptimePage() {
                 border: '1px solid rgba(239,68,68,.2)',
                 animation: 'uptimeBadgePulse 2s infinite',
               }}>
-                ⚠ {offline} offline
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}>
+                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+                  <path d="M12 9v4M12 17h.01" />
+                </svg>
+                <span>{offline} offline</span>
               </span>
             )}
           </div>

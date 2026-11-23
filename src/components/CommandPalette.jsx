@@ -326,7 +326,7 @@ export default function CommandPalette({ isOpen, onClose, mobile = false }) {
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(0, 0, 0, 0.7)',
+        background: 'var(--scrim)',
         backdropFilter: 'blur(8px)',
         zIndex: 9999,
         display: 'flex',
@@ -340,10 +340,10 @@ export default function CommandPalette({ isOpen, onClose, mobile = false }) {
       <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Busca global" tabIndex={-1}
         style={{
           width: '100%',
-          maxWidth: 600,
-          background: 'var(--bg2)',
-          borderRadius: 16,
-          boxShadow: '0 24px 70px rgba(0, 0, 0, 0.6)',
+          maxWidth: 620,
+          background: 'var(--surface-floating)',
+          borderRadius: 'var(--radius-modal, 24px)',
+          boxShadow: 'var(--shadow-overlay)',
           border: '1px solid var(--border)',
           overflow: 'hidden',
           display: 'flex',
@@ -352,20 +352,14 @@ export default function CommandPalette({ isOpen, onClose, mobile = false }) {
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Input Bar */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '16px 18px',
-          borderBottom: '1px solid var(--border)',
-        }}>
+        <div className="command-search-bar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 18, height: 18, color: 'var(--accent)' }}>
             <circle cx="11" cy="11" r="8" />
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
           <input
             ref={inputRef}
+            aria-label="Buscar no dashboard"
             type="text"
             placeholder="Buscar cliente (Enter copia CNPJ), meu cnpj, páginas, leads, projetos..."
             value={query}
@@ -373,6 +367,7 @@ export default function CommandPalette({ isOpen, onClose, mobile = false }) {
             onKeyDown={handleKeyDown}
             style={{
               flex: 1,
+              minWidth: 0,
               background: 'transparent',
               border: 'none',
               outline: 'none',
@@ -515,13 +510,23 @@ export default function CommandPalette({ isOpen, onClose, mobile = false }) {
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <Kbd>↑</Kbd><Kbd>↓</Kbd> Navegar
+              <Kbd>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" style={{ width: 10, height: 10 }}><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg>
+              </Kbd>
+              <Kbd>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" style={{ width: 10, height: 10 }}><line x1="12" y1="5" x2="12" y2="19" /><polyline points="19 12 12 19 5 12" /></svg>
+              </Kbd>
+              Navegar
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <Kbd>Enter</Kbd> Selecionar / Copiar CNPJ
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <Kbd>Shift+Enter</Kbd> ou <Kbd>→</Kbd> Abrir cliente
+              <Kbd>Shift+Enter</Kbd> ou{' '}
+              <Kbd>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" style={{ width: 10, height: 10 }}><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
+              </Kbd>
+              Abrir cliente
             </span>
           </div>
           <div>MSK Busca Rápida</div>

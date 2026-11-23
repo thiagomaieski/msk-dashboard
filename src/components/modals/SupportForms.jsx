@@ -11,7 +11,10 @@ export function CsvInfoModal() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ background: 'var(--accent-bg)', border: '1px solid var(--accent)', borderRadius: 'var(--radius-sm)', padding: '14px 16px' }}>
-        <div style={{ fontSize: 12, fontWeight: 500, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--accent)', marginBottom: 6 }}>✓ Formato aceito</div>
+        <div style={{ fontSize: 12, fontWeight: 500, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--accent)', marginBottom: 6, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}><path d="m20 6-11 11-5-5"/></svg>
+          <span>Formato aceito</span>
+        </div>
         <div style={{ fontSize: 13, color: 'var(--text)' }}>Arquivo <strong>.csv</strong> com separador por <strong>vírgula (,)</strong></div>
       </div>
       <div>
@@ -25,7 +28,7 @@ export function CsvInfoModal() {
             </tr></thead>
             <tbody>
               {[
-                ['A (1ª)', 'Nome / Empresa', '✓ Sim', 'var(--green)'],
+                ['A (1ª)', 'Nome / Empresa', 'Sim', 'var(--green)'],
                 ['B (2ª)', 'Telefone', 'Não', 'var(--text3)'],
                 ['C (3ª)', 'Site / URL', 'Não', 'var(--text3)'],
                 ['D (4ª)', 'Qualificação / Obs.', 'Não', 'var(--text3)'],
@@ -92,11 +95,9 @@ export function ChangePasswordForm() {
     if (!f.current || !f.new || !f.confirm) return setError('Preencha todos os campos.');
     if (f.new !== f.confirm) return setError('As senhas novas não coincidem.');
     if (f.new.length < 6) return setError('A nova senha deve ter pelo menos 6 caracteres.');
-    
     setLoading(true);
     const ok = await changePassword(f.current, f.new);
     setLoading(false);
-    
     if (ok) {
       setSuccess(true);
       setTimeout(() => closeModal(), 2000);
@@ -127,13 +128,8 @@ export function ChangePasswordForm() {
       <div className="form-group">
         <label className="form-label">Senha Atual</label>
         <div style={{ position: 'relative' }}>
-          <input 
-            className="form-input" 
-            type="password" 
-            placeholder="••••••••"
-            value={f.current} 
-            onChange={e => setF(p => ({ ...p, current: e.target.value }))} 
-            style={{ paddingLeft: 40 }}
+          <input            className="form-input"            type="password"            placeholder="••••••••"
+            value={f.current}            onChange={e => setF(p => ({ ...p, current: e.target.value }))}            style={{ paddingLeft: 40 }}
           />
           <svg viewBox="0 0 24 24" fill="none" stroke="var(--text3)" strokeWidth="2" style={{ width: 16, height: 16, position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)' }}>
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
@@ -144,23 +140,13 @@ export function ChangePasswordForm() {
       <div className="form-grid form-grid-2">
         <div className="form-group">
           <label className="form-label">Nova Senha</label>
-          <input 
-            className="form-input" 
-            type="password" 
-            placeholder="Mín. 6 caracteres"
-            value={f.new} 
-            onChange={e => setF(p => ({ ...p, new: e.target.value }))} 
-          />
+          <input            className="form-input"            type="password"            placeholder="Mín. 6 caracteres"
+            value={f.new}            onChange={e => setF(p => ({ ...p, new: e.target.value }))}          />
         </div>
         <div className="form-group">
           <label className="form-label">Confirmar Nova Senha</label>
-          <input 
-            className="form-input" 
-            type="password" 
-            placeholder="Repita a senha"
-            value={f.confirm} 
-            onChange={e => setF(p => ({ ...p, confirm: e.target.value }))} 
-          />
+          <input            className="form-input"            type="password"            placeholder="Repita a senha"
+            value={f.confirm}            onChange={e => setF(p => ({ ...p, confirm: e.target.value }))}          />
         </div>
       </div>
 
@@ -170,10 +156,7 @@ export function ChangePasswordForm() {
 
       <div className="form-actions" style={{ marginTop: 8 }}>
         <button className="btn btn-secondary" onClick={closeModal} disabled={loading}>Cancelar</button>
-        <button 
-          className="btn btn-primary" 
-          onClick={handleSubmit} 
-          disabled={loading}
+        <button          className="btn btn-primary"          onClick={handleSubmit}          disabled={loading}
           style={{ minWidth: 140 }}
         >
           {loading ? (

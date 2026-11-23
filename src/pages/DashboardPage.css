@@ -7,7 +7,7 @@
   gap: 16px;
 }
 .dashboard-overview .dash-premium-header { margin: 4px 0 8px; align-items: center; }
-.dashboard-overview .dash-greeting-title { font-size: clamp(28px, 2.6vw, 38px); font-weight: 600; line-height: 1.1; }
+.dashboard-overview .dash-greeting-title { font-size: var(--font-page); font-weight: 600; line-height: 1.1; }
 .dashboard-overview .dash-greeting-date { margin-top: 8px; }
 .dashboard-top-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
 .dashboard-revenue { grid-column: span 7; min-width: 0; }
@@ -18,7 +18,7 @@
 .dashboard-overview .segmented-metric-container,
 .dashboard-overview .modern-kpi-card {
   background: var(--surface-glass);
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border);
   border-radius: var(--radius-card, 22px);
   box-shadow: var(--shadow-card);
   padding: 18px;
@@ -28,7 +28,7 @@
 .dashboard-section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 15px; font-weight: 600; margin-bottom: 16px; }
 .dashboard-section-heading span { color: var(--text3); font-size: 12px; font-weight: 500; }
 .dashboard-operations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; flex: 1; }
-.dashboard-operation { border-radius: 18px; padding: 16px; background: var(--surface-control); min-width: 0; justify-content: space-between; min-height: 110px; }
+.dashboard-operation { border-radius: 18px; padding: 16px; background: var(--surface-control); border: none !important; min-width: 0; justify-content: space-between; min-height: 110px; }
 .dashboard-operation:last-child { grid-column: 1 / -1; background: var(--accent-bg); }
 .dashboard-operation:hover { background: var(--surface-hover); }
 .dashboard-operation:focus-visible,
@@ -63,7 +63,7 @@
 .dashboard-overview .dash-card-scroll { max-height: 640px; }
 .dashboard-overview .dash-reminder-item,
 .dashboard-overview .dash-lead-item,
-.dashboard-overview .dash-project-item { border-radius: 14px; border-bottom: 1px solid var(--border); padding: 14px 10px; }
+.dashboard-overview .dash-project-item { border-radius: 14px; border: none; padding: 14px 12px; background: var(--surface-control); }
 .dashboard-overview .dash-reminder-item { background: var(--surface-control); margin-bottom: 8px; }
 .dashboard-overview .dash-reminder-actions { opacity: 1; }
 .dashboard-overview .dash-empty { min-height: 120px; display: flex; align-items: center; justify-content: center; }

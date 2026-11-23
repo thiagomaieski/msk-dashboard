@@ -46,8 +46,9 @@ export default function RecorrenciaForm({ item }) {
       <span>
         Cadastre clientes em <span
           className="recorrencia-form-nocli-link"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
           onClick={() => { closeModal(); goTo('clientes'); }}
-        >Negócio &rarr; Clientes</span> antes de criar recorrências.
+        ><span>Negócio</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 11, height: 11 }}><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Clientes</span></span> antes de criar recorrências.
       </span>
     </div>
   );
@@ -98,7 +99,7 @@ export default function RecorrenciaForm({ item }) {
       {/* ── COLUNA ESQUERDA: formulário de dados do cliente e contrato ── */}
       <div className="form-grid rec-modal-left">
         {/* Grupo 1: Identificação do cliente e contrato + Plano e descrição */}
-        <section className="recorrencia-form-section recorrencia-form-pair" aria-label="Identificação do cliente e plano">
+        <section className="form-section recorrencia-form-section recorrencia-form-pair" aria-label="Identificação do cliente e plano">
           <div className="recorrencia-form-subsection">
             <div className="recorrencia-form-section-head">
               <h3>Identificação do cliente</h3>
@@ -143,7 +144,7 @@ export default function RecorrenciaForm({ item }) {
         </section>
 
         {/* Grupo 2: Valor e periodicidade + Situação do contrato */}
-        <section className="recorrencia-form-section recorrencia-form-pair" aria-label="Valor, periodicidade e situação do contrato">
+        <section className="form-section recorrencia-form-section recorrencia-form-pair" aria-label="Valor, periodicidade e situação do contrato">
           <div className="recorrencia-form-subsection">
             <div className="recorrencia-form-section-head">
               <h3>Valor e periodicidade</h3>
@@ -196,7 +197,7 @@ export default function RecorrenciaForm({ item }) {
         </section>
 
         {/* Grupo 3: Datas de início e vencimento + Limite de horas */}
-        <section className="recorrencia-form-section" aria-label="Datas de início, vencimento e limite de horas">
+        <section className="form-section recorrencia-form-section" aria-label="Datas de início, vencimento e limite de horas">
           <div className="recorrencia-form-subsection">
             <div className="recorrencia-form-section-head">
               <h3>Datas de início e vencimento</h3>
@@ -281,7 +282,7 @@ export default function RecorrenciaForm({ item }) {
         </section>
 
         {/* Grupo 4: Demais campos existentes (NFS-e e Observações) */}
-        <section className="recorrencia-form-section" aria-label="Dados de NFS-e e observações">
+        <section className="form-section recorrencia-form-section" aria-label="Dados de NFS-e e observações">
           <div className="recorrencia-form-subsection">
             <div className="recorrencia-form-section-head">
               <h3>Emissão fiscal (NFS-e) e observações</h3>

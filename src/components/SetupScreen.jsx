@@ -49,7 +49,6 @@ export default function SetupScreen() {
 
       const oldPath = photoPath;
       const result = await uploadFile(renamedFile, 'profile');
-      
       setPhotoURL(result.url);
       setPhotoPath(result.path);
       setUploadTimestamp(Date.now());
@@ -61,8 +60,7 @@ export default function SetupScreen() {
       setProgress('Upload concluído!');
       toast('Foto carregada com sucesso!');
     } catch (err) {
-      // O erro já é disparado via toast dentro do uploadFile, 
-      // mas limpamos o estado local aqui
+      // O erro já é disparado via toast dentro do uploadFile,      // mas limpamos o estado local aqui
       setProgress('');
     } finally {
       setUploading(false);
@@ -101,25 +99,15 @@ export default function SetupScreen() {
         <div className="setup-grid">
           <div className="setup-photo-upload">
             {photoURL ? (
-              <img 
-                src={photoURL.includes('googleusercontent.com') ? photoURL : `${photoURL}${photoURL.includes('?') ? '&' : '?'}_t=${uploadTimestamp}`} 
-                alt="Avatar" 
-                className="setup-avatar-preview" 
-              />
+              <img                src={photoURL.includes('googleusercontent.com') ? photoURL : `${photoURL}${photoURL.includes('?') ? '&' : '?'}_t=${uploadTimestamp}`}                alt="Avatar"                className="setup-avatar-preview"              />
             ) : avatarFallback}
-            
-            <button 
-              className="btn btn-sm btn-secondary" 
-              onClick={() => fileRef.current?.click()}
+            <button              className="btn btn-sm btn-secondary"              onClick={() => fileRef.current?.click()}
               disabled={uploading}
             >
               {uploading ? 'Aguarde...' : 'Escolher Foto'}
             </button>
-            <input 
-              ref={fileRef}
-              type="file" 
-              style={{ display: 'none' }} 
-              accept=".png,.jpg,.jpeg,.webp,.avif"
+            <input              ref={fileRef}
+              type="file"              style={{ display: 'none' }}              accept=".png,.jpg,.jpeg,.webp,.avif"
               onChange={handleFileUpload}
             />
             {progress && <div style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 500 }}>{progress}</div>}
@@ -128,10 +116,7 @@ export default function SetupScreen() {
           <div className="setup-info">
             <div className="form-group">
               <label className="form-label">Nome de Exibição / Empresa</label>
-              <input 
-                className="form-input" 
-                placeholder="Como quer ser chamado?" 
-                value={name}
+              <input                className="form-input"                placeholder="Como quer ser chamado?"                value={name}
                 onChange={e => setName(e.target.value)}
               />
             </div>
@@ -144,12 +129,9 @@ export default function SetupScreen() {
         <div style={{ marginTop: 40 }}>
           <h3 style={{ fontSize: 16, fontWeight: 500, marginBottom: 12 }}>Quais módulos deseja ativar?</h3>
           <p style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 20 }}>Você pode mudar isso a qualquer momento nas configurações.</p>
-          
           <div className="module-grid">
             {MODULES_LIST.map(m => (
-              <div 
-                key={m.id} 
-                className={`module-card ${selectedModules[m.id] ? 'active' : ''}`}
+              <div                key={m.id}                className={`module-card ${selectedModules[m.id] ? 'active' : ''}`}
                 onClick={() => handleModuleToggle(m.id)}
               >
                 <span>{m.icon}</span>
@@ -160,13 +142,17 @@ export default function SetupScreen() {
         </div>
 
         <div style={{ marginTop: 40, paddingTop: 24, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end' }}>
-          <button 
-            className="btn btn-primary" 
-            style={{ padding: '12px 32px' }}
+          <button            className="btn btn-primary"            style={{ padding: '12px 32px' }}
             onClick={handleFinish}
             disabled={uploading}
           >
-            {uploading ? 'Configurando...' : 'Concluir e Abrir Painel →'}
+            <span>{uploading ? 'Configurando...' : 'Concluir e Abrir Painel'}</span>
+            {!uploading && (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 15, height: 15 }}>
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
+            )}
           </button>
         </div>
       </div>
