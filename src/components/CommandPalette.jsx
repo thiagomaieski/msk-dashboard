@@ -1,4 +1,8 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import MotionSequence from './ui/MotionSequence';
+import MotionLayer from './ui/MotionLayer';
+import OverlayPresence from './ui/OverlayPresence';
+import { useIsPresent } from 'framer-motion';
+import { useState, useRef, useMemo } from 'react';
 import { useDash, fmtBRL } from '../store/useStore';
 import { FEATURES } from '../config/features';
 import { Kbd } from './ui/Kbd';
@@ -39,41 +43,24 @@ function onlyDigits(str = '') {
   return (str || '').toString().replace(/\D/g, '');
 }
 
-export default function CommandPalette({ isOpen, onClose, mobile = false }) {
+export default function CommandPalette({ isOpen, ...props }) {
+  return <OverlayPresence identity={isOpen}><SearchDialog {...props} /></OverlayPresence>;
+}
+
+function SearchDialog({ onClose, mobile = false }) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef(null);
   const listRef = useRef(null);
   const panelRef = useRef(null);
-  useDialogFocus(mobile && isOpen, panelRef, onClose);
+  const present = useIsPresent();
+  useDialogFocus(present, panelRef, onClose);
 
   const goTo = useDash(s => s.goTo);
   const openModal = useDash(s => s.openModal);
   const data = useDash(s => s.data);
   const configData = useDash(s => s.configData);
   const toast = useDash(s => s.toast);
-
-  // Auto focus quando abrir
-  useEffect(() => {
-    if (isOpen) {
-      setQuery('');
-      setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
-  }, [isOpen]);
-
-  // Atalho global ESC para fechar
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
 
   const results = useMemo(() => {
     const qRaw = query.trim();
@@ -319,10 +306,9 @@ export default function CommandPalette({ isOpen, onClose, mobile = false }) {
     }
   };
 
-  if (!isOpen) return null;
 
   return (
-    <div className={mobile ? 'mobile-command-overlay' : undefined}
+    <MotionLayer kind="scrim" className={mobile ? 'mobile-command-overlay' : undefined}
       style={{
         position: 'fixed',
         inset: 0,
@@ -333,11 +319,10 @@ export default function CommandPalette({ isOpen, onClose, mobile = false }) {
         alignItems: 'flex-start',
         justifyContent: 'center',
         padding: '10vh 16px 20px',
-        animation: 'fadeIn .15s ease-out',
       }}
       onClick={onClose}
     >
-      <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Busca global" tabIndex={-1}
+      <MotionLayer kind="search" ref={panelRef} role="dialog" aria-modal="true" aria-label="Busca global" tabIndex={-1}
         style={{
           width: '100%',
           maxWidth: 620,
@@ -358,7 +343,7 @@ export default function CommandPalette({ isOpen, onClose, mobile = false }) {
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
           <input
-            ref={inputRef}
+            ref={inputRef} data-dialog-autofocus
             aria-label="Buscar no dashboard"
             type="text"
             placeholder="Buscar cliente (Enter copia CNPJ), meu cnpj, páginas, leads, projetos..."
@@ -392,7 +377,7 @@ export default function CommandPalette({ isOpen, onClose, mobile = false }) {
         </div>
 
         {/* Results List */}
-        <div
+        <MotionSequence
           ref={listRef}
           style={{
             flex: 1,
@@ -493,7 +478,7 @@ export default function CommandPalette({ isOpen, onClose, mobile = false }) {
               );
             })
           )}
-        </div>
+        </MotionSequence>
 
         {/* Footer Hint */}
         <div style={{
@@ -531,7 +516,7 @@ export default function CommandPalette({ isOpen, onClose, mobile = false }) {
           </div>
           <div>MSK Busca Rápida</div>
         </div>
-      </div>
-    </div>
+      </MotionLayer>
+    </MotionLayer>
   );
 }

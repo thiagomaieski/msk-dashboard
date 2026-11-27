@@ -1,4 +1,6 @@
 import { useState, useRef, useId } from 'react';
+import MotionLayer from '../components/ui/MotionLayer';
+import { useIsPresent } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { useDash, fmtBRL, fmtDate, getWaLink } from '../store/useStore';
 import { Badge } from '../components/shared';
@@ -6,9 +8,9 @@ import { useDialogFocus } from '../components/ui/useDialogFocus';
 import { FEATURES } from '../config/features';
 import './ProjectView.css';
 
-export default function ProjectView() {
+export default function ProjectView({ activeProjectView }) {
   const data = useDash(s => s.data);
-  const activeProjectView = useDash(s => s.activeProjectView);
+  const present = useIsPresent();
   const closeProjectView = useDash(s => s.closeProjectView);
   const updateProjectTarefas = useDash(s => s.updateProjectTarefas);
   const addArquivo = useDash(s => s.addArquivo);
@@ -31,8 +33,8 @@ export default function ProjectView() {
   const p = activeProjectView ? data.projetos.find(x => x.id === activeProjectView) : null;
   const isOpen = !!p;
 
-  const handleClose = () => { closeProjectView(); setActiveTab('detalhes'); };
-  useDialogFocus(isOpen, panelRef, handleClose);
+  const handleClose = () => { closeProjectView(); };
+  useDialogFocus(present && isOpen, panelRef, handleClose);
 
   if (!isOpen) return null;
 
@@ -53,10 +55,10 @@ export default function ProjectView() {
   };
 
   return createPortal(
-    <div      className="pv-overlay open"      onMouseDown={handleMouseDown}
+    <MotionLayer kind="scrim" className="pv-overlay open"      onMouseDown={handleMouseDown}
       onMouseUp={handleMouseUp}
     >
-      <div
+      <MotionLayer
         ref={panelRef}
         className="pv-modal"
         role="dialog"
@@ -104,8 +106,8 @@ export default function ProjectView() {
           {FEATURES.PROJECT_TASKS && currentTab === 'tarefas' && <PVTarefas key={p.id} p={p} onUpdate={updateProjectTarefas} />}
           {FEATURES.PROJECT_FILES && currentTab === 'arquivos' && <PVArquivos key={p.id} p={p} onAdd={addArquivo} onDel={delArquivo} />}
         </div>
-      </div>
-    </div>,
+      </MotionLayer>
+    </MotionLayer>,
     document.body
   );
 }

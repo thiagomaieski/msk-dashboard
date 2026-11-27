@@ -27,9 +27,11 @@ const server = await createServer({
     resolveId(id) {
       if (id === '\0r64-fixture.jsx' || id === '\0r6-firebase') return id;
       if (/(^|\/)firebase(?:\.js)?$/.test(id.replaceAll('\\', '/'))) return '\0r6-firebase';
+      if (id === 'firebase/firestore') return '\0r64-trash-read';
       if (id.startsWith('firebase/') || id.startsWith('@firebase/')) throw new Error('Real Firebase SDK forbidden in PF fixture');
     },
     load(id) {
+      if (id === '\0r64-trash-read') return 'export const getDocs = async () => ({docs: []});';
       if (id === '\0r6-firebase') return firebaseMock;
       if (id === '\0r64-fixture.jsx') return transformWithOxc(entry, 'r64-fixture.jsx', { jsx: { runtime: 'automatic' } });
     },

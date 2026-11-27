@@ -1,3 +1,7 @@
+import CountUp from '../components/ui/CountUp';
+import MotionSequence from '../components/ui/MotionSequence';
+import WaveTitle from '../components/ui/WaveTitle';
+import { Badge } from '../components/ui/Badge';
 import { useState, useEffect, useMemo } from 'react';
 import { useDash, uCol } from '../store/useStore';
 import { getDocs } from 'firebase/firestore';
@@ -13,16 +17,6 @@ const TRASH_LABELS = {
   despesasFixas: 'Despesa Fixa'
 };
 const TRASH_DAYS = 15;
-
-const TRASH_COLORS = {
-  leads: { bg: 'var(--cyan-bg)', color: 'var(--cyan)' },
-  projetos: { bg: 'var(--blue-bg)', color: 'var(--blue)' },
-  recorrencia: { bg: 'var(--purple-bg)', color: 'var(--purple)' },
-  negocio: { bg: 'var(--green-bg)', color: 'var(--green)' },
-  pessoal: { bg: 'var(--green-bg)', color: 'var(--green)' },
-  clientes: { bg: 'var(--amber-bg)', color: 'var(--amber)' },
-  despesasFixas: { bg: 'var(--red-bg)', color: 'var(--red)' }
-};
 
 const IcoTrash = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ width: 44, height: 44, opacity: .4, display: 'block', margin: '0 auto 12px' }}>
@@ -222,7 +216,7 @@ export default function LixeiraPage() {
     <div>
       {/* Title */}
       <div className="page-header" style={{ marginBottom: 14 }}>
-        <div className="page-title">Lixeira</div>
+        <WaveTitle as="div" className="page-title">Lixeira</WaveTitle>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn btn-secondary" onClick={load} title="Atualizar lixeira">
             <IcoRefresh /> Atualizar
@@ -282,7 +276,7 @@ export default function LixeiraPage() {
                 transition: 'all 0.2s'
               }}
             >
-              Todos ({groupCounts.all || 0})
+              Todos (<CountUp value={groupCounts.all || 0} />)
             </button>
             {TRASH_COLS.map(col => {
               const count = groupCounts[col] || 0;
@@ -303,7 +297,7 @@ export default function LixeiraPage() {
                     transition: 'all 0.2s'
                   }}
                 >
-                  {TRASH_LABELS[col]} ({count})
+                  {TRASH_LABELS[col]} (<CountUp value={count} />)
                 </button>
               );
             })}
@@ -345,23 +339,13 @@ export default function LixeiraPage() {
                 <th style={{ width: 160, textAlign: 'right' }}></th>
               </tr>
             </thead>
-            <tbody>
+            <MotionSequence as="tbody">
               {filteredList.map(item => {
-                const colors = TRASH_COLORS[item.colName] || { bg: 'var(--bg3)', color: 'var(--text2)' };
                 const dt = item.deletadoEm ? new Date(item.deletadoEm).toLocaleDateString('pt-BR') : '-';
                 const expiresMs = new Date(item.deletadoEm).getTime() + TRASH_DAYS * 86400000;
                 const expiresIn = Math.max(0, Math.ceil((expiresMs - Date.now()) / 86400000));
                 
-                // Color code days remaining
-                let expColor = 'var(--green)';
-                let expBg = 'var(--green-bg)';
-                if (expiresIn <= 3) {
-                  expColor = 'var(--red)';
-                  expBg = 'var(--red-bg)';
-                } else if (expiresIn <= 8) {
-                  expColor = '#f59e0b';
-                  expBg = 'rgba(245, 158, 11, 0.12)';
-                }
+                const expiryVariant = expiresIn <= 3 ? 'danger' : expiresIn <= 8 ? 'warning' : 'success';
 
                 const isChecked = selectedIds.includes(`${item.colName}::${item.id}`);
 
@@ -375,16 +359,7 @@ export default function LixeiraPage() {
                       />
                     </td>
                     <td>
-                      <span style={{
-                        fontSize: 11,
-                        fontWeight: 500,
-                        background: colors.bg,
-                        color: colors.color,
-                        padding: '3px 10px',
-                        borderRadius: 999,
-                      }}>
-                        {TRASH_LABELS[item.colName]}
-                      </span>
+                      <Badge size="sm" dot={false}>{TRASH_LABELS[item.colName]}</Badge>
                     </td>
                     <td>
                       <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--text)' }}>
@@ -398,20 +373,9 @@ export default function LixeiraPage() {
                     </td>
                     <td style={{ fontSize: 12, color: 'var(--text2)' }}>{dt}</td>
                     <td>
-                      <span style={{
-                        fontSize: 11,
-                        fontWeight: 500,
-                        color: expColor,
-                        background: expBg,
-                        padding: '3px 10px',
-                        borderRadius: 999,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4
-                      }}>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 10, height: 10 }}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                      <Badge variant={expiryVariant} size="sm">
                         {expiresIn === 0 ? 'Expira hoje' : `${expiresIn} dia${expiresIn > 1 ? 's' : ''}`}
-                      </span>
+                      </Badge>
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
@@ -438,7 +402,7 @@ export default function LixeiraPage() {
                   </tr>
                 );
               })}
-            </tbody>
+            </MotionSequence>
           </table>
         </div>
       )}

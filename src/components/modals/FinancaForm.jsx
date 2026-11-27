@@ -28,7 +28,6 @@ export default function FinancaForm({ item, defaultTipo }) {
     categoria:         item?.categoria || cats[0] || '',
     entidade:          item?.entidade || '',
     nf:                item?.nf || 'nao',
-    nfNumero:          item?.nfNumero || '',
     projetoId:         item?.projetoId || '',
     observacoes:       item?.observacoes || '',
   });
@@ -71,23 +70,6 @@ export default function FinancaForm({ item, defaultTipo }) {
 
   return (
     <div className="finance-pj-form">
-
-      {/* ── HEADER ── */}
-      <div className="finance-pj-form-intro" style={{
-        padding: '12px 16px',
-        background: isReceita ? 'var(--green-bg)' : 'var(--red-bg)',
-        border: 'none',
-        display: 'flex', alignItems: 'center', gap: 12
-      }}>
-        <div style={{ width: 32, height: 32, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--surface-control)', color: isReceita ? 'var(--green)' : 'var(--red)', flexShrink: 0 }}>
-          {isReceita ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" style={{width:15,height:15}}><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
-                     : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" style={{width:15,height:15}}><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>}
-        </div>
-        <div>
-          <div style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--text)' }}>{item ? 'Editar' : 'Nova'} {tipo} — Negócio</div>
-          <div style={{ fontSize: 11.5, color: 'var(--text2)' }}>{isReceita ? 'Entrada de caixa operacional' : 'Saída de caixa operacional'}</div>
-        </div>
-      </div>
 
       <div className="finance-pj-form-fields">
 

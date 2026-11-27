@@ -1,6 +1,13 @@
-import { useState, useMemo } from 'react';
+import MotionSequence from '../components/ui/MotionSequence';
+import CountUp from '../components/ui/CountUp';
+import WaveTitle from '../components/ui/WaveTitle';
+import OverlayPresence from '../components/ui/OverlayPresence';
+import MotionLayer from '../components/ui/MotionLayer';
+import HeaderMetric from '../components/ui/HeaderMetric';
+import { useState, useMemo, useRef } from 'react';
 import { useDash, sortData, fmtBRL, getRecorrenciaVencimento, isRecorrenciaPaidInCompetencia } from '../store/useStore';
 import { Badge } from '../components/ui/Badge';
+import { useDialogFocus } from '../components/ui/useDialogFocus';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../components/ui/Table';
 import CustomSelect from '../components/CustomSelect';
@@ -146,6 +153,8 @@ export default function RecorrenciaPage() {
   };
 
   const activePopoverRec = nfPopoverId ? (data.recorrencia || []).find(r => r.id === nfPopoverId) : null;
+  const nfDialogRef = useRef(null);
+  useDialogFocus(!!activePopoverRec, nfDialogRef, () => setNfPopoverId(null));
   const loading = useDash(s => s.loading);
   const totalContractsCount = (data.recorrencia || []).length;
 
@@ -153,9 +162,32 @@ export default function RecorrenciaPage() {
     <div className="recorrencia-page">
       <div className="page-header recorrencia-header">
         <div className="recorrencia-title-group">
-          <div className="recorrencia-eyebrow">Receita recorrente</div>
-          <div className="recorrencia-title-row">
-            <h1 className="page-title">Fechamento do Mês</h1>
+          <WaveTitle className="page-title">Fechamento do Mês</WaveTitle>
+          <p className="recorrencia-description">
+            Contratos ativos, conciliação mensal de recebimentos e controle de NFS-e.
+          </p>
+        </div>
+
+        <MotionSequence className="header-metrics" role="group" aria-label="Indicadores dos contratos">
+          <HeaderMetric icon="repeat" value={totalMensal} format={fmtBRL} label="Receita Mensal (MRR)" />
+          <HeaderMetric order={1} icon="users" value={ativosCount} label="Clientes Ativos" />
+          <HeaderMetric order={2} icon="briefcase" value={totalAnual} format={fmtBRL} label="Receita Anual Estimada (ARR)" />
+        </MotionSequence>
+        <div className="page-actions">
+          <button className="btn btn-primary desktop-only" onClick={() => openModal('recorrencia')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>
+            Nova Recorrência
+          </button>
+          <button className="btn-icon mobile-only btn-icon-accent" onClick={() => openModal('recorrencia')} title="Nova Recorrência">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <section className="recorrencia-workspace" aria-label="Contratos recorrentes">
+        {/* Barra de resumo do mês selecionado */}
+        <div className="recorrencia-summary-bar">
+          <div className="recorrencia-summary-metrics">
             <div className="recorrencia-competencia-pill" role="group" aria-label="Seletor de competência">
               <button
                 type="button"
@@ -188,76 +220,21 @@ export default function RecorrenciaPage() {
                 </button>
               )}
             </div>
-          </div>
-          <p className="recorrencia-description">
-            Contratos ativos, conciliação mensal de recebimentos e controle de NFS-e.
-          </p>
-        </div>
-
-        <div className="page-actions">
-          <button className="btn btn-primary desktop-only" onClick={() => openModal('recorrencia')}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>
-            Nova Recorrência
-          </button>
-          <button className="btn-icon mobile-only btn-icon-accent" onClick={() => openModal('recorrencia')} title="Nova Recorrência">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>
-          </button>
-        </div>
-      </div>
-
-      {/* KPIs Compactos */}
-      <div className="dash-kpi-row shell-recurrence-summary recorrencia-kpi-grid">
-        <div className="recorrencia-kpi-card">
-          <div className="recorrencia-kpi-header">
-            <span className="recorrencia-kpi-label">Receita Mensal (MRR)</span>
-            <div className="recorrencia-kpi-icon" style={{ color: 'var(--green)', background: 'var(--green-bg)' }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 16, height: 16 }}><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-            </div>
-          </div>
-          <div className="recorrencia-kpi-value" style={{ color: 'var(--green)' }}>{fmtBRL(totalMensal)}</div>
-        </div>
-
-        <div className="recorrencia-kpi-card">
-          <div className="recorrencia-kpi-header">
-            <span className="recorrencia-kpi-label">Clientes Ativos</span>
-            <div className="recorrencia-kpi-icon" style={{ color: 'var(--accent)', background: 'var(--accent-bg)' }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 16, height: 16 }}><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </div>
-          </div>
-          <div className="recorrencia-kpi-value">{ativosCount}</div>
-        </div>
-
-        <div className="recorrencia-kpi-card">
-          <div className="recorrencia-kpi-header">
-            <span className="recorrencia-kpi-label">Receita Anual Estimada (ARR)</span>
-            <div className="recorrencia-kpi-icon" style={{ color: 'var(--blue)', background: 'var(--blue-bg)' }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 16, height: 16 }}><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-            </div>
-          </div>
-          <div className="recorrencia-kpi-value">{fmtBRL(totalAnual)}</div>
-        </div>
-      </div>
-
-      <section className="recorrencia-workspace" aria-label="Contratos recorrentes">
-        {/* Barra de resumo do mês selecionado */}
-        <div className="recorrencia-summary-bar">
-          <div className="recorrencia-summary-metrics">
-            <span className="recorrencia-summary-month">{formatMesAnoLabel(mesSelecionado)}</span>
             <span className="recorrencia-summary-chip">
               <strong style={{ color: resumoMes.nfsEmitidas === resumoMes.total && resumoMes.total > 0 ? 'var(--green)' : 'var(--text)' }}>
-                {resumoMes.nfsEmitidas} de {resumoMes.total}
+                <CountUp value={resumoMes.nfsEmitidas} /> de {resumoMes.total}
               </strong>{' '}
               NFs emitidas
             </span>
             <span className="recorrencia-summary-chip">
               <strong style={{ color: resumoMes.pagas === resumoMes.total && resumoMes.total > 0 ? 'var(--green)' : 'var(--text)' }}>
-                {resumoMes.pagas}
+                <CountUp value={resumoMes.pagas} order={1} />
               </strong>{' '}
               pagas
             </span>
             <span className="recorrencia-summary-chip">
               <strong style={{ color: resumoMes.aReceber > 0 ? 'var(--amber)' : 'var(--green)' }}>
-                {fmtBRL(resumoMes.aReceber)}
+                <CountUp value={resumoMes.aReceber} format={fmtBRL} order={2} />
               </strong>{' '}
               a receber
             </span>
@@ -274,7 +251,7 @@ export default function RecorrenciaPage() {
         </div>
 
         <div className="recorrencia-toolbar-heading">
-          <h2>Contratos <span className="recorrencia-count">{list.length}</span></h2>
+          <h2>Contratos <span className="recorrencia-count"><CountUp value={list.length} /></span></h2>
           <span role="status">
             {loading && !totalContractsCount
               ? 'Carregando contratos...'
@@ -373,7 +350,7 @@ export default function RecorrenciaPage() {
                   const rawDoc = cli?.cnpjCpf || cli?.cpfCnpj || '';
                   const formattedDoc = rawDoc ? maskCpfCnpjInput(rawDoc) : '';
                   const isPaid = isRecorrenciaPaidInCompetencia(r, mesSelecionado, data.negocio);
-                  const compNf = r.competencias?.[mesSelecionado] || { nfEmitida: false, nfNumero: '' };
+                  const compNf = r.competencias?.[mesSelecionado] || { nfEmitida: false };
                   const isSelected = selectedItems.includes(r.id);
 
                   return (
@@ -539,24 +516,6 @@ export default function RecorrenciaPage() {
                             />
                             <span>{compNf.nfEmitida ? 'Emitida' : 'Pendente'}</span>
                           </label>
-                          {compNf.nfEmitida && (
-                            <input
-                              type="text"
-                              className="form-input recorrencia-nf-input"
-                              placeholder="Nº NF"
-                              defaultValue={compNf.nfNumero || ''}
-                              key={`${r.id}_${mesSelecionado}_${compNf.nfNumero || ''}`}
-                              onBlur={e => {
-                                const val = e.target.value.trim();
-                                if (val !== (compNf.nfNumero || '')) {
-                                  updateRecorrenciaCompetenciaNf(r.id, mesSelecionado, { nfNumero: val });
-                                }
-                              }}
-                              onKeyDown={e => {
-                                if (e.key === 'Enter') e.currentTarget.blur();
-                              }}
-                            />
-                          )}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -604,6 +563,7 @@ export default function RecorrenciaPage() {
       </section>
 
       {/* Modal / Popover "Dados da NF" (NFS-e nacional) */}
+      <OverlayPresence identity={activePopoverRec?.id}>
       {activePopoverRec && (() => {
         const cli = clientByRec[activePopoverRec.id];
         const rawDoc = (cli?.cnpjCpf || cli?.cpfCnpj || '').replace(/\D/g, '');
@@ -613,7 +573,7 @@ export default function RecorrenciaPage() {
         const descricao = resolveDescricaoNf(activePopoverRec, mesSelecionado);
         const valorFormatado = fmtBRL(activePopoverRec.valor);
         const valorNumerico = Number(activePopoverRec.valor || 0).toFixed(2).replace('.', ',');
-        const compNf = activePopoverRec.competencias?.[mesSelecionado] || { nfEmitida: false, nfNumero: '', nfEmitidaEm: null };
+        const compNf = activePopoverRec.competencias?.[mesSelecionado] || { nfEmitida: false, nfEmitidaEm: null };
         const competenciaFmt = `${mesSelecionado.slice(5, 7)}/${mesSelecionado.slice(0, 4)}`;
         const formatNfDate = (isoOrDateStr) => {
           if (!isoOrDateStr) return '';
@@ -635,27 +595,14 @@ export default function RecorrenciaPage() {
           `Valor: ${valorFormatado}`,
         ].join('\n');
 
-        const handleSaveNfModal = () => {
-          const numEl = document.getElementById('nf-modal-numero');
-          const chkEl = document.getElementById('nf-modal-emitida');
-          const nextNum = numEl ? numEl.value.trim() : (compNf.nfNumero || '');
-          const nextEmitida = chkEl ? chkEl.checked : !!compNf.nfEmitida;
-          const effectiveEmitida = nextEmitida || Boolean(nextNum);
-
-          updateRecorrenciaCompetenciaNf(activePopoverRec.id, mesSelecionado, {
-            nfEmitida: effectiveEmitida,
-            nfNumero: nextNum,
-          });
-          toast('Dados da NFS-e salvos na competência!');
-        };
-
         return (
-          <div
+          <MotionLayer kind="scrim"
             className="modal-overlay recorrencia-nf-overlay open"
             style={{ zIndex: 1100 }}
             onClick={e => { if (e.target === e.currentTarget) setNfPopoverId(null); }}
           >
-            <div
+            <MotionLayer
+              ref={nfDialogRef}
               className="modal recorrencia-nf-modal"
               role="dialog"
               aria-modal="true"
@@ -697,13 +644,10 @@ export default function RecorrenciaPage() {
                     <Badge variant={compNf.nfEmitida ? 'success' : 'warning'} size="sm" dot>
                       {compNf.nfEmitida ? 'Emitida' : 'Pendente'}
                     </Badge>
-                    {compNf.nfNumero && (
-                      <span className="nf-modal-num-chip">Nº {compNf.nfNumero}</span>
-                    )}
                   </div>
                 </div>
 
-                {/* Controle de Emissão na Competência (Status, Número e Data) */}
+                {/* Controle de Emissão na Competência (Status e data) */}
                 <section className="nf-modal-section" aria-label="Controle de emissão da NFS-e na competência">
                   <div className="nf-modal-section-head">
                     <h3>Controle de emissão ({competenciaFmt})</h3>
@@ -726,30 +670,6 @@ export default function RecorrenciaPage() {
                         />
                         <span>Marcar NF como emitida nesta competência</span>
                       </label>
-                    </div>
-
-                    <div className="nf-modal-input-field">
-                      <label className="nf-modal-field-label" htmlFor="nf-modal-numero">Número da NFS-e</label>
-                      <input
-                        id="nf-modal-numero"
-                        type="text"
-                        className="form-input nf-modal-input"
-                        placeholder="Ex: 2026/089"
-                        defaultValue={compNf.nfNumero || ''}
-                        key={`nf_num_${activePopoverRec.id}_${mesSelecionado}_${compNf.nfNumero || ''}`}
-                        onBlur={e => {
-                          const val = e.target.value.trim();
-                          if (val !== (compNf.nfNumero || '')) {
-                            updateRecorrenciaCompetenciaNf(activePopoverRec.id, mesSelecionado, { nfNumero: val });
-                          }
-                        }}
-                        onKeyDown={e => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleSaveNfModal();
-                          }
-                        }}
-                      />
                     </div>
 
                     <div className="nf-modal-input-field">
@@ -787,7 +707,7 @@ export default function RecorrenciaPage() {
                     <div className="nf-modal-data-tile">
                       <div className="nf-modal-data-content">
                         <div className="nf-modal-data-label">2. CPF / CNPJ</div>
-                        <div className="nf-modal-data-value is-mono">
+                        <div className="nf-modal-data-value">
                           {rawDoc ? `${rawDoc} • ${formattedDoc}` : '—'}
                         </div>
                       </div>
@@ -801,7 +721,7 @@ export default function RecorrenciaPage() {
                     <div className="nf-modal-data-tile">
                       <div className="nf-modal-data-content">
                         <div className="nf-modal-data-label">3. Código do serviço (NFS-e)</div>
-                        <div className="nf-modal-data-value is-mono">{codigoServico}</div>
+                        <div className="nf-modal-data-value">{codigoServico}</div>
                       </div>
                       <button type="button" className="btn btn-sm btn-secondary nf-modal-copy-btn" onClick={() => copyText(codigoServico, 'Código do serviço')}>Copiar</button>
                     </div>
@@ -830,13 +750,6 @@ export default function RecorrenciaPage() {
                   <button type="button" className="btn btn-secondary" onClick={() => setNfPopoverId(null)}>Fechar</button>
                   <button
                     type="button"
-                    className="btn btn-secondary nf-modal-save-btn"
-                    onClick={handleSaveNfModal}
-                  >
-                    Salvar NF
-                  </button>
-                  <button
-                    type="button"
                     className="btn btn-primary"
                     onClick={() => copyText(copyAllText, 'Dados da NF')}
                   >
@@ -844,10 +757,11 @@ export default function RecorrenciaPage() {
                   </button>
                 </div>
               </div>
-            </div>
-          </div>
+            </MotionLayer>
+          </MotionLayer>
         );
       })()}
+      </OverlayPresence>
     </div>
   );
 }

@@ -500,3 +500,24 @@ test('failed persistence keeps modal open, unlocks dismissal and permits success
   assert.equal(f.state.data.negocio.length, 1);
   assert.equal(f.writes.length, 2);
 });
+
+test('NF por competência preserva o número legado e grava apenas emissão e data', async () => {
+  const month = '2026-11';
+  const existing = { nfNumero: '00124', nfEmitida: true, nfEmitidaEm: '2026-11-02' };
+  const f = await fixture({ records: [{ ...rec, competencias: { [month]: existing } }] });
+  const mark = (key, nfEmitida) => f.state.updateRecorrenciaCompetenciaNf(rec.id, key, { nfEmitida });
+  await mark(month, false);
+  const legacy = f.state.data.recorrencia[0].competencias[month];
+  assert.equal(legacy.nfNumero, '00124');
+  assert.equal(legacy.nfEmitidaEm, null);
+  await mark('2026-12', true);
+  const added = f.state.data.recorrencia[0].competencias['2026-12'];
+  assert.equal(added.nfEmitida, true);
+  assert.ok(Date.parse(added.nfEmitidaEm));
+  assert.equal(Object.hasOwn(added, 'nfNumero'), false);
+  for (const [index, key] of [month, '2026-12'].entries()) {
+    assert.deepEqual(Object.keys(f.updates[index][1]).sort(), [
+      `competencias.${key}.nfEmitida`, `competencias.${key}.nfEmitidaEm`, 'modificadoEm',
+    ]);
+  }
+});

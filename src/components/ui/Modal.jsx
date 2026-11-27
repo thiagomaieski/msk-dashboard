@@ -1,7 +1,8 @@
 import { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialogFocus } from './useDialogFocus';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, useIsPresent } from 'framer-motion';
+import MotionLayer from './MotionLayer';
 
 export function Modal({
   isOpen,
@@ -13,12 +14,12 @@ export function Modal({
   size = 'md',
   className = '',
 }) {
-  const reducedMotion = useReducedMotion();
+  const present = useIsPresent();
   const overlayClickRef = useRef(false);
 
   const titleId = useId();
   const panelRef = useRef(null);
-  const restoreFocus = useDialogFocus(isOpen, panelRef, onClose);
+  const restoreFocus = useDialogFocus(isOpen && present, panelRef, onClose);
 
   const sizeWidths = {
     sm: 420,
@@ -29,9 +30,9 @@ export function Modal({
   const maxWidth = sizeWidths[size] || sizeWidths.md;
 
   return createPortal(
-    <AnimatePresence onExitComplete={restoreFocus}>
-      {isOpen && (
-        <div
+    <AnimatePresence propagate onExitComplete={restoreFocus}>
+      {isOpen && present && (
+        <MotionLayer kind="scrim"
           className="ui-modal-portal"
           style={{
             position: 'fixed',
@@ -51,11 +52,7 @@ export function Modal({
           }}
         >
           {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.18 }}
+          <div
             style={{
               position: 'fixed',
               inset: 0,
@@ -66,11 +63,7 @@ export function Modal({
           />
 
           {/* Modal Container */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+          <MotionLayer
             ref={panelRef}
             role="dialog"
             aria-modal="true"
@@ -180,8 +173,8 @@ export function Modal({
                 {footer}
               </div>
             )}
-          </motion.div>
-        </div>
+          </MotionLayer>
+        </MotionLayer>
       )}
     </AnimatePresence>,
     document.body

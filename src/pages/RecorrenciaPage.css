@@ -4,9 +4,10 @@
 }
 
 .recorrencia-header {
-  align-items: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 16px;
-  margin-bottom: 14px;
+  margin-bottom: 24px;
 }
 
 .recorrencia-title-group {
@@ -14,21 +15,6 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-}
-
-.recorrencia-eyebrow {
-  color: var(--text3);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.recorrencia-title-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 14px;
 }
 
 
@@ -58,13 +44,12 @@ body.light .recorrencia-page .btn-primary {
   background: var(--surface-glass);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  padding: 4px 8px;
-  box-shadow: var(--shadow-card);
+  padding: 3px;
 }
 
 .recorrencia-competencia-nav {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: 1px solid var(--border);
   background: var(--surface-control);
@@ -110,71 +95,10 @@ body.light .recorrencia-page .btn-primary {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
-/* KPI Grid Solvik */
-.recorrencia-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 14px;
-}
-
-.recorrencia-page .recorrencia-kpi-card {
-  background: var(--surface-glass);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  padding: 14px 18px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 0;
-}
-
-.recorrencia-page .recorrencia-kpi-card:hover {
-  background: var(--surface-glass);
-  transform: translateY(-1px);
-}
-
-.recorrencia-page .recorrencia-kpi-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0;
-}
-
-.recorrencia-page .recorrencia-kpi-label {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text3);
-}
-
-.recorrencia-page .recorrencia-kpi-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.recorrencia-page .recorrencia-kpi-value {
-  font-size: clamp(20px, 1.8vw, 25px);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Workspace principal */
 .recorrencia-workspace {
   background: var(--surface-glass);
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-edge);
   border-radius: var(--radius-card);
   padding: 15px 18px;
   min-width: 0;
@@ -324,7 +248,7 @@ body.light .recorrencia-page .btn-primary {
 
 .recorrencia-table th,
 .recorrencia-table td {
-  padding: 9px 6px !important;
+  padding: 11px 6px !important;
   vertical-align: middle;
 }
 
@@ -336,6 +260,7 @@ body.light .recorrencia-page .btn-primary {
 }
 
 .recorrencia-table td {
+  height: 72px;
   font-family: var(--sans) !important;
   font-size: 12.5px;
   white-space: normal !important;
@@ -467,8 +392,9 @@ body.light .recorrencia-page .btn-primary {
 }
 
 .recorrencia-doc-text {
-  font-family: var(--font-mono);
-  font-size: 10.6px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text2);
   line-height: 1.25;
   white-space: nowrap;
@@ -638,15 +564,6 @@ body.light .recorrencia-page .btn-primary {
   font-weight: 500;
 }
 
-.recorrencia-nf-input {
-  width: 74px !important;
-  height: 22px !important;
-  padding: 1px 7px !important;
-  font-size: 10.5px !important;
-  font-family: var(--font-mono) !important;
-  border-radius: var(--radius-pill) !important;
-  background: var(--surface-control) !important;
-}
 
 /* Coluna 9: Método */
 .recorrencia-metodo-pill {
@@ -885,17 +802,6 @@ body.light .recorrencia-page .btn-primary {
   flex-shrink: 0;
 }
 
-.nf-modal-num-chip {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--text2);
-  background: var(--bg4);
-  border: none;
-  border-radius: var(--radius-pill);
-  padding: 2px 8px;
-  font-variant-numeric: tabular-nums;
-}
 
 .nf-modal-section {
   display: flex;
@@ -935,7 +841,7 @@ body.light .recorrencia-page .btn-primary {
 
 .nf-modal-emission-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.72fr) minmax(0, 0.78fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
   gap: 8px;
   align-items: end;
 }
@@ -1047,7 +953,7 @@ body.light .recorrencia-page .btn-primary {
 }
 
 .nf-modal-data-label {
-  font-size: 9.8px;
+  font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1063,12 +969,6 @@ body.light .recorrencia-page .btn-primary {
   word-break: break-word;
 }
 
-.nf-modal-data-value.is-mono {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
 
 .nf-modal-data-value.is-amount {
   font-size: 14px;
@@ -1118,21 +1018,11 @@ body.light .recorrencia-page .btn-primary {
   font-size: 13px;
 }
 
-.recorrencia-page .nf-modal-save-btn {
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
-  background: var(--accent-bg);
-}
-
-.recorrencia-page .nf-modal-save-btn:hover {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-}
-
 /* Adaptação para 1280px desktop */
 @media (max-width: 1360px) and (min-width: 1025px) {
   .recorrencia-table th,
   .recorrencia-table td {
-    padding: 8px 4px !important;
+    padding-inline: 4px !important;
   }
 
   .recorrencia-client-avatar {
@@ -1177,10 +1067,6 @@ body.light .recorrencia-page .btn-primary {
 
 @media (max-width: 1024px) {
 
-  .recorrencia-kpi-grid {
-    grid-template-columns: 1fr;
-  }
-
   .recorrencia-workspace {
     padding: 14px;
   }
@@ -1196,4 +1082,10 @@ body.light .recorrencia-page .btn-primary {
   .recorrencia-table {
     min-width: 980px;
   }
+}
+
+@media (max-width: 600px) {
+  .nf-modal-cards-grid { grid-template-columns: minmax(0, 1fr); }
+  .nf-modal-data-tile:has(.nf-modal-copy-group) { flex-direction: column; align-items: flex-start; }
+  .recorrencia-page .recorrencia-nf-modal-body { padding-inline: 14px; }
 }

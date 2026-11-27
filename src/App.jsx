@@ -3,6 +3,10 @@ import { useDash } from './store/useStore';
 import { initRouteSync } from './utils/routes';
 import { FEATURES } from './config/features';
 
+import OverlayPresence from './components/ui/OverlayPresence';
+import { MotionConfig } from 'framer-motion';
+import { useMotionPreference } from './components/ui/motion';
+import './motion.css';
 import LoadingScreen from './components/LoadingScreen';
 import AuthScreen from './components/AuthScreen';
 import SetupScreen from './components/SetupScreen';
@@ -81,6 +85,9 @@ function AppInner() {
   const maintenanceMode = useDash(s => s.maintenanceMode);
   const userRole = useDash(s => s.userRole);
   const modalOpen = useDash(s => s.modalOpen);
+  const modalType = useDash(s => s.modalType);
+  const modalTitle = useDash(s => s.modalTitle);
+  const modalSize = useDash(s => s.modalSize);
   const confirm = useDash(s => s.confirm);
   const activeProjectView = useDash(s => s.activeProjectView);
   const checkNotifications = useDash(s => s.checkNotifications);
@@ -173,9 +180,15 @@ function AppInner() {
 
       
       <Suspense fallback={null}>
-        {!!activeProjectView && <ProjectView />}
-        {modalOpen && <Modal mobile={!desktop} />}
-        {!!confirm && <ConfirmModal />}
+        <OverlayPresence identity={activeProjectView}>
+          <ProjectView activeProjectView={activeProjectView} />
+        </OverlayPresence>
+        <OverlayPresence identity={modalOpen && modalType}>
+          <Modal modalType={modalType} modalTitle={modalTitle} modalSize={modalSize} />
+        </OverlayPresence>
+        <OverlayPresence identity={confirm}>
+          <ConfirmModal confirm={confirm} />
+        </OverlayPresence>
       </Suspense>
       <GlobalLoader />
       <BulkBar />
@@ -185,9 +198,12 @@ function AppInner() {
 }
 
 export default function App() {
+  const reduced = useMotionPreference();
   return (
     <ErrorBoundary>
-      <AppInner />
+      <MotionConfig reducedMotion="user" skipAnimations={reduced}>
+        <AppInner />
+      </MotionConfig>
     </ErrorBoundary>
   );
 }

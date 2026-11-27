@@ -69,11 +69,6 @@ function parseDate(d) {
   return null;
 }
 
-function toDateOnly(isoOrDate) {
-  const d = typeof isoOrDate === 'string' ? isoOrDate : (isoOrDate instanceof Date ? isoOrDate.toISOString() : '');
-  return d.split('T')[0];
-}
-
 function todayISO() {
   return new Date().toISOString().split('T')[0];
 }
@@ -85,11 +80,40 @@ function diffDays(a, b) {
   return Math.round((db - da) / (1000 * 60 * 60 * 24));
 }
 
-function cutoffDate(days) {
-  if (!days) return null;
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d;
+export function outreachDay(value) {
+  if (!value) return '';
+  // Datas civis antigas já representam o dia local.
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = value instanceof Date ? value : parseDate(value);
+  if (!date || !Number.isFinite(date.getTime())) return '';
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+
+function outreachDays(lead) {
+  const days = new Set();
+  const first = outreachDay(lead.dataAbordagem);
+  if (first) days.add(first);
+  for (const event of lead.interacoes || []) {
+    if (event?.tipo !== 'abordagem_inicial') continue;
+    const day = outreachDay(event.data) || outreachDay(event.criadoEm);
+    if (day) days.add(day);
+  }
+  // Um status inicial importado não informa quando o contato ocorreu.
+  for (const entry of lead.historicoStatus || []) {
+    if (entry?.statusAnterior && entry.statusAnterior !== 'Abordado' && entry.statusNovo === 'Abordado') {
+      const day = outreachDay(entry.data);
+      if (day) days.add(day);
+    }
+  }
+  return days;
+}
+
+export function wasApproachedOn(lead, day) {
+  return outreachDays(lead).has(day);
+}
+
+export function dailyOutreachGoal(config) {
+  return Number.parseInt(config.metaDiariaAbordagens, 10) || Number.parseInt(config.metaAbordagensDia, 10) || 10;
 }
 
 /** Retorna historicoStatus com fallback para leads antigos */
@@ -109,28 +133,27 @@ function getHistoricoStatus(lead) {
  * @param {number} days - Número de dias para trás (ex: 14, 30)
  * @returns {Array<{ date: string, abordagens: number, followUps: number, total: number }>}
  */
-export function computeDailyOutreach(leads, days = 14) {
-  const cutoff = cutoffDate(days);
+export function computeDailyOutreach(leads, days = 14, today = outreachDay(new Date())) {
   const map = {};
 
   // Inicializa todos os dias do período
   for (let i = days - 1; i >= 0; i--) {
-    const d = new Date();
+    const d = new Date(today + 'T12:00:00');
     d.setDate(d.getDate() - i);
-    const key = toDateOnly(d.toISOString());
+    const key = outreachDay(d);
     map[key] = { date: key, abordagens: 0, followUps: 0, total: 0 };
   }
 
   for (const lead of leads) {
-    for (const int of (lead.interacoes || [])) {
-      const d = parseDate(int.data || int.criadoEm);
-      if (!d || d < cutoff) continue;
-      const key = toDateOnly(d.toISOString());
-      if (!map[key]) continue;
-      if (int.tipo === 'abordagem_inicial') {
-        map[key].abordagens++;
-        map[key].total++;
-      } else if (int.tipo === 'follow_up') {
+    for (const day of outreachDays(lead)) {
+      if (map[day]) {
+        map[day].abordagens++;
+        map[day].total++;
+      }
+    }
+    for (const int of lead.interacoes || []) {
+      const key = outreachDay(int?.data) || outreachDay(int?.criadoEm);
+      if (map[key] && int?.tipo === 'follow_up') {
         map[key].followUps++;
         map[key].total++;
       }
@@ -338,22 +361,12 @@ export function computeTaxaConversao(leads) {
 
 // ── 10. computeTodayAbordagens ────────────────────────────────────────────────
 /**
- * Conta abordagens iniciais registradas hoje.
+ * Conta os leads distintos com uma abordagem registrada no dia.
  * @param {Array} leads
  * @returns {number}
  */
-export function computeTodayAbordagens(leads) {
-  const hoje = todayISO();
-  let count = 0;
-  for (const lead of leads) {
-    for (const int of (lead.interacoes || [])) {
-      if (int.tipo === 'abordagem_inicial') {
-        const d = parseDate(int.data || int.criadoEm);
-        if (d && toDateOnly(d.toISOString()) === hoje) count++;
-      }
-    }
-  }
-  return count;
+export function computeTodayAbordagens(leads, today = outreachDay(new Date())) {
+  return leads.filter(lead => wasApproachedOn(lead, today)).length;
 }
 
 // ── 11. generatePitchAngle ────────────────────────────────────────────────────

@@ -1,3 +1,6 @@
+import MotionSequence from '../components/ui/MotionSequence';
+import WaveTitle from '../components/ui/WaveTitle';
+import HeaderMetric from '../components/ui/HeaderMetric';
 import { useState, useEffect, useCallback } from 'react';
 import { useDash, fmtDate, isAdminEmail } from '../store/useStore';
 import nonProfilePhoto from '../assets/non-profile-photo.png';
@@ -40,27 +43,13 @@ function SystemStats({ users, data, maintenanceMode, onToggleMaintenance, isTogg
 
   return (
     <div>
-      {/* Stats Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 150px), 1fr))', gap: 12, marginBottom: 24 }}>
-        {[
-          { label: 'Usuários', value: users.length, icon: ICONS.users, color: 'var(--blue)' },
-          { label: 'Leads', value: totalLeads, icon: ICONS.leads, color: 'var(--accent)' },
-          { label: 'Projetos', value: totalProjetos, icon: ICONS.projetos, color: 'var(--amber)' },
-          { label: 'Receitas', value: totalReceitas, icon: ICONS.receitas, color: 'var(--green)' },
-          { label: 'Despesas', value: totalDespesas, icon: ICONS.despesas, color: 'var(--red)' },
-        ].map(s => (
-          <div key={s.label} style={{
-            background: 'var(--surface-control)', borderRadius: 'var(--radius-tile)',
-            padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 8
-          }}>
-            <Icon d={s.icon} color={s.color} size={20} />
-            <div style={{ marginTop: 4 }}>
-              <div style={{ fontSize: 24, fontWeight: 600, color: s.color, lineHeight: 1 }}>{s.value}</div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>{s.label}</div>
-            </div>
-          </div>
-        ))}
-      </div>
+      <MotionSequence className="header-metrics admin-stats" role="group" aria-label="Estatísticas do sistema">
+        <HeaderMetric icon="users" label="Usuários" value={users.length} />
+        <HeaderMetric order={1} icon="user" label="Leads" value={totalLeads} />
+        <HeaderMetric order={2} icon="folder" label="Projetos" value={totalProjetos} />
+        <HeaderMetric order={3} icon="plus" label="Receitas" value={totalReceitas} />
+        <HeaderMetric order={4} icon="minus" label="Despesas" value={totalDespesas} />
+      </MotionSequence>
 
       {/* Maintenance Mode */}
       <div style={{
@@ -116,7 +105,7 @@ function UserList({ users, onSetRole, currentUserEmail, isMasterAdmin }) {
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <MotionSequence style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       {users.map(u => (
         <div key={u.uid} style={{
           display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px',
@@ -163,7 +152,7 @@ function UserList({ users, onSetRole, currentUserEmail, isMasterAdmin }) {
           </div>
         </div>
       ))}
-    </div>
+    </MotionSequence>
   );
 }
 
@@ -187,7 +176,7 @@ function NotificationTests({ onFire, onClear, onRunAutomations }) {
 
   return (
     <div>
-      <div style={{ display: 'grid', gap: 8, marginBottom: 16 }}>
+      <MotionSequence style={{ display: 'grid', gap: 8, marginBottom: 16 }}>
         {tests.map(t => (
           <div key={t.id} style={{
             display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px',
@@ -208,7 +197,7 @@ function NotificationTests({ onFire, onClear, onRunAutomations }) {
             </button>
           </div>
         ))}
-      </div>
+      </MotionSequence>
       <button className="btn btn-sm btn-secondary" style={{ color: 'var(--red)', borderColor: 'rgba(239,68,68,0.2)' }} onClick={onClear}>
         Limpar Notificações de Teste
       </button>
@@ -318,7 +307,7 @@ function ActivityLog({ logs }) {
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 500, overflowY: 'auto' }}>
+    <MotionSequence style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 500, overflowY: 'auto' }}>
       {logs.map((log, i) => (
         <div key={log.id || i} style={{
           display: 'flex', gap: 12, padding: '12px 14px',
@@ -338,7 +327,7 @@ function ActivityLog({ logs }) {
           </div>
         </div>
       ))}
-    </div>
+    </MotionSequence>
   );
 }
 
@@ -473,7 +462,7 @@ export default function AdminPanel() {
       </nav>
 
       {/* Content */}
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div className="admin-section-content" key={activeSection} style={{ flex: 1, minWidth: 0 }}>
         {/* Badge de identificação do admin */}
         <div style={{
           marginBottom: 20, paddingBottom: 12, borderBottom: '1px solid var(--border)', overflowWrap: 'anywhere',
@@ -484,7 +473,7 @@ export default function AdminPanel() {
               <Icon d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" color="var(--accent)" size={16} />
             </div>
             <div>
-              <div style={{ fontWeight: 600, color: 'var(--text)', fontSize: 13 }}>Painel do Administrador</div>
+              <WaveTitle as="div" style={{ fontWeight: 600, color: 'var(--text)', fontSize: 13 }}>Painel do Administrador</WaveTitle>
               <div style={{ marginTop: 2 }}>Logado como {currentUser?.email}</div>
             </div>
           </div>
@@ -610,7 +599,7 @@ export default function AdminPanel() {
                     {e.stack && (
                       <details style={{ marginTop: 10 }}>
                         <summary style={{ fontSize: 11, cursor: 'pointer', color: 'var(--blue)' }}>Ver Stack Trace</summary>
-                        <pre style={{ fontSize: 10, background: '#000', color: '#0f0', padding: 10, borderRadius: 4, marginTop: 6, overflowX: 'auto' }}>{e.stack}</pre>
+                        <pre style={{ fontSize: 10, background: 'var(--surface-control)', color: 'var(--text)', padding: 12, borderRadius: 'var(--radius-control)', marginTop: 6, overflowX: 'auto' }}>{e.stack}</pre>
                       </details>
                     )}
                   </div>

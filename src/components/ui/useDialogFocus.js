@@ -21,7 +21,7 @@ export function useDialogFocus(isOpen, panelRef, onClose) {
     layers.push(layer);
     const frame = requestAnimationFrame(() => {
       const panel = panelRef.current;
-      (panel?.querySelector('[autofocus]') || panel?.querySelector(focusable) || panel)?.focus();
+      (panel?.querySelector('[autofocus], [data-dialog-autofocus]') || panel?.querySelector(focusable) || panel)?.focus({ preventScroll: true });
     });
     const handleKey = (event) => {
       if (layers.at(-1) !== layer || event.defaultPrevented || document.querySelector('.custom-select-content')) return;
@@ -53,7 +53,7 @@ export function useDialogFocus(isOpen, panelRef, onClose) {
       // on the next frame, after that cleanup, without stealing a new dialog's focus.
       if (wasTop && previousFocus?.isConnected) {
         requestAnimationFrame(() => {
-          if (layers.at(-1) === parentLayer) previousFocus.focus();
+          if (layers.at(-1) === parentLayer) previousFocus.focus({ preventScroll: true });
         });
       }
     };
@@ -61,6 +61,6 @@ export function useDialogFocus(isOpen, panelRef, onClose) {
   // Animated panels can retain a Radix focus scope until exit completes.
   return () => {
     const opener = openerRef.current;
-    if (opener?.element?.isConnected && layers.at(-1) === opener.parent) opener.element.focus();
+    if (opener?.element?.isConnected && layers.at(-1) === opener.parent) opener.element.focus({ preventScroll: true });
   };
 }

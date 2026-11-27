@@ -1,4 +1,7 @@
+import MotionSequence from './ui/MotionSequence';
 import { useDash, fmtDate } from '../store/useStore';
+import { useIsPresent } from 'framer-motion';
+import MotionLayer from './ui/MotionLayer';
 import { useRef, useEffect } from 'react';
 
 export default function NotificationCenter({ onClose, toggleRef }) {
@@ -7,9 +10,11 @@ export default function NotificationCenter({ onClose, toggleRef }) {
   const markAllAsRead = useDash(s => s.markAllAsRead);
   const clearAllNotifications = useDash(s => s.clearAllNotifications);
   const goTo = useDash(s => s.goTo);
+  const present = useIsPresent();
   const dropdownRef = useRef(null);
 
   useEffect(() => {
+    if (!present) return;
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         if (toggleRef?.current && toggleRef.current.contains(event.target)) return;
@@ -18,7 +23,7 @@ export default function NotificationCenter({ onClose, toggleRef }) {
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [onClose]);
+  }, [onClose, toggleRef, present]);
 
   const sortedNotifs = [...(data.notificacoes || [])].sort((a, b) => {
     const da = a.criadoEm?.seconds ? a.criadoEm.seconds * 1000 : new Date(a.criadoEm).getTime();
@@ -75,7 +80,7 @@ export default function NotificationCenter({ onClose, toggleRef }) {
   };
 
   return (
-    <div className="notif-dropdown" ref={dropdownRef}>
+    <MotionLayer kind="menu" className="notif-dropdown" ref={dropdownRef}>
       <div className="notif-header">
         <h3>Notificações {sortedNotifs.filter(n => !n.lida).length > 0 && <span style={{ fontSize: 12, fontWeight: 700, background: 'var(--color-accent)', color: 'var(--on-accent)', borderRadius: 99, padding: '1px 7px', marginLeft: 6 }}>{sortedNotifs.filter(n => !n.lida).length}</span>}</h3>
         <button className="btn-icon" aria-label="Fechar notificações" onClick={onClose} style={{ padding: 4 }}>
@@ -85,7 +90,7 @@ export default function NotificationCenter({ onClose, toggleRef }) {
         </button>
       </div>
 
-      <div className="notif-list">
+      <MotionSequence className="notif-list">
         {sortedNotifs.length === 0 ? (
           <div className="notif-empty">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ width: 40, height: 40, opacity: 0.2, marginBottom: 12 }}>
@@ -122,7 +127,7 @@ export default function NotificationCenter({ onClose, toggleRef }) {
             </div>
           ))
         )}
-      </div>
+      </MotionSequence>
 
       {sortedNotifs.length > 0 && (
         <div className="notif-footer">
@@ -130,6 +135,6 @@ export default function NotificationCenter({ onClose, toggleRef }) {
           <button onClick={clearAllNotifications}>Limpar tudo</button>
         </div>
       )}
-    </div>
+    </MotionLayer>
   );
 }

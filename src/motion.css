@@ -1,0 +1,176 @@
+/* Motion for shared interaction roles. Individual translate/scale keep positioned
+   menus and the mobile dock anchored to their original coordinates. */
+:root {
+  --quart-in-out: linear(0, 0.00005, 0.0008, 0.00405, 0.0128, 0.03125, 0.0648, 0.12005, 0.2048, 0.32805, 0.5, 0.67195, 0.7952, 0.87995, 0.9352, 0.96875, 0.9872, 0.99595, 0.9992, 0.99995, 1);
+  --quart-out: linear(0, 0.18549, 0.3439, 0.47799, 0.5904, 0.68359, 0.7599, 0.82149, 0.8704, 0.90849, 0.9375, 0.95899, 0.9744, 0.98499, 0.9919, 0.99609, 0.9984, 0.99949, 0.9999, 0.99999, 1);
+  --quint-out: linear(0, 0.22622, 0.40951, 0.55629, 0.67232, 0.7627, 0.83193, 0.88397, 0.92224, 0.94967, 0.96875, 0.98155, 0.98976, 0.99475, 0.99757, 0.99902, 0.99968, 0.99992, 0.99999, 1, 1);
+  --motion-menu: 180ms;
+  --motion-control: background-color var(--t-fast), border-color var(--t-fast),
+    color var(--t-fast), box-shadow var(--t-fast), scale var(--t-fast) var(--ease-out);
+}
+
+.count-up { display: inline-block; position: relative; }
+.count-up > [data-count-face] { position: absolute; top: 0; left: 0; width: max-content; white-space: nowrap; pointer-events: none; transform-origin: left center; scale: var(--count-scale, 1) 1; }
+.count-up > [data-count-face]::before { content: attr(data-count-face); }
+.count-up > [data-count-face] + span { opacity: 0; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-motion-sequence] > [data-entry-pending], .plot-bar[data-entry-pending] { opacity: 0; }
+}
+[data-motion-sequence] > .card-in { animation: none; }
+@media print {
+  .count-up > [data-count-face] { display: none; }
+  .count-up > [data-count-face] + span { opacity: 1; }
+}
+
+/* Solvik's title reveal uses a clipped word and a separate trajectory per glyph. */
+.wave-word { display: inline-block; vertical-align: top; overflow: clip; max-width: 100%; padding-block: .08em; margin-block: -.08em; }
+.wave-glyph { display: inline-block; }
+@keyframes title-wave {
+  from { transform: translateY(115%) rotate(6deg); }
+  to { transform: none; }
+}
+@keyframes section-arrive {
+  from { opacity: 0; translate: 0 34px; scale: .985; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+@keyframes item-arrive {
+  from { opacity: 0; translate: 0 14px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wave-glyph { animation: title-wave 850ms var(--quint-out) calc(var(--wave-index) * 22ms) backwards; }
+  .main :is(.leads-page-header-right > *, .dash-greeting-date),
+  .desktop-popover > :is(a,button) {
+    animation: item-arrive 550ms var(--quart-out) calc(120ms + var(--entry-index, 0) * 80ms) backwards;
+  }
+  .desktop-popover > :is(a,button) { animation-delay: calc(var(--entry-index, 0) * 35ms); }
+  .main :is(.filters, .leads-toolbar, .recorrencia-summary-bar, .finance-period),
+  .pv-body > * { animation: item-arrive 550ms var(--quart-out) 100ms backwards; }
+  .main :is(.dashboard-top-grid > section,
+            .settings-panel > *, .admin-section-content) {
+    animation: section-arrive 900ms var(--quart-out) calc(140ms + var(--entry-index, 0) * 70ms) backwards;
+  }
+  :is(.dashboard-top-grid, .desktop-popover, .leads-page-header-right) > :nth-child(2) { --entry-index: 1; }
+  :is(.dashboard-top-grid, .desktop-popover, .leads-page-header-right) > :nth-child(3) { --entry-index: 2; }
+  @supports (animation-delay: calc(sibling-index() * 1ms)) {
+    :is(.dashboard-top-grid, .desktop-popover, .leads-page-header-right) > :nth-child(n) { --entry-index: calc(sibling-index() - 1); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wave-word, .wave-glyph { display: inline; padding: 0; margin: 0; }
+  .selection-track { transition: none !important; }
+}
+@keyframes menu-arrive {
+  from { opacity: 0; scale: .95; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes menu-leave { to { opacity: 0; scale: .97; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.leads-status-menu, #bulk-bar),
+  .custom-select-content[data-state="open"] {
+    animation: menu-arrive var(--motion-menu) var(--ease-out);
+  }
+  .custom-select-content[data-state="closed"] {
+    pointer-events: none;
+    animation: menu-leave 100ms ease-in forwards;
+  }
+}
+
+.custom-select-content { transform-origin: var(--radix-select-content-transform-origin, center top); }
+.desktop-account-menu, .notif-dropdown { transform-origin: right top; }
+.desktop-create-menu { transform-origin: left top; }
+.mobile-shell :is(.desktop-create-menu, .mobile-more-menu) { transform-origin: center bottom; }
+.leads-actions-menu, .projetos-actions-menu { transform-origin: right center; }
+
+/* The pill and its light-theme label mask share the two interpolated edges. */
+@property --ink-left { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --ink-right { syntax: '<length>'; inherits: true; initial-value: 0px; }
+
+.selection-track { position: relative; }
+.selection-ink {
+  display: block; position: absolute; top: 0; bottom: 0; left: 0;
+  width: var(--ink-width); pointer-events: none; visibility: hidden;
+  background: var(--indicator-color, rgba(255,255,255,.16));
+  clip-path: inset(var(--ink-top, 0px) var(--ink-right) var(--ink-bottom, 0px) var(--ink-left) round 999px);
+}
+.selection-track[data-indicator] > .selection-ink { visibility: visible; }
+.selection-track[data-travel=right] {
+  transition: --ink-left 550ms var(--quart-in-out), --ink-right 360ms var(--quart-out);
+}
+.selection-track[data-travel=left] {
+  transition: --ink-left 360ms var(--quart-out), --ink-right 550ms var(--quart-in-out);
+}
+.selection-track > :is(a,button) { position: relative; z-index: 1; }
+body.light .desktop-tabs { --indicator-color: #171b19; }
+.app-shell .desktop-tabs a { color: var(--text); }
+@media (forced-colors: none) {
+  /* Both inks are identical in dark mode. Only the light pill needs a colour wipe. */
+  body.light .app-shell .desktop-tabs[data-indicator] a { color: var(--text); }
+  body.light .desktop-tabs[data-indicator] a > span { position: relative; display: inline-block; }
+  body.light .desktop-tabs[data-indicator] a > span::after {
+    content: attr(data-label) / '';
+    position: absolute; inset: 0; color: #f6f7f3; pointer-events: none;
+    clip-path: inset(0 max(0px, calc(var(--label-start) + 100% - var(--ink-width) + var(--ink-right)))
+      0 max(0px, calc(var(--ink-left) - var(--label-start))));
+  }
+}
+.app-shell .desktop-tabs a:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 0; }
+.clientes-tabs { --indicator-color: var(--bg4); }
+.lead-drawer-nav { --indicator-color: var(--color-accent); }
+.pill-tab-group { --indicator-color: var(--bg2); }
+.selection-track[data-indicator] > button:is([aria-current], [aria-pressed="true"]) { background: transparent; box-shadow: none; }
+.app-shell .desktop-tabs a { transition: color var(--t-fast), background-color var(--t-fast); }
+body .app-shell .desktop-tabs[data-indicator] a[aria-current="page"] { background: transparent; }
+
+.app-shell :is(.desktop-dock-button, .desktop-icon-button, .desktop-account, .desktop-popover button,
+    .desktop-popover a, .desktop-settings-nav button, .admin-sections button, .clientes-tab,
+    .pill-tab-btn, .pv-tab, .filter-chip, .table-actions-trigger, .row-btn),
+.leads-actions-menu button, .projetos-actions-menu button { transition: var(--motion-control); }
+.app-shell :is(.search-wrap, .leads-search-box, .command-search-bar) {
+  transition: border-color var(--t-fast), box-shadow var(--t-fast), background-color var(--t-fast);
+}
+.app-shell :is(.search-wrap, .leads-search-box):focus-within { border-color: var(--search-border-focus); }
+.app-shell .table-wrap tbody tr { transition: background-color var(--t-fast); }
+.app-shell :is(.desktop-popover, .admin-sections) :is(a,button):focus-visible,
+:is(.leads-actions-menu,.projetos-actions-menu) button:focus-visible {
+  outline: 2px solid var(--accent) !important; outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .app-shell .desktop-utilities :is(.desktop-icon-button, .desktop-account) {
+    translate: var(--pointer-x, 0px) var(--pointer-y, 0px);
+    transition: var(--motion-control), translate 500ms var(--quart-out);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .desktop-icon-button:hover, .desktop-account:hover { background-color: var(--surface-hover); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell :is(.desktop-dock-button, .desktop-icon-button, .desktop-account, .table-actions-trigger,
+      .row-btn, .clientes-tab, .filter-chip):not(:disabled):active { scale: .97; }
+}
+.app-shell .toast-item { transition: opacity var(--t-base), transform var(--t-base) var(--ease-out); }
+.app-shell .confirm-box { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-delay: 0s !important; transition-delay: 0s !important; }
+}
+
+/* Reserve the final geometry throughout the fill. */
+.app-shell .motion-meter {
+  width: 100%; transform-origin: left; transform: scaleX(var(--fraction));
+  transition: transform 600ms var(--ease-out);
+}
+@starting-style { .app-shell .motion-meter { transform: scaleX(0); } }
+.app-shell :is(.mobile-filter-sheet, .mobile-filter-overlay) { animation: none; }
+
+@media (min-width: 1025px) {
+  .desktop-dock-button::after { transition: opacity var(--t-base) cubic-bezier(.2,.8,.2,1); }
+}
+@media (prefers-reduced-motion: reduce), (hover: none) {
+  .app-shell :is(.cliente-card, .ui-card-hover, .modern-kpi-card):hover,
+  .app-shell :is(.btn, .ui-button):not(:disabled):active { transform: none; }
+}
+
+@starting-style {
+  .app-shell .toast-item.show { opacity: 0; transform: translateY(8px); }
+}

@@ -26,7 +26,7 @@ export const INTERACAO_TIPO_LABELS = {
 
 // ── Helper: grava entrada em historicoStatus ─────────────────────────────────
 function buildHistoricoEntry(statusAnterior, statusNovo) {
-  return { statusAnterior: statusAnterior || null, statusNovo, data: new Date().toISOString() };
+  return { statusAnterior: statusAnterior || 'Novo', statusNovo, data: new Date().toISOString() };
 }
 
 // ── Helper: obtém historicoStatus seguro (retrocompatibilidade) ───────────────
@@ -281,7 +281,7 @@ export const createCRMSlice = (set, get) => ({
     toast('Filtro removido.');
   },
 
-  saveLead: async (fields) => {
+  saveLead: async (fields, { restoreHistory = false } = {}) => {
     const { data, deleteFile } = get();
 
     // Limpeza automática de screenshot ao mudar para "Perdido"
@@ -302,7 +302,10 @@ export const createCRMSlice = (set, get) => ({
     }
 
     // ── Fase 1.3: Gravar historicoStatus quando status muda via saveLead ──────
-    if (fields.id && fields.status) {
+    if (!fields.id && fields.status === 'Abordado' && !fields.dataAbordagem) {
+      fields = { ...fields, dataAbordagem: new Date().toISOString() };
+    }
+    if (fields.id && fields.status && !restoreHistory) {
       const existingLead = data.leads.find(l => l.id === fields.id);
       if (existingLead && existingLead.status !== fields.status) {
         const historicoBase = getHistoricoStatus(existingLead);

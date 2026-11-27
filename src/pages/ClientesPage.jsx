@@ -1,3 +1,8 @@
+import MotionSequence from '../components/ui/MotionSequence';
+import CountUp from '../components/ui/CountUp';
+import WaveTitle from '../components/ui/WaveTitle';
+import SelectionTrack from '../components/ui/SelectionTrack';
+import { AnimatePresence } from 'framer-motion';
 import { useState, useMemo } from 'react';
 import { useDash, sortData, fmtBRL, getWaLink } from '../store/useStore';
 import CustomSelect from '../components/CustomSelect';
@@ -348,7 +353,7 @@ export default function ClientesPage() {
   const totalClientes = (data.clientes || []).length;
 
   const renderCardsGrid = (items) => (
-    <div className="clientes-cards-grid" role="list" aria-label="Diretório de clientes">
+    <MotionSequence kind="card" className="clientes-cards-grid" role="list" aria-label="Diretório de clientes">
       {items.map(c => {
         const m = metricsByClient.get(c.id) || { numProjetos: 0, numRecTotal: 0, numRecAtivas: 0, totalFaturado: 0, isAtivo: false };
         const isSelected = selectedItems.includes(c.id);
@@ -397,17 +402,17 @@ export default function ClientesPage() {
               <div className="cliente-card-metric cliente-card-metric--primary">
                 <span className="cliente-card-metric-label">Total faturado</span>
                 <strong className={`cliente-card-metric-value ${m.totalFaturado > 0 ? 'is-positive' : 'is-zero'}`}>
-                  {m.totalFaturado > 0 ? fmtBRL(m.totalFaturado) : 'R$ 0,00'}
+                  {m.totalFaturado > 0 ? <CountUp value={m.totalFaturado} format={fmtBRL} /> : 'R$ 0,00'}
                 </strong>
               </div>
               <div className="cliente-card-metric">
                 <span className="cliente-card-metric-label">Projetos</span>
-                <strong className="cliente-card-metric-value">{m.numProjetos}</strong>
+                <strong className="cliente-card-metric-value"><CountUp value={m.numProjetos} order={1} /></strong>
               </div>
               <div className="cliente-card-metric">
                 <span className="cliente-card-metric-label">Mensalidades</span>
                 <strong className={`cliente-card-metric-value ${m.numRecAtivas > 0 ? 'is-accent' : ''}`}>
-                  {m.numRecAtivas} {m.numRecAtivas === 1 ? 'ativa' : 'ativas'}
+                  <CountUp value={m.numRecAtivas} order={2} /> {m.numRecAtivas === 1 ? 'ativa' : 'ativas'}
                 </strong>
               </div>
             </div>
@@ -517,15 +522,15 @@ export default function ClientesPage() {
           </article>
         );
       })}
-    </div>
+    </MotionSequence>
   );
 
   return (
     <div className="clientes-page">
       <div className="page-header clientes-header">
-        <div><div className="clientes-eyebrow">Relacionamento</div><h1 className="page-title">Clientes</h1><p className="clientes-description">Cadastro, contatos e histórico da sua carteira.</p></div>
+        <div><div className="clientes-eyebrow">Relacionamento</div><WaveTitle className="page-title">Clientes</WaveTitle><p className="clientes-description">Cadastro, contatos e histórico da sua carteira.</p></div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span className="clientes-total"><strong>{todos.length}</strong> cliente(s)</span>
+          <span className="clientes-total"><strong><CountUp value={todos.length} /></strong> cliente(s)</span>
           <button className="btn btn-secondary" onClick={() => openModal('novoFechamento')}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}>
               <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
@@ -541,7 +546,7 @@ export default function ClientesPage() {
 
       {/* Abas Ativos | Inativos | Todos + Busca e Ordenação */}
       <div className="filters clientes-toolbar" style={{ alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-        <div className="clientes-tabs" role="group" aria-label="Status dos clientes">
+        <SelectionTrack value={tab} className="clientes-tabs" role="group" aria-label="Status dos clientes">
           {[
             { id: 'ativos', label: 'Ativos', count: ativos.length },
             { id: 'inativos', label: 'Inativos', count: inativos.length },
@@ -573,7 +578,7 @@ export default function ClientesPage() {
               </button>
             );
           })}
-        </div>
+        </SelectionTrack>
 
         <div className="search-wrap" style={{ flex: 1, minWidth: 220 }}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -623,7 +628,7 @@ export default function ClientesPage() {
       )}
 
       {/* Perfil modal */}
-      {perfilCliente && <ClientePerfilModal cliente={perfilCliente} onClose={() => setPerfilCliente(null)} />}
+      <AnimatePresence>{perfilCliente && <ClientePerfilModal cliente={perfilCliente} onClose={() => setPerfilCliente(null)} />}</AnimatePresence>
     </div>
   );
 }

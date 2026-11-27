@@ -292,6 +292,7 @@ export const createUISlice = (set, get) => ({
         atividadeManutencaoId: type === 'atividadeManutencao' ? (extra?.atividadeId || null) : s.editingId.atividadeManutencaoId,
         pagarCompetencia: type === 'pagarRecorrencia' ? (extra?.competencia || null) : s.editingId.pagarCompetencia,
         novoFechamentoLeadId: type === 'novoFechamento' ? (id || null) : null,
+        lembretePrazo: type === 'lembrete' && !id ? extra?.prazo : null,
         despesaFixaExtra: type === 'despesaFixa' ? (extra || null) : null,
       },
     }));

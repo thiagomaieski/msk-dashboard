@@ -1,3 +1,4 @@
+import { useIsPresent } from 'framer-motion';
 import { useState, useEffect, useMemo } from 'react';
 import { useDash } from '../../store/useStore';
 import { INTERACAO_TIPO_LABELS, INTERACAO_TIPOS, LEAD_STATUSES, QUAL_CHIPS } from '../../utils/crmAnalyticsUtils';
@@ -22,6 +23,7 @@ export function PageSpeedScore({ label, value, icon }) {
 }
 
 export default function LeadForm({ item }) {
+  const present = useIsPresent();
   const data = useDash(s => s.data);
   const configData = useDash(s => s.configData);
   const saveLead = useDash(s => s.saveLead);
@@ -131,6 +133,7 @@ export default function LeadForm({ item }) {
 
   // Suporte a atalho de teclado global Ctrl+S / Cmd+S para salvar rapidamente
   useEffect(() => {
+    if (!present) return;
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
@@ -139,7 +142,7 @@ export default function LeadForm({ item }) {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [f, item, isSaving]);
+  }, [f, item, isSaving, present]);
 
   return (
     <form id="lead-modal-form" onSubmit={handleSave} className="lead-modal-form-wrap">

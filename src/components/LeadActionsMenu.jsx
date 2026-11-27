@@ -1,5 +1,6 @@
+import Icon from './ui/Icon';
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import MenuPortal from './ui/MenuPortal';
 
 // Presentation only: the page supplies the existing action buttons and handlers.
 export default function LeadActionsMenu({ name, children }) {
@@ -32,7 +33,7 @@ export default function LeadActionsMenu({ name, children }) {
   }, [position]);
 
   return <>
-    <button ref={trigger} type="button" className="leads-actions-trigger"
+    <button ref={trigger} type="button" className="leads-actions-trigger table-actions-trigger"
       aria-label={`Ações de ${name || 'lead'}`} aria-expanded={!!position} aria-haspopup="menu"
       onClick={() => {
         if (position) { close(); return; }
@@ -40,15 +41,10 @@ export default function LeadActionsMenu({ name, children }) {
         setPosition({ left: Math.max(8, Math.min(rect.right - 230, window.innerWidth - 238)),
           ...(rect.bottom + 290 > window.innerHeight ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }) });
       }}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 15, height: 15 }} aria-hidden="true">
-        <circle cx="5" cy="12" r="1.2" />
-        <circle cx="12" cy="12" r="1.2" />
-        <circle cx="19" cy="12" r="1.2" />
-      </svg>
+      <Icon name="more-horizontal" size={15} strokeWidth={2} />
     </button>
-    {position && createPortal(
-      <div ref={menu} className="leads-actions-menu" role="menu" aria-label={`Ações de ${name || 'lead'}`}
-        style={position} onClick={e => { if (e.target.closest('button')) close(); }}
+    <MenuPortal position={position} ref={menu} className="leads-actions-menu" aria-label={`Ações de ${name || 'lead'}`}
+        onClick={e => { if (e.target.closest('button')) close(); }}
         onKeyDown={e => {
           const items = [...menu.current.querySelectorAll('button')];
           const index = items.indexOf(document.activeElement);
@@ -59,6 +55,6 @@ export default function LeadActionsMenu({ name, children }) {
             const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (index + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
             items[next]?.focus({ preventScroll: true });
           }
-        }}>{children}</div>, document.body)}
+        }}>{children}</MenuPortal>
   </>;
 }

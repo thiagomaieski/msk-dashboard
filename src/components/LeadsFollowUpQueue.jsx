@@ -1,7 +1,9 @@
+import MotionSequence from './ui/MotionSequence';
+import { useOutreachDay } from '../hooks/useOutreachDay';
 import { useState, useMemo } from 'react';
 import { useDash, getWaLink } from '../store/useStore';
 import { Badge } from './shared';
-import { getFollowUpQueue, computeTodayAbordagens, generatePitchMessage, INTERACAO_TIPO_LABELS, INTERACAO_TIPOS } from '../utils/crmAnalyticsUtils';
+import { getFollowUpQueue, computeTodayAbordagens, dailyOutreachGoal, generatePitchMessage, INTERACAO_TIPO_LABELS, INTERACAO_TIPOS } from '../utils/crmAnalyticsUtils';
 
 // ── Templates de mensagem rápida ─────────────────────────────────────────────
 const TEMPLATES = [
@@ -315,11 +317,11 @@ function QueueSection({ title, icon, leads, secaoTipo, colorClass, onLogContact,
         )}
       </div>
       {aberto && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <MotionSequence style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {leads.map(lead => (
             <QueueLeadCard key={lead.id} lead={lead} secaoTipo={secaoTipo} onLogContact={onLogContact} />
           ))}
-        </div>
+        </MotionSequence>
       )}
     </div>
   );
@@ -331,14 +333,15 @@ export default function LeadsFollowUpQueue() {
   const configData = useDash(s => s.configData);
   const logLeadContact = useDash(s => s.logLeadContact);
 
-  const meta = configData.metaDiariaAbordagens || 10;
+  const today = useOutreachDay();
+  const meta = dailyOutreachGoal(configData);
 
   const { novosSemAbordagem, respondeuSumiu, semContatoRecente, atrasados } = useMemo(
     () => getFollowUpQueue(data.leads),
     [data.leads]
   );
 
-  const abordagensHoje = useMemo(() => computeTodayAbordagens(data.leads), [data.leads]);
+  const abordagensHoje = useMemo(() => computeTodayAbordagens(data.leads, today), [data.leads, today]);
   const pctMeta = Math.min(100, Math.round((abordagensHoje / meta) * 100));
 
   return (

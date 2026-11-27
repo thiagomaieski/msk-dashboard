@@ -1,3 +1,11 @@
+import CountUp from '../components/ui/CountUp';
+import ChartBar from '../components/ui/ChartBar';
+import MotionSequence from '../components/ui/MotionSequence';
+import WaveTitle from '../components/ui/WaveTitle';
+import ChartSector from '../components/ui/ChartSector';
+import Icon from '../components/ui/Icon';
+import HeaderMetric from '../components/ui/HeaderMetric';
+import { Badge } from '../components/ui/Badge';
 import { useState, useMemo } from 'react';
 import { useDash, fmtBRL, fmtDate } from '../store/useStore';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie } from 'recharts';
@@ -12,7 +20,7 @@ const CURRENT_YEAR = new Date().getFullYear();
 const YEARS = [CURRENT_YEAR, CURRENT_YEAR - 1, CURRENT_YEAR - 2];
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const PIE_COLORS = [
-  'var(--blue)', 'var(--green)', 'var(--red)', 'var(--amber)', 'var(--purple)', 'var(--cyan)',
+  'var(--series-blue)', 'var(--series-lime)', 'var(--series-coral)', 'var(--amber)', 'var(--purple)', 'var(--cyan)',
   'color-mix(in srgb, var(--blue), var(--purple))',
   'color-mix(in srgb, var(--green), var(--amber))',
   'color-mix(in srgb, var(--red), var(--purple))',
@@ -36,29 +44,8 @@ export function isReceitaRecebida(m, todayISO = new Date().toISOString().split('
 
 function ReceitaTipoChip({ tipo }) {
   if (!tipo) return null;
-  const styles = {
-    'Projeto': { bg: 'var(--blue-bg)', color: 'var(--blue)' },
-    'Recorrência': { bg: 'var(--accent-bg)', color: 'var(--accent)' },
-    'Avulso': { bg: 'var(--surface-control)', color: 'var(--text2)' },
-  }[tipo] || { bg: 'var(--surface-control)', color: 'var(--text2)' };
-
-  return (
-    <span
-      style={{
-        fontSize: 11,
-        fontWeight: 500,
-        padding: '2px 8px',
-        borderRadius: 999,
-        background: styles.bg,
-        color: styles.color,
-        border: 'none',
-        whiteSpace: 'nowrap',
-        flexShrink: 0,
-      }}
-    >
-      {tipo}
-    </span>
-  );
+  const variant = { Projeto: 'info', 'Recorrência': 'success' }[tipo] || 'neutral';
+  return <Badge variant={variant} size="sm">{tipo}</Badge>;
 }
 
 // ─── Pill de status de pagamento ───
@@ -83,40 +70,11 @@ function PayStatusPill({ id, pago, colPrefix, isRec = false }) {
       onClick={handleClick}
       disabled={loading}
       title={pago ? (isRec ? 'Clique para marcar como A receber' : 'Clique para marcar como Pendente') : (isRec ? 'Clique para marcar como Recebido' : 'Clique para marcar como Pago')}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 5,
-        padding: '3px 10px',
-        borderRadius: 999,
-        border: 'none',
-        background: pago ? 'var(--green-bg)' : 'var(--amber-bg)',
-        color: pago ? 'var(--green)' : 'var(--amber)',
-        fontSize: 11,
-        fontWeight: 500,
-        cursor: 'pointer',
-        transition: 'all .18s ease',
-        whiteSpace: 'nowrap',
-        flexShrink: 0,
-      }}
+      className="finance-payment-toggle"
     >
-      {pago ? (
-        <>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 11, height: 11 }}>
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-          {isRec ? 'Recebido' : 'Pago'}
-        </>
-      ) : (
-        <>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 11, height: 11 }}>
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
-          {isRec ? 'A receber' : 'Pendente'}
-        </>
-      )}
+      <Badge variant={pago ? 'success' : 'warning'} size="sm">
+        {pago ? (isRec ? 'Recebido' : 'Pago') : (isRec ? 'A receber' : 'Pendente')}
+      </Badge>
     </button>
   );
 }
@@ -213,8 +171,7 @@ function FinanceColList({ list, isRec, onEdit, onDelete, selectedItems, toggleSe
                 </button>
                 <button
                   type="button"
-                  className="row-btn del"
-                  style={{ color: 'var(--red)', fontSize: 11, fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 5, width: 'auto', minHeight: 28, padding: '2px 10px', borderRadius: 999 }}
+                  className="btn btn-sm finance-delete-group"
                   onClick={() => bulkDeleteParcelamento(grupoId)}
                   title={`Excluir todas as ${totalParcelas} parcelas deste grupo`}
                 >
@@ -318,7 +275,7 @@ function FinanceColList({ list, isRec, onEdit, onDelete, selectedItems, toggleSe
                 </span>
               </>
             )}
-            {m.categoria && <><span>&bull;</span><span>{m.categoria}</span></>}
+            {m.categoria && <Badge variant="neutral" size="sm" dot={false}>{m.categoria}</Badge>}
             {m.cartao && !isRec && <><span>&bull;</span><span style={{ color: 'var(--blue)', fontSize: 11, fontWeight: 500 }}>Cartão</span></>}
             {m.investimento && <><span>&bull;</span><span style={{ color: 'var(--amber)', fontSize: 11, fontWeight: 600 }}>Investimento</span></>}
           </div>
@@ -573,17 +530,15 @@ export function FinancasNegocioPage() {
   return (
     <div className="finance-pj-page">
       <div className="page-header">
-        <div><span className="finance-pj-eyebrow">Gestão financeira • PJ</span><h1 className="page-title">Finanças do Negócio</h1><p className="finance-pj-description">Receitas, despesas e planejamento do negócio.</p></div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn btn-secondary" onClick={() => openModal('importFinancas', 'negocio')}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
-            Importar Dados
-          </button>
-          <button className="btn btn-secondary" onClick={() => exportFinancasCSV('negocio', filtered, `financas_negocio_${ano}_${mes !== '' ? MESES[parseInt(mes)] : 'ano'}.csv`)}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-            Exportar CSV
-          </button>
-        </div>
+        <WaveTitle className="page-title">Finanças do Negócio</WaveTitle>
+        <MotionSequence className="header-metrics" role="group" aria-label="Indicadores do período">
+          <HeaderMetric icon="plus" tone="var(--green)" value={rec} format={fmtBRL} label="Receita Bruta" />
+          <HeaderMetric order={1} icon="shield" value={recLiq} format={fmtBRL} label="Receita Líquida Real"
+            title={`Após taxas (Asaas) e tributação (${configData.aliquotaImposto || 0}%)`} />
+          <HeaderMetric order={2} icon="minus" tone="var(--red)" value={desp} format={fmtBRL} label="Total Despesas" />
+          <HeaderMetric order={3} icon="activity" value={saldo} format={fmtBRL} label="Saldo Operacional" tone={saldo < 0 ? 'var(--red)' : undefined} />
+        </MotionSequence>
+
       </div>
       <div className="finance-period">
         <span className="finance-period-label">Período:</span>
@@ -636,343 +591,267 @@ export function FinancasNegocioPage() {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
           </button>
         </div>
-      </div>
-      <div className="finance-pj-overview">
-        <div className="summary-cards finance-pj-kpis">
-          {/* Receita Bruta */}
-          <Card className="summary-card finance-pj-kpi">
-            <div className="finance-pj-kpi-icon" style={{ background: 'var(--green-bg)', color: 'var(--green)' }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="12" y1="1" x2="12" y2="23" />
-                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-              </svg>
-            </div>
-            <div className="summary-card-label">Receita Bruta</div>
-            <div className="summary-card-val green">{fmtBRL(rec)}</div>
-          </Card>
-
-          {/* Receita Líquida Real */}
-          <Card className="summary-card finance-pj-kpi" title={`Após taxas (Asaas) e tributação (${configData.aliquotaImposto || 0}%)`}>
-            <div className="finance-pj-kpi-icon" style={{ background: 'var(--surface-control)', color: 'var(--text2)' }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                <polyline points="9 12 11 14 15 10" />
-              </svg>
-            </div>
-            <div className="summary-card-label">Receita Líquida Real</div>
-            <div className="summary-card-val" style={{ color: 'var(--text)' }}>{fmtBRL(recLiq)}</div>
-          </Card>
-
-          {/* Total Despesas */}
-          <Card className="summary-card finance-pj-kpi">
-            <div className="finance-pj-kpi-icon" style={{ background: 'var(--red-bg)', color: 'var(--red)' }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="8" x2="12" y2="16" />
-                <line x1="8" y1="12" x2="12" y2="16" />
-                <line x1="16" y1="12" x2="12" y2="16" />
-              </svg>
-            </div>
-            <div className="summary-card-label">Total Despesas</div>
-            <div className="summary-card-val red">{fmtBRL(desp)}</div>
-          </Card>
-
-          {/* Saldo Operacional */}
-          <Card className="summary-card finance-pj-kpi">
-            <div className="finance-pj-kpi-icon" style={{ background: saldo >= 0 ? 'var(--accent-bg)' : 'var(--red-bg)', color: saldo >= 0 ? 'var(--accent)' : 'var(--red)' }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="12" y1="3" x2="12" y2="21" />
-                <path d="M5 9l7-6 7 6" />
-                <line x1="3" y1="14" x2="9" y2="14" />
-                <line x1="15" y1="14" x2="21" y2="14" />
-                <path d="M3 14c0 2 1.5 3.5 3 3.5S9 16 9 14" />
-                <path d="M15 14c0 2 1.5 3.5 3 3.5s3-1.5 3-3.5" />
-              </svg>
-            </div>
-            <div className="summary-card-label">Saldo Operacional</div>
-            <div className={`summary-card-val ${saldo >= 0 ? 'green' : 'red'}`}>{fmtBRL(saldo)}</div>
-          </Card>
+        <div className="finance-file-actions">
+          <button className="btn btn-secondary" onClick={() => openModal('importFinancas', 'negocio')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+            Importar Dados
+          </button>
+          <button className="btn btn-secondary" onClick={() => exportFinancasCSV('negocio', filtered, `financas_negocio_${ano}_${mes !== '' ? MESES[parseInt(mes)] : 'ano'}.csv`)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            Exportar CSV
+          </button>
         </div>
+      </div>
+      <MotionSequence kind="card" className="finance-pj-overview">
         <Card className="finance-pj-chart" style={{ gap: 8 }}>
-           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 8 }}>Balanço do Período</div>
-           <ResponsiveContainer width="100%" height={170}>
+           <h2>Balanço do Período</h2>
+           <div className="finance-chart-total"><CountUp value={saldo} format={fmtBRL} /> <small>saldo operacional</small></div>
+           <ResponsiveContainer width="100%" height={200}>
              <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                <XAxis dataKey="name" tick={{ fill: 'var(--text3)', fontSize: 11 }} axisLine={false} tickLine={false} />
-               <Tooltip formatter={(v) => fmtBRL(v)} cursor={{ fill: 'var(--surface-hover)' }} contentStyle={{ background: 'var(--surface-floating)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 12 }} />
-               <Bar dataKey="rec" name="Receita" fill="var(--green)" radius={[4, 4, 0, 0]} />
-               <Bar dataKey="desp" name="Despesa" fill="var(--red)" radius={[4, 4, 0, 0]} />
+               <Tooltip isAnimationActive={false} formatter={(v) => fmtBRL(v)} cursor={{ fill: 'var(--surface-hover)' }} contentStyle={{ background: 'var(--surface-floating)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 12 }} />
+               <Bar isAnimationActive={false} shape={<ChartBar count={chartData.length} />} dataKey="rec" name="Receita" fill="var(--series-lime)" radius={[4, 4, 0, 0]} />
+               <Bar isAnimationActive={false} shape={<ChartBar count={chartData.length} series={1} />} dataKey="desp" name="Despesa" fill="var(--series-coral)" radius={[4, 4, 0, 0]} />
              </BarChart>
            </ResponsiveContainer>
+           <div className="finance-chart-key"><span style={{ '--series': 'var(--series-lime)' }}>Receita</span><span style={{ '--series': 'var(--series-coral)' }}>Despesa</span></div>
         </Card>
         <Card className="finance-pj-chart" style={{ gap: 8 }}>
-           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 8 }}>Despesas por Categoria</div>
-           <ResponsiveContainer width="100%" height={170}>
-             <PieChart>
-               <Tooltip contentStyle={{ background: 'var(--surface-floating)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 12 }} formatter={(v) => fmtBRL(v)} />
-               <Pie data={pieData} cx="50%" cy="50%" innerRadius={42} outerRadius={62} paddingAngle={2} dataKey="value" stroke="none">
-                 {pieData.map((entry, index) => <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}
-               </Pie>
-             </PieChart>
-           </ResponsiveContainer>
+           <h2>Despesas por Categoria</h2>
+           {pieData.length ? <>
+             <ResponsiveContainer width="100%" height={170}>
+               <PieChart>
+                 <Tooltip isAnimationActive={false} contentStyle={{ background: 'var(--surface-floating)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 12 }} formatter={(v) => fmtBRL(v)} />
+                 <Pie isAnimationActive={false} shape={<ChartSector count={pieData.length} />} data={pieData} cx="50%" cy="50%" innerRadius={42} outerRadius={62} paddingAngle={2} dataKey="value" stroke="none">
+                   {pieData.map((entry, index) => <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}
+                 </Pie>
+               </PieChart>
+             </ResponsiveContainer>
+             <MotionSequence className="finance-category-key">
+               {pieData.map((entry, index) => (
+                 <div key={entry.name} className="finance-chart-key">
+                   <span style={{ '--series': PIE_COLORS[index % PIE_COLORS.length] }}>{entry.name}</span>
+                   <strong>{fmtBRL(entry.value)}</strong>
+                 </div>
+               ))}
+             </MotionSequence>
+           </> : (
+             <div className="finance-category-empty">
+               <span className="finance-empty-icon"><Icon name="file-text" size={24} /></span>
+               <strong>Nenhuma despesa no período</strong>
+               <small>Consulte outro período ou registre uma despesa.</small>
+               <button type="button" className="btn btn-secondary btn-sm" onClick={() => openModal('negocioDespesa')}>Registrar despesa</button>
+             </div>
+           )}
         </Card>
-      </div>
-      {/* Limite MEI / empresa */}
-      <Card className="finance-pj-mei" style={{ gap: 10 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text)' }}>Limite Anual {configData.tipoEmpresa || 'Empresa'} ({parseInt(ano) || CURRENT_YEAR})</div>
-            {alerteLimite && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--amber)', background: 'var(--amber-bg)', padding: '2px 9px', borderRadius: 999 }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12, flexShrink: 0 }}>
-                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
-                  <path d="M12 9v4M12 17h.01" />
-                </svg>
-                <span>Atenção: {pctLimite.toFixed(0)}% do teto anual utilizado</span>
-              </span>
-            )}
-          </div>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <span style={{ fontSize: 12.5, color: 'var(--text2)', fontVariantNumeric: 'tabular-nums' }}>{fmtBRL(usadoLimite)} <span style={{ color: 'var(--text3)' }}>de {fmtBRL(limitValue)}</span></span>
-            <span style={{ fontSize: 11.5, fontWeight: 600, color: pctLimite >= 100 ? 'var(--red)' : alerteLimite ? 'var(--amber)' : 'var(--green)', background: pctLimite >= 100 ? 'var(--red-bg)' : alerteLimite ? 'var(--amber-bg)' : 'var(--green-bg)', padding: '2px 9px', borderRadius: 999, fontVariantNumeric: 'tabular-nums' }}>
-              {pctLimite.toFixed(1)}% usado
-            </span>
-          </div>
-        </div>
-        <div style={{ height: 6, background: 'var(--surface-control)', borderRadius: 999, overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: `${pctLimite}%`, background: pctLimite >= 100 ? 'var(--red)' : pctLimite >= 80 ? 'var(--amber)' : 'var(--green)', borderRadius: 999, transition: 'width .5s' }} />
-        </div>
-      </Card>
-
-      {/* Previsão de 3 a 6 meses (T2.4) */}
-      <Card className="finance-pj-forecast" style={{ gap: 14 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>Previsão de Faturamento ({forecastHorizon} meses)</span>
-              <span style={{ fontSize: 11, fontWeight: 500, padding: '2px 8px', borderRadius: 999, background: 'var(--surface-control)', color: 'var(--text3)' }}>
-                Estimativa
-              </span>
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>
-              Meta mensal: <strong style={{ color: 'var(--text2)', fontWeight: 500 }}>{fmtBRL(forecastInfo.metaMensal)}</strong>
-              {' • '}
-              Ticket médio (12m): <strong style={{ color: 'var(--text2)', fontWeight: 500 }}>{forecastInfo.ticketMedio > 0 ? fmtBRL(forecastInfo.ticketMedio) : 'Sem base'}</strong>
-              {forecastInfo.sampleCount > 0 && ` (${forecastInfo.sampleCount} proj.)`}
-            </div>
-          </div>
-          <div style={{ display: 'inline-flex', background: 'var(--surface-control)', borderRadius: 'var(--radius-pill)', padding: 3, border: '1px solid var(--border)', gap: 2 }}>
-            {[3, 6].map(h => (
-              <button
-                key={h}
-                type="button"
-                aria-pressed={forecastHorizon === h}
-                onClick={() => setForecastHorizon(h)}
-                style={{
-                  border: 'none',
-                  background: forecastHorizon === h ? 'var(--bg4)' : 'transparent',
-                  color: forecastHorizon === h ? 'var(--text)' : 'var(--text3)',
-                  fontSize: 12,
-                  fontWeight: 500,
-                  padding: '5px 12px',
-                  borderRadius: 'var(--radius-pill)',
-                  cursor: 'pointer',
-                  transition: 'all var(--t-fast)',
-                }}
-              >
-                {h} meses
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="finance-pj-forecast-grid">
-          {forecastInfo.months.map(m => (
-            <div
-              key={m.monthKey}
-              className="finance-pj-forecast-month"
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{m.label}</span>
-                {m.faltaFechar <= 0 ? (
-                  <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--green)', background: 'var(--green-bg)', padding: '2px 8px', borderRadius: 999, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ width: 10, height: 10 }}><path d="m20 6-11 11-5-5"/></svg>
-                    <span>Meta atingida</span>
-                  </span>
-                ) : m.projetosFaltantes > 0 ? (
-                  <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text2)', background: 'var(--bg4)', padding: '2px 8px', borderRadius: 999 }} title="Calculado pelo ticket médio dos projetos dos últimos 12 meses">
-                    ≈ {m.projetosFaltantes} proj. p/ meta
-                  </span>
-                ) : null}
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-                <div>
-                  <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 2 }}>Garantido</div>
-                  <div style={{ fontSize: 19, fontWeight: 600, color: 'var(--green)', letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }} title={`Recorrência: ${fmtBRL(m.recorrenciaValor)} + Parcelas/Receitas: ${fmtBRL(m.parcelasValor)}`}>
-                    {fmtBRL(m.garantido)}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 2 }}>{m.faltaFechar > 0 ? 'Falta p/ meta' : 'Excedente/Status'}</div>
-                  <div style={{ fontSize: 13, fontWeight: 500, color: m.faltaFechar > 0 ? 'var(--amber)' : 'var(--text2)', fontVariantNumeric: 'tabular-nums' }}>
-                    {m.faltaFechar > 0 ? fmtBRL(m.faltaFechar) : '100% coberto'}
-                  </div>
-                </div>
-              </div>
-
-              {/* Barra de progresso alinhada */}
-              <div style={{ height: 6, background: 'var(--bg4)', borderRadius: 999, overflow: 'hidden', display: 'flex', margin: '2px 0' }}>
-                <div
-                  style={{
-                    width: `${m.pctGarantido}%`,
-                    background: 'var(--green)',
-                    height: '100%',
-                    borderRadius: 999,
-                    transition: 'width 0.35s ease',
-                  }}
-                  title={`Garantido: ${fmtBRL(m.garantido)}`}
-                />
-              </div>
-
-              <div style={{ fontSize: 11.5, color: 'var(--text3)', display: 'flex', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid var(--border)', fontVariantNumeric: 'tabular-nums' }}>
-                <span>Recorrência: <strong style={{ color: 'var(--text2)', fontWeight: 500 }}>{fmtBRL(m.recorrenciaValor)}</strong></span>
-                <span>Parcelas: <strong style={{ color: 'var(--text2)', fontWeight: 500 }}>{fmtBRL(m.parcelasValor)}</strong></span>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {forecastInfo.openPendingCount > 0 && (
-          <div style={{ paddingTop: 10, borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 12, color: 'var(--text2)' }}>
-            <span>
-              <strong style={{ color: 'var(--amber)', fontWeight: 500 }}>Estimado (projetos em aberto sem parcelas):</strong>{' '}
-              {fmtBRL(forecastInfo.estimadoAbertoValor)} em {forecastInfo.openPendingCount} projeto(s) com pagamento pendente/50% adiantado.
-            </span>
-            <span style={{ fontSize: 11, color: 'var(--text3)' }}>Não somado ao garantido por não ter parcelas agendadas</span>
-          </div>
-        )}
-      </Card>
-
-      {/* Painel Despesas Fixas do Negócio + DAS do MEI (expansível sob demanda para evitar sobrecarga visual) */}
-      {(() => {
-        const fixasNegocio = (data.despesasFixas || []).filter(d => d.contexto === 'negocio');
-        const dasItem = fixasNegocio.find(d => (d.descricao || '').toUpperCase().includes('DAS'));
-        const isJanuaryOrOutdatedDas = dasItem && (now.getMonth() === 0 || (dasItem.valorReajustaEm && Number(dasItem.valorReajustaEm) < CURRENT_YEAR)) && String(dasItem.valorReajustaEm || '') !== String(CURRENT_YEAR);
-        const totalFixasMes = fixasNegocio.reduce((s, d) => s + (Number(d.valor) || 0), 0);
-
-        return (
-          <Card className="finance-pj-fixed" style={{ gap: 12, padding: '14px 18px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text)' }}>Despesas Fixas do Negócio</span>
-                <span style={{ fontSize: 11.5, color: 'var(--text2)', background: 'var(--surface-control)', padding: '2px 10px', borderRadius: 999, fontVariantNumeric: 'tabular-nums' }}>
-                  {fixasNegocio.length} cadastrada(s) • {fmtBRL(totalFixasMes)}/mês
-                </span>
-                {isJanuaryOrOutdatedDas && (
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      fontSize: 11,
-                      fontWeight: 500,
-                      padding: '3px 10px',
-                      borderRadius: 999,
-                      background: 'var(--amber-bg)',
-                      color: 'var(--amber)',
-                      cursor: 'pointer',
-                    }}
-                    onClick={() => openModal('despesaFixa', dasItem.id)}
-                    title="Clique para atualizar o valor anual do DAS"
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}>
-                      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
-                      <path d="M12 9v4M12 17h.01" />
-                    </svg>
-                    <span>Atualizar valor do DAS ({CURRENT_YEAR})</span>
-                  </span>
-                )}
-              </div>
+      </MotionSequence>
+      <div className="finance-pj-planning">
+        {/* Previsão de 3 a 6 meses (T2.4) */}
+        <Card className="finance-pj-forecast" style={{ gap: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+            <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                {fixasNegocio.length > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-ghost"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12 }}
-                    onClick={() => setShowFixedExpenses(v => !v)}
-                    aria-expanded={showFixedExpenses}
-                  >
-                    <span>{showFixedExpenses ? 'Ocultar lista' : 'Ver detalhes'}</span>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13, transform: showFixedExpenses ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s ease' }}><path d="m6 9 6 6 6-6"/></svg>
-                  </button>
-                )}
-                {!dasItem && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-secondary"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: 'var(--amber)' }}
-                    onClick={() =>
-                      openModal('despesaFixa', null, {
-                        contexto: 'negocio',
-                        descricao: 'DAS MEI',
-                        dia: '20',
-                        categoria: 'Impostos',
-                        valor: 75.9,
-                        valorReajustaEm: String(CURRENT_YEAR),
-                      })
-                    }
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}><path d="M12 5v14M5 12h14"/></svg>
-                    <span>Adicionar DAS do MEI (dia 20)</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-sm btn-secondary"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5 }}
-                  onClick={() => openModal('despesaFixa', null, { contexto: 'negocio' })}
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}><path d="M12 5v14M5 12h14"/></svg>
-                  <span>Nova Despesa Fixa</span>
-                </button>
+                <h2>Previsão de Faturamento</h2>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>
+                Estimativa · Meta mensal <strong style={{ color: 'var(--text2)', fontWeight: 500 }}>{fmtBRL(forecastInfo.metaMensal)}</strong>
+                {' • '}
+                Ticket médio (12m): <strong style={{ color: 'var(--text2)', fontWeight: 500 }}>{forecastInfo.ticketMedio > 0 ? fmtBRL(forecastInfo.ticketMedio) : 'Sem base'}</strong>
+                {forecastInfo.sampleCount > 0 && ` (${forecastInfo.sampleCount} proj.)`}
               </div>
             </div>
+            <div style={{ display: 'inline-flex', background: 'var(--surface-control)', borderRadius: 'var(--radius-pill)', padding: 3, border: '1px solid var(--border)', gap: 2 }}>
+              {[3, 6].map(h => (
+                <button
+                  key={h}
+                  type="button"
+                  aria-pressed={forecastHorizon === h}
+                  onClick={() => setForecastHorizon(h)}
+                  style={{
+                    border: 'none',
+                    background: forecastHorizon === h ? 'var(--bg4)' : 'transparent',
+                    color: forecastHorizon === h ? 'var(--text)' : 'var(--text3)',
+                    fontSize: 12,
+                    fontWeight: 500,
+                    padding: '5px 12px',
+                    borderRadius: 'var(--radius-pill)',
+                    cursor: 'pointer',
+                    transition: 'all var(--t-fast)',
+                  }}
+                >
+                  {h} meses
+                </button>
+              ))}
+            </div>
+          </div>
 
-            {showFixedExpenses && fixasNegocio.length > 0 && (
-              <div className="finance-pj-fixed-grid" style={{ paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-                {fixasNegocio.map(df => (
-                  <div
-                    key={df.id}
-                    className="finance-pj-fixed-item"
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {df.descricao}
-                      </div>
-                      <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
-                        Dia {df.dia || 1} • {df.categoria || 'Impostos'}
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                      <span style={{ fontWeight: 600, color: 'var(--red)', fontVariantNumeric: 'tabular-nums' }}>{fmtBRL(df.valor)}</span>
-                      <button className="row-btn" onClick={() => openModal('despesaFixa', df.id)} title="Editar">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg>
-                      </button>
-                      <button className="row-btn del" onClick={() => deleteItem('despesasFixas', df.id, df.descricao)} title="Excluir">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+          <MotionSequence kind="card" className="forecast-months">
+            {forecastInfo.months.map(m => (
+              <details key={m.monthKey} className="forecast-month">
+                <summary>
+                  <strong>{m.label}</strong>
+                  <span className="forecast-amount"><CountUp value={m.garantido} format={fmtBRL} /> <small>garantidos</small></span>
+                  <span className="forecast-track" aria-hidden="true"><i className="motion-meter" style={{ '--fraction': m.pctGarantido / 100 }} /></span>
+                  <span>{m.faltaFechar > 0 ? `Faltam ${fmtBRL(m.faltaFechar)}` : 'Meta atingida'}</span>
+                </summary>
+                <div className="forecast-breakdown">
+                  <span>Recorrência <strong>{fmtBRL(m.recorrenciaValor)}</strong></span>
+                  <span>Parcelas <strong>{fmtBRL(m.parcelasValor)}</strong></span>
+                  {m.faltaFechar <= 0 ? <span>100% coberto</span> : m.projetosFaltantes > 0 && (
+                    <span title="Calculado pelo ticket médio dos projetos dos últimos 12 meses">≈ {m.projetosFaltantes} proj. p/ meta</span>
+                  )}
+                </div>
+              </details>
+            ))}
+          </MotionSequence>
+
+          {forecastInfo.openPendingCount > 0 && (
+            <div style={{ paddingTop: 10, borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 12, color: 'var(--text2)' }}>
+              <span>
+                <strong style={{ color: 'var(--amber)', fontWeight: 500 }}>Estimado (projetos em aberto sem parcelas):</strong>{' '}
+                {fmtBRL(forecastInfo.estimadoAbertoValor)} em {forecastInfo.openPendingCount} projeto(s) com pagamento pendente/50% adiantado.
+              </span>
+              <span style={{ fontSize: 11, color: 'var(--text3)' }}>Não somado ao garantido por não ter parcelas agendadas</span>
+            </div>
+          )}
+        </Card>
+        <div className="finance-pj-side">
+          {/* Limite MEI / empresa */}
+          <Card className="finance-pj-mei" style={{ gap: 10 }}>
+            <div className="finance-limit-heading">
+              <h2>Limite Anual {configData.tipoEmpresa || 'Empresa'} ({parseInt(ano) || CURRENT_YEAR})</h2>
+              <Badge variant={pctLimite >= 100 ? 'danger' : alerteLimite ? 'warning' : 'neutral'} emphasis={alerteLimite} dot={false}>
+                {alerteLimite && 'Atenção · '}{pctLimite.toFixed(1)}% do teto utilizado
+              </Badge>
+            </div>
+            <div className="finance-chart-total">{fmtBRL(usadoLimite)} <small>de {fmtBRL(limitValue)}</small></div>
+            <div style={{ height: 6, background: 'var(--surface-control)', borderRadius: 999, overflow: 'hidden' }}>
+              <div className="motion-meter" style={{ height: '100%', '--fraction': pctLimite / 100, background: pctLimite >= 100 ? 'var(--red)' : pctLimite >= 80 ? 'var(--amber)' : 'var(--green)', borderRadius: 999 }} />
+            </div>
           </Card>
-        );
-      })()}
+
+          {/* Painel Despesas Fixas do Negócio + DAS do MEI (expansível sob demanda para evitar sobrecarga visual) */}
+          {(() => {
+            const fixasNegocio = (data.despesasFixas || []).filter(d => d.contexto === 'negocio');
+            const dasItem = fixasNegocio.find(d => (d.descricao || '').toUpperCase().includes('DAS'));
+            const isJanuaryOrOutdatedDas = dasItem && (now.getMonth() === 0 || (dasItem.valorReajustaEm && Number(dasItem.valorReajustaEm) < CURRENT_YEAR)) && String(dasItem.valorReajustaEm || '') !== String(CURRENT_YEAR);
+            const totalFixasMes = fixasNegocio.reduce((s, d) => s + (Number(d.valor) || 0), 0);
+
+            return (
+              <Card className="finance-pj-fixed" style={{ gap: 12, padding: '14px 18px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text)' }}>Despesas Fixas do Negócio</span>
+                    <span style={{ fontSize: 11.5, color: 'var(--text2)', background: 'var(--surface-control)', padding: '2px 10px', borderRadius: 999, fontVariantNumeric: 'tabular-nums' }}>
+                      {fixasNegocio.length} cadastrada(s) • {fmtBRL(totalFixasMes)}/mês
+                    </span>
+                    {isJanuaryOrOutdatedDas && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          fontSize: 11,
+                          fontWeight: 500,
+                          padding: '3px 10px',
+                          borderRadius: 999,
+                          background: 'var(--amber-bg)',
+                          color: 'var(--amber)',
+                          cursor: 'pointer',
+                        }}
+                        onClick={() => openModal('despesaFixa', dasItem.id)}
+                        title="Clique para atualizar o valor anual do DAS"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}>
+                          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+                          <path d="M12 9v4M12 17h.01" />
+                        </svg>
+                        <span>Atualizar valor do DAS ({CURRENT_YEAR})</span>
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    {fixasNegocio.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12 }}
+                        onClick={() => setShowFixedExpenses(v => !v)}
+                        aria-expanded={showFixedExpenses}
+                      >
+                        <span>{showFixedExpenses ? 'Ocultar lista' : 'Ver detalhes'}</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13, transform: showFixedExpenses ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s ease' }}><path d="m6 9 6 6 6-6"/></svg>
+                      </button>
+                    )}
+                    {!dasItem && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-secondary"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: 'var(--amber)' }}
+                        onClick={() =>
+                          openModal('despesaFixa', null, {
+                            contexto: 'negocio',
+                            descricao: 'DAS MEI',
+                            dia: '20',
+                            categoria: 'Impostos',
+                            valor: 75.9,
+                            valorReajustaEm: String(CURRENT_YEAR),
+                          })
+                        }
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}><path d="M12 5v14M5 12h14"/></svg>
+                        <span>Adicionar DAS do MEI (dia 20)</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-secondary"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5 }}
+                      onClick={() => openModal('despesaFixa', null, { contexto: 'negocio' })}
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}><path d="M12 5v14M5 12h14"/></svg>
+                      <span>Nova Despesa Fixa</span>
+                    </button>
+                  </div>
+                </div>
+
+                {showFixedExpenses && fixasNegocio.length > 0 && (
+                  <MotionSequence kind="card" className="finance-pj-fixed-grid" style={{ paddingTop: 8, borderTop: '1px solid var(--border)' }}>
+                    {fixasNegocio.map(df => (
+                      <div
+                        key={df.id}
+                        className="finance-pj-fixed-item"
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {df.descricao}
+                          </div>
+                          <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
+                            Dia {df.dia || 1} • {df.categoria || 'Impostos'}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                          <span style={{ fontWeight: 600, color: 'var(--red)', fontVariantNumeric: 'tabular-nums' }}>{fmtBRL(df.valor)}</span>
+                          <button className="row-btn" onClick={() => openModal('despesaFixa', df.id)} title="Editar">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg>
+                          </button>
+                          <button className="row-btn del" onClick={() => deleteItem('despesasFixas', df.id, df.descricao)} title="Excluir">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </MotionSequence>
+                )}
+              </Card>
+            );
+          })()}
+        </div>
+      </div>
       <div className="finance-pj-section-heading"><h2>Lançamentos</h2><span>Movimentações do período selecionado</span></div>
       {viewMode === 'cols' ? (
         <div className="finance-cols">
-          <div className="finance-col">
+          <MotionSequence kind="card" className="finance-col">
             <div className="finance-col-head" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1020,8 +899,8 @@ export function FinancasNegocioPage() {
             </div>
             <FinanceColList list={receitas} isRec={true} showNf={true} selectedItems={selectedItems} toggleSelect={toggleSelect} colPrefix="negocio"
               onEdit={id => openModal('negocioReceita', id)} onDelete={(id, desc) => deleteItem('negocio', id, desc)} />
-          </div>
-          <div className="finance-col">
+          </MotionSequence>
+          <MotionSequence kind="card" className="finance-col">
           <div className="finance-col-head" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -1058,7 +937,7 @@ export function FinancasNegocioPage() {
           </div>
           <FinanceColList list={despesas} isRec={false} showNf={true} showPayStatus={true} selectedItems={selectedItems} toggleSelect={toggleSelect} colPrefix="negocio"
             onEdit={id => openModal('negocioDespesa', id)} onDelete={(id, desc) => deleteItem('negocio', id, desc)} />
-        </div>
+        </MotionSequence>
       </div>
       ) : (
         <div className="table-wrap">
@@ -1076,7 +955,7 @@ export function FinancasNegocioPage() {
                 <th></th>
               </tr>
             </thead>
-            <tbody>
+            <MotionSequence as="tbody">
               {!filtered.length ? (
                 <tr><td colSpan={9}><div className="finance-col-empty">Nenhum lançamento no extrato</div></td></tr>
               ) : (() => {
@@ -1132,7 +1011,7 @@ export function FinancasNegocioPage() {
                           </div>
                           {m.entidade && <div style={{ fontSize: 11, color: 'var(--text3)' }}>{m.entidade}</div>}
                         </td>
-                        <td><span style={{ fontSize: 12, color: 'var(--text3)' }}>{m.categoria || '-'}</span></td>
+                        <td>{m.categoria ? <Badge variant="neutral" size="sm" dot={false}>{m.categoria}</Badge> : '-'}</td>
                         <td>
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                             <span style={{ fontWeight: 600, color: m.tipo === 'Receita' ? 'var(--green)' : 'var(--text)' }}>
@@ -1160,10 +1039,11 @@ export function FinancasNegocioPage() {
                               {isExpanded ? 'Ocultar' : `Parcelas (${totalParcelas})`}
                             </button>
                             <button
-                              className="row-btn del"
+                              className="btn btn-sm finance-delete-group"
                               onClick={() => useDash.getState().bulkDeleteParcelamento(grupoId)}
                               title="Excluir todas as parcelas do grupo"
                             >
+                              Excluir grupo
                               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
                             </button>
                           </div>
@@ -1237,7 +1117,7 @@ export function FinancasNegocioPage() {
                         <div style={{ fontWeight: 500 }}>{m.descricao || '-'}</div>
                         {m.entidade && <div style={{ fontSize: 11, color: 'var(--text3)' }}>{m.entidade}</div>}
                       </td>
-                      <td><span style={{ fontSize: 12, color: 'var(--text3)' }}>{m.categoria || '-'}</span></td>
+                      <td>{m.categoria ? <Badge variant="neutral" size="sm" dot={false}>{m.categoria}</Badge> : '-'}</td>
                       <td>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                           <span style={{ fontWeight: 600, color: m.tipo === 'Receita' ? 'var(--green)' : 'var(--text)' }}>
@@ -1279,7 +1159,7 @@ export function FinancasNegocioPage() {
                 }
                 return rows;
               })()}
-            </tbody>
+            </MotionSequence>
           </table>
         </div>
       )}
@@ -1371,7 +1251,7 @@ export function FinancasPessoaisPage() {
   return (
     <div className="finance-pf-page">
       <div className="page-header">
-        <div><span className="finance-pf-eyebrow">Gestão financeira • PF</span><h1 className="page-title">Finanças Pessoais</h1><p className="finance-pf-description">Receitas, despesas e seus investimentos.</p></div>
+        <div><span className="finance-pf-eyebrow">Gestão financeira • PF</span><WaveTitle className="page-title">Finanças Pessoais</WaveTitle><p className="finance-pf-description">Receitas, despesas e seus investimentos.</p></div>
         <div style={{ display: 'flex', gap: 10 }}>
           <button className="btn btn-secondary" onClick={() => openModal('importFinancas', 'pessoal')}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
@@ -1412,11 +1292,11 @@ export function FinancasPessoaisPage() {
           <button className="btn btn-sm" style={{ background: viewMode === 'extrato' ? 'var(--bg4)' : 'transparent', color: viewMode === 'extrato' ? 'var(--text)' : 'var(--text3)', border: 'none', borderRadius: 'var(--radius-pill)', minHeight: 30, padding: '4px 12px' }} aria-pressed={viewMode === 'extrato'} onClick={() => setViewMode('extrato')}>Extrato</button>
         </div>
       </div>
-      <div className="summary-cards finance-pf-kpis">
-        <Card className="summary-card finance-pf-kpi"><div className="summary-card-label">Total Receitas</div><div className="summary-card-val green">{fmtBRL(rec)}</div><span className="finance-pf-kpi-note">Entradas do período filtrado</span></Card>
-        <Card className="summary-card finance-pf-kpi"><div className="summary-card-label">Saldo</div><div className={`summary-card-val ${saldo >= 0 ? 'green' : 'red'}`}>{fmtBRL(saldo)}</div><span className="finance-pf-kpi-note">Após despesas e investimentos</span></Card>
-        <Card className="summary-card finance-pf-kpi"><div className="summary-card-label">Total Despesas</div><div className="summary-card-val red">{fmtBRL(desp)}</div><span className="finance-pf-kpi-note">Consumo, sem aportes de investimento</span></Card>
-        <Card className="summary-card finance-pf-kpi finance-pf-goal" style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 6, minHeight: 90 }}>
+      <MotionSequence className="finance-pf-kpis" role="group" aria-label="Indicadores pessoais do período">
+        <HeaderMetric icon="plus" tone="var(--green)" label="Total Receitas" value={rec} format={fmtBRL} description="Entradas do período filtrado" />
+        <HeaderMetric order={1} icon="activity" label="Saldo" value={saldo} format={fmtBRL} description="Após despesas e investimentos" tone={saldo < 0 ? 'var(--red)' : undefined} />
+        <HeaderMetric order={2} icon="minus" tone="var(--red)" label="Total Despesas" value={desp} format={fmtBRL} description="Consumo, sem aportes de investimento" />
+        <Card className="finance-pf-goal">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="summary-card-label" style={{ margin: 0 }}>Meta de Investimento</span>
             {editingMeta ? (
@@ -1425,7 +1305,7 @@ export function FinancasPessoaisPage() {
                 <button className="btn btn-xs btn-secondary" onClick={() => setEditingMeta(false)} style={{ padding: '2px 6px', fontSize: 10 }} aria-label="Cancelar edição da meta">Cancelar</button>
               </div>
             ) : (
-              <button                className="row-btn"                style={{ color: 'var(--amber)', padding: 0, opacity: 0.7 }}                onClick={startEditMeta}
+              <button className="row-btn" onClick={startEditMeta}
                 title="Ajustar Meta Mensal"
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 12, height: 12 }}><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg>
@@ -1433,7 +1313,7 @@ export function FinancasPessoaisPage() {
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <span className="summary-card-val" style={{ color: 'var(--amber)' }}>{fmtBRL(totalInvestido)}</span>
+            <span className="summary-card-val"><CountUp value={totalInvestido} format={fmtBRL} order={3} /></span>
             <span style={{ fontSize: 11, color: 'var(--text3)' }}>
               de {editingMeta ? (
                 <span style={{ display: 'inline-block', verticalAlign: 'middle' }}>
@@ -1451,7 +1331,7 @@ export function FinancasPessoaisPage() {
             return (
               <div style={{ marginTop: 4 }}>
                 <div style={{ height: 6, background: 'var(--bg3)', borderRadius: 3, overflow: 'hidden' }}>
-                  <div style={{ height: '100%', width: `${pct}%`, background: 'var(--amber)', borderRadius: 3, transition: 'width 0.4s ease' }} />
+                  <div className="motion-meter" style={{ height: '100%', '--fraction': pct / 100, background: 'var(--amber)', borderRadius: 3 }} />
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'var(--text3)', marginTop: 4 }}>
                   <span>{pct.toFixed(0)}% da meta</span>
@@ -1461,11 +1341,11 @@ export function FinancasPessoaisPage() {
             );
           })()}
         </Card>
-      </div>
+      </MotionSequence>
       <div className="finance-pf-section-heading"><h2>Lançamentos</h2><span>Movimentações do período selecionado</span></div>
       {viewMode === 'cols' ? (
       <div className="finance-cols">
-        <div className="finance-col">
+        <MotionSequence kind="card" className="finance-col">
           <div className="finance-col-head">
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <span className="finance-col-title green" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -1490,8 +1370,8 @@ export function FinancasPessoaisPage() {
           </div>
           <FinanceColList list={receitas} isRec={true} selectedItems={selectedItems} toggleSelect={toggleSelect} colPrefix="pessoal"
             onEdit={id => openModal('pessoalReceita', id)} onDelete={(id, desc) => deleteItem('pessoal', id, desc)} />
-        </div>
-        <div className="finance-col">
+        </MotionSequence>
+        <MotionSequence kind="card" className="finance-col">
           <div className="finance-col-head" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -1549,7 +1429,7 @@ export function FinancasPessoaisPage() {
                 openModal('pessoalDespesa', id);
               }
             }} onDelete={(id, desc) => deleteItem('pessoal', id, desc)} />
-        </div>
+        </MotionSequence>
       </div>
       ) : (
         <div className="table-wrap">
@@ -1566,7 +1446,7 @@ export function FinancasPessoaisPage() {
                 <th></th>
               </tr>
             </thead>
-            <tbody>
+            <MotionSequence as="tbody">
               {!filtered.length ? (
                 <tr><td colSpan={8}><div className="finance-col-empty">Nenhum lançamento no extrato</div></td></tr>
               ) : (() => {
@@ -1616,7 +1496,7 @@ export function FinancasPessoaisPage() {
                             </span>
                           </div>
                         </td>
-                        <td><span style={{ fontSize: 12, color: 'var(--text3)' }}>{m.categoria || '-'}</span></td>
+                        <td>{m.categoria ? <Badge variant="neutral" size="sm" dot={false}>{m.categoria}</Badge> : '-'}</td>
                         <td>
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                             <span style={{ fontWeight: 600, color: m.tipo === 'Receita' ? 'var(--green)' : 'var(--text)' }}>
@@ -1691,7 +1571,7 @@ export function FinancasPessoaisPage() {
                         </div>
                       </td>
                       <td><div style={{ fontWeight: 500 }}>{m.descricao || '-'}</div></td>
-                      <td><span style={{ fontSize: 12, color: 'var(--text3)' }}>{m.categoria || '-'}</span></td>
+                      <td>{m.categoria ? <Badge variant="neutral" size="sm" dot={false}>{m.categoria}</Badge> : '-'}</td>
                       <td>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                           <span style={{ fontWeight: 600, color: m.tipo === 'Receita' ? 'var(--green)' : m.investimento ? 'var(--amber)' : 'var(--text)' }}>
@@ -1722,7 +1602,7 @@ export function FinancasPessoaisPage() {
                 }
                 return rows;
               })()}
-            </tbody>
+            </MotionSequence>
           </table>
         </div>
       )}

@@ -1,3 +1,7 @@
+import ChartBar from './ui/ChartBar';
+import MotionSequence from './ui/MotionSequence';
+import CountUp from './ui/CountUp';
+import { useOutreachDay } from '../hooks/useOutreachDay';
 import { useMemo, useState } from 'react';
 import {
   BarChart, Bar, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Cell, ReferenceLine, Tooltip, LabelList,
@@ -13,7 +17,7 @@ import {
   computePipelineValue,
   computePendingResponseLeads,
   computeTaxaConversao,
-  computeTodayAbordagens,
+  computeTodayAbordagens, dailyOutreachGoal,
 } from '../utils/crmAnalyticsUtils';
 
 // ── Cores por status ─────────────────────────────────────────────────────────
@@ -150,7 +154,7 @@ function PerfTable({ rows, cols, emptyMsg = 'Sem dados suficientes' }) {
             ))}
           </tr>
         </thead>
-        <tbody>
+        <MotionSequence as="tbody">
           {sorted.map((row, i) => (
             <tr key={i} className="row-in">
               {cols.map(c => (
@@ -160,7 +164,7 @@ function PerfTable({ rows, cols, emptyMsg = 'Sem dados suficientes' }) {
               ))}
             </tr>
           ))}
-        </tbody>
+        </MotionSequence>
       </table>
     </div>
   );
@@ -181,7 +185,8 @@ export default function LeadsCRMAnalytics() {
   const configData = useDash(s => s.configData);
   const [periodo, setPeriodo] = useState(30);
 
-  const meta = configData.metaDiariaAbordagens || 10;
+  const today = useOutreachDay();
+  const meta = dailyOutreachGoal(configData);
 
   // Filtra leads por período (usando criadoEm)
   const leadsNoperiodo = useMemo(() => {
@@ -200,13 +205,13 @@ export default function LeadsCRMAnalytics() {
 
   const funnelData = useMemo(() => computeFunnelMetrics(allLeads), [allLeads]);
   const stageData = useMemo(() => computeStageDuration(allLeads), [allLeads]);
-  const outreachData = useMemo(() => computeDailyOutreach(allLeads, periodo || 30), [allLeads, periodo]);
+  const outreachData = useMemo(() => computeDailyOutreach(allLeads, periodo || 30, today), [allLeads, periodo, today]);
   const nicheData = useMemo(() => computeNichePerformance(leadsNoperiodo), [leadsNoperiodo]);
   const sourceData = useMemo(() => computeSourcePerformance(leadsNoperiodo), [leadsNoperiodo]);
   const dddData = useMemo(() => computeDDDPerformance(leadsNoperiodo), [leadsNoperiodo]);
   const pipelineValue = useMemo(() => computePipelineValue(allLeads), [allLeads]);
   const { taxaConversao, fechados, abordados } = useMemo(() => computeTaxaConversao(allLeads), [allLeads]);
-  const todayAbordagens = useMemo(() => computeTodayAbordagens(allLeads), [allLeads]);
+  const todayAbordagens = useMemo(() => computeTodayAbordagens(allLeads, today), [allLeads, today]);
   const pendingResponse = useMemo(() => computePendingResponseLeads(allLeads), [allLeads]);
 
   const pctMeta = Math.min(100, Math.round((todayAbordagens / meta) * 100));
@@ -239,10 +244,10 @@ export default function LeadsCRMAnalytics() {
       </div>
 
       {/* KPI Cards */}
-      <div className="crm-analytics-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12, marginBottom: 24 }}>
+      <MotionSequence kind="card" className="crm-analytics-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12, marginBottom: 24 }}>
         <KpiCard
           label="Abordagens Hoje"
-          value={`${todayAbordagens} / ${meta}`}
+          value={<><CountUp value={todayAbordagens} /> / {meta}</>}
           sub={pctMeta >= 100 ? 'Meta diária atingida' : `${pctMeta}% da meta diária`}
           color="#3b82f6"
           icon={
@@ -255,7 +260,7 @@ export default function LeadsCRMAnalytics() {
         />
         <KpiCard
           label="Taxa de Conversão"
-          value={`${taxaConversao}%`}
+          value={<><CountUp value={taxaConversao} order={1} />%</>}
           sub={`${fechados} ganhos de ${abordados} abordados`}
           color="#22c55e"
           icon={
@@ -267,7 +272,7 @@ export default function LeadsCRMAnalytics() {
         />
         <KpiCard
           label="Pipeline Ponderado"
-          value={fmtBRL(pipelineValue.ponderado)}
+          value={<CountUp value={pipelineValue.ponderado} format={fmtBRL} order={2} />}
           sub={`Valor total: ${fmtBRL(pipelineValue.bruto)}`}
           color="#a855f7"
           icon={
@@ -278,7 +283,7 @@ export default function LeadsCRMAnalytics() {
         />
         <KpiCard
           label="Ticket Médio"
-          value={fmtBRL(pipelineValue.ticketMedio)}
+          value={<CountUp value={pipelineValue.ticketMedio} format={fmtBRL} order={3} />}
           sub={`${fechados} negócios fechados`}
           color="#f59e0b"
           icon={
@@ -290,7 +295,7 @@ export default function LeadsCRMAnalytics() {
         />
         <KpiCard
           label="Aguardando Retorno"
-          value={pendingResponse}
+          value={<CountUp value={pendingResponse} order={4} />}
           sub="Leads que responderam"
           color="#eab308"
           icon={
@@ -300,7 +305,7 @@ export default function LeadsCRMAnalytics() {
             </svg>
           }
         />
-      </div>
+      </MotionSequence>
 
       {/* Funil de Vendas */}
       <div className="crm-funnel-card" style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 'var(--radius, 12px)', padding: '20px 24px', marginBottom: 20 }}>
@@ -315,8 +320,8 @@ export default function LeadsCRMAnalytics() {
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} opacity={0.5} />
             <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--text3)' }} axisLine={false} tickLine={false} />
             <YAxis type="category" dataKey="status" tick={{ fontSize: 12, fill: 'var(--text2)', fontWeight: 500 }} axisLine={false} tickLine={false} width={110} />
-            <Tooltip content={<CustomTooltip />} />
-            <Bar dataKey="count" name="Leads" radius={[0, 6, 6, 0]} maxBarSize={24}>
+            <Tooltip isAnimationActive={false} content={<CustomTooltip />} />
+            <Bar isAnimationActive={false} shape={<ChartBar count={funnelData.length} horizontal />} dataKey="count" name="Leads" radius={[0, 6, 6, 0]} maxBarSize={24}>
               {funnelData.map((entry) => (
                 <Cell key={entry.status} fill={STATUS_COLORS[entry.status] || '#64748b'} />
               ))}
@@ -369,10 +374,10 @@ export default function LeadsCRMAnalytics() {
                 interval={Math.max(0, Math.floor(outreachData.length / 7) - 1)}
               />
               <YAxis tick={{ fontSize: 11, fill: 'var(--text3)' }} axisLine={false} tickLine={false} />
-              <Tooltip content={<CustomTooltip />} />
+              <Tooltip isAnimationActive={false} content={<CustomTooltip />} />
               <ReferenceLine y={meta} stroke="#f59e0b" strokeDasharray="4 3" label={{ value: `Meta: ${meta}`, position: 'insideTopRight', fontSize: 10, fill: '#f59e0b' }} />
-              <Bar dataKey="abordagens" name="Abordagens Iniciais" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={16} />
-              <Bar dataKey="followUps" name="Follow-ups" fill="#a855f7" radius={[4, 4, 0, 0]} maxBarSize={16} />
+              <Bar isAnimationActive={false} shape={<ChartBar count={outreachData.length} />} dataKey="abordagens" name="Abordagens Iniciais" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={16} />
+              <Bar isAnimationActive={false} shape={<ChartBar count={outreachData.length} series={1} />} dataKey="followUps" name="Follow-ups" fill="#a855f7" radius={[4, 4, 0, 0]} maxBarSize={16} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -391,8 +396,8 @@ export default function LeadsCRMAnalytics() {
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} opacity={0.5} />
               <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--text3)' }} axisLine={false} tickLine={false} unit="d" />
               <YAxis type="category" dataKey="status" tick={{ fontSize: 12, fill: 'var(--text2)', fontWeight: 500 }} axisLine={false} tickLine={false} width={110} />
-              <Tooltip content={<CustomTooltip />} />
-              <Bar dataKey="avgDays" name="Dias Médios" fill="#6366f1" radius={[0, 6, 6, 0]} maxBarSize={20}>
+              <Tooltip isAnimationActive={false} content={<CustomTooltip />} />
+              <Bar isAnimationActive={false} shape={<ChartBar count={stageData.length} horizontal />} dataKey="avgDays" name="Dias Médios" fill="#6366f1" radius={[0, 6, 6, 0]} maxBarSize={20}>
                 <LabelList dataKey="avgDays" position="right" formatter={v => `${v} dias`} style={{ fontSize: 11, fontWeight: 600, fill: 'var(--text2)' }} />
               </Bar>
             </BarChart>

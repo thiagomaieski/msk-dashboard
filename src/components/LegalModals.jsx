@@ -1,18 +1,11 @@
-import { motion, AnimatePresence } from 'framer-motion';
-
-const overlay = {
-  hidden: { opacity: 0 },
-  visible: { opacity: 1 }
-};
-
-const modal = {
-  hidden: { opacity: 0, scale: 0.95, y: 20 },
-  visible: { opacity: 1, scale: 1, y: 0, transition: { type: 'spring', damping: 25, stiffness: 300 } }
-};
+import { useRef } from 'react';
+import MotionLayer from './ui/MotionLayer';
+import OverlayPresence from './ui/OverlayPresence';
+import { useDialogFocus } from './ui/useDialogFocus';
 
 export default function LegalModals({ show, type, onClose }) {
-  if (!show) return null;
-
+  const panel = useRef(null);
+  useDialogFocus(show, panel, onClose);
   const content = type === 'terms' ? {
     title: 'Termos de Uso',
     text: (
@@ -73,18 +66,10 @@ export default function LegalModals({ show, type, onClose }) {
   };
 
   return (
-    <AnimatePresence>
-      <motion.div
-        className="legal-overlay"
-        variants={overlay}
-        initial="hidden"
-        animate="visible"
-        exit="hidden"
-        onClick={onClose}
+    <OverlayPresence identity={show && type}>
+      <MotionLayer kind="scrim" className="legal-overlay" onClick={onClose}
       >
-        <motion.div
-          className="legal-modal"
-          variants={modal}
+        <MotionLayer ref={panel} className="legal-modal" role="dialog" aria-modal="true" aria-label={content.title}
           onClick={e => e.stopPropagation()}
         >
           <div className="legal-modal-header">
@@ -102,8 +87,8 @@ export default function LegalModals({ show, type, onClose }) {
           <div className="legal-modal-footer">
             <button className="btn btn-primary" onClick={onClose}>Entendi</button>
           </div>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+        </MotionLayer>
+      </MotionLayer>
+    </OverlayPresence>
   );
 }

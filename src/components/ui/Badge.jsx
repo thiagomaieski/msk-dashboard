@@ -2,53 +2,54 @@ import { forwardRef } from 'react';
 
 const STATUS_CONFIG = {
   // CRM / Leads
-  'Novo': { label: 'Novo', color: 'var(--blue)', bg: 'var(--blue-bg)' },
-  'Abordado': { label: 'Abordado', color: 'var(--amber)', bg: 'var(--amber-bg)' },
-  'Em negociação': { label: 'Em negociação', color: 'var(--purple)', bg: 'var(--purple-bg)' },
-  'Follow-up': { label: 'Follow-up', color: 'var(--cyan, #38bdf8)', bg: 'var(--cyan-bg, rgba(56,189,248,0.12))' },
-  'Fechado': { label: 'Fechado', color: 'var(--green)', bg: 'var(--green-bg)' },
-  'Perdido': { label: 'Perdido', color: 'var(--red)', bg: 'var(--red-bg)' },
+  'Novo': { label: 'Novo', color: 'var(--blue)' },
+  'Abordado': { label: 'Abordado', color: 'var(--amber)' },
+  'Em negociação': { label: 'Em negociação', color: 'var(--purple)' },
+  'Follow-up': { label: 'Follow-up', color: 'var(--cyan, #38bdf8)' },
+  'Fechado': { label: 'Fechado', color: 'var(--green)' },
+  'Perdido': { label: 'Perdido', color: 'var(--red)' },
 
   // Recorrência & Status Geral
-  'Ativo': { label: 'Ativo', color: 'var(--green)', bg: 'var(--green-bg)' },
-  'Inativo': { label: 'Inativo', color: 'var(--text3)', bg: 'var(--bg3)' },
-  'Pendente': { label: 'Pendente', color: 'var(--amber)', bg: 'var(--amber-bg)' },
-  'Pago': { label: 'Pago', color: 'var(--green)', bg: 'var(--green-bg)' },
-  'Parcial (50%)': { label: 'Parcial (50%)', color: 'var(--blue)', bg: 'var(--blue-bg)' },
+  'Ativo': { label: 'Ativo', color: 'var(--green)' },
+  'Inativo': { label: 'Inativo', color: 'var(--text3)' },
+  'Pendente': { label: 'Pendente', color: 'var(--amber)' },
+  'Pago': { label: 'Pago', color: 'var(--green)' },
+  'Parcial (50%)': { label: 'Parcial (50%)', color: 'var(--blue)' },
 
   // Projetos
-  'Em andamento': { label: 'Em andamento', color: 'var(--blue)', bg: 'var(--blue-bg)' },
-  'Aguardando Aprovação': { label: 'Aguardando Aprovação', color: 'var(--purple)', bg: 'var(--purple-bg)' },
-  'Aguardando cliente': { label: 'Aguardando cliente', color: 'var(--amber)', bg: 'var(--amber-bg)' },
-  'Concluído': { label: 'Concluído', color: 'var(--green)', bg: 'var(--green-bg)' },
-  'Pausado': { label: 'Pausado', color: 'var(--text3)', bg: 'var(--bg3)' },
+  'Em andamento': { label: 'Em andamento', color: 'var(--blue)' },
+  'Aguardando Aprovação': { label: 'Aguardando Aprovação', color: 'var(--purple)' },
+  'Aguardando cliente': { label: 'Aguardando cliente', color: 'var(--amber)' },
+  'Concluído': { label: 'Concluído', color: 'var(--green)' },
+  'Cancelado': { label: 'Cancelado', color: 'var(--red)' },
+  'Pausado': { label: 'Pausado', color: 'var(--text3)' },
 
   // Finanças
-  'Receita': { label: 'Receita', color: 'var(--green)', bg: 'var(--green-bg)' },
-  'Despesa': { label: 'Despesa', color: 'var(--red)', bg: 'var(--red-bg)' },
+  'Receita': { label: 'Receita', color: 'var(--green)' },
+  'Despesa': { label: 'Despesa', color: 'var(--red)' },
 
   // NF
-  'sim': { label: 'Com NF', color: 'var(--green)', bg: 'var(--green-bg)' },
-  'nao': { label: 'Sem NF', color: 'var(--text3)', bg: 'var(--bg3)' },
-  'pendente': { label: 'NF Pendente', color: 'var(--amber)', bg: 'var(--amber-bg)' },
+  'sim': { label: 'Com NF', color: 'var(--green)' },
+  'nao': { label: 'Sem NF', color: 'var(--text3)' },
+  'pendente': { label: 'NF Pendente', color: 'var(--amber)' },
 
   // Prioridades
-  'Alta': { label: 'Alta', color: 'var(--red)', bg: 'var(--red-bg)' },
-  'Média': { label: 'Média', color: 'var(--amber)', bg: 'var(--amber-bg)' },
-  'Baixa': { label: 'Baixa', color: 'var(--text3)', bg: 'var(--bg3)' },
+  'Alta': { label: 'Alta', color: 'var(--red)' },
+  'Média': { label: 'Média', color: 'var(--amber)' },
+  'Baixa': { label: 'Baixa', color: 'var(--text3)' },
 
   // Uptime
-  'pending': { label: 'Pendente', color: 'var(--text3)', bg: 'var(--surface-control)' },
-  'paused': { label: 'Pausado', color: 'var(--amber)', bg: 'var(--amber-bg)' },
-  'online': { label: 'Online', color: 'var(--green)', bg: 'var(--green-bg)' },
-  'offline': { label: 'Offline', color: 'var(--red)', bg: 'var(--red-bg)' },
+  'pending': { label: 'Pendente', color: 'var(--text3)' },
+  'paused': { label: 'Pausado', color: 'var(--amber)' },
+  'online': { label: 'Online', color: 'var(--green)' },
+  'offline': { label: 'Offline', color: 'var(--red)' },
 
   // Semantic defaults
-  'success': { label: 'Sucesso', color: 'var(--green)', bg: 'var(--green-bg)' },
-  'danger': { label: 'Erro', color: 'var(--red)', bg: 'var(--red-bg)' },
-  'warning': { label: 'Atenção', color: 'var(--amber)', bg: 'var(--amber-bg)' },
-  'info': { label: 'Info', color: 'var(--blue)', bg: 'var(--blue-bg)' },
-  'neutral': { label: 'Neutro', color: 'var(--text3)', bg: 'var(--bg3)' },
+  'success': { label: 'Sucesso', color: 'var(--green)' },
+  'danger': { label: 'Erro', color: 'var(--red)' },
+  'warning': { label: 'Atenção', color: 'var(--amber)' },
+  'info': { label: 'Info', color: 'var(--blue)' },
+  'neutral': { label: 'Neutro', color: 'var(--text3)' },
 };
 
 /**
@@ -61,6 +62,7 @@ export const Badge = forwardRef(function Badge(
     variant,
     children,
     dot = true,
+    emphasis = false,
     clickable = false,
     onClick,
     size = 'md',
@@ -74,7 +76,6 @@ export const Badge = forwardRef(function Badge(
   const cfg = STATUS_CONFIG[key] || {
     label: String(children || key),
     color: 'var(--text3)',
-    bg: 'var(--bg3)',
   };
 
   const label = children !== undefined ? children : cfg.label;
@@ -98,12 +99,12 @@ export const Badge = forwardRef(function Badge(
         display: 'inline-flex',
         alignItems: 'center',
         gap: 6,
-        padding: isSmall ? '2px 7px' : '3px 10px',
+        padding: isSmall ? '3px 8px' : '4px 10px',
         borderRadius: 'var(--radius-pill, 999px)',
-        background: cfg.bg,
-        color: cfg.color,
+        background: emphasis ? cfg.color : 'var(--badge-fill)',
+        color: emphasis ? 'var(--bg)' : 'var(--text)',
         fontSize: isSmall ? 11 : 12,
-        fontWeight: 500,
+        fontWeight: 600,
         letterSpacing: 'normal',
         border: 'none',
         cursor: clickable ? 'pointer' : 'default',
@@ -115,7 +116,7 @@ export const Badge = forwardRef(function Badge(
       }}
       {...props}
     >
-      {dot && (
+      {dot && !emphasis && (
         <span
           style={{
             width: isSmall ? 5 : 6,

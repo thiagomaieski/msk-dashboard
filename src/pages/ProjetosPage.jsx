@@ -1,6 +1,11 @@
+import MotionSequence from '../components/ui/MotionSequence';
+import CountUp from '../components/ui/CountUp';
+import WaveTitle from '../components/ui/WaveTitle';
+import Icon from '../components/ui/Icon';
+import { Badge } from '../components/ui/Badge';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useDash, sortData, fmtBRL, fmtDate } from '../store/useStore';
-import { createPortal } from 'react-dom';
+import MenuPortal from '../components/ui/MenuPortal';
 import { Skeleton } from '../components/ui/Skeleton';
 import './ProjetosPage.css';
 import CustomSelect from '../components/CustomSelect';
@@ -59,7 +64,7 @@ function ProjectActionsMenu({ name, children }) {
     };
   }, [position]);
   return <>
-    <button ref={trigger} type="button" className="projetos-actions-trigger"
+    <button ref={trigger} type="button" className="projetos-actions-trigger table-actions-trigger"
       aria-label={`Ações de ${name}`} aria-expanded={!!position} aria-haspopup="menu"
       onClick={() => {
         if (position) { close(); return; }
@@ -67,14 +72,10 @@ function ProjectActionsMenu({ name, children }) {
         setPosition({ left: Math.max(8, Math.min(rect.right - 208, window.innerWidth - 216)),
           ...(rect.bottom + 200 > window.innerHeight ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }) });
       }}>
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ width: 15, height: 15 }}>
-        <circle cx="5" cy="12" r="1.75" />
-        <circle cx="12" cy="12" r="1.75" />
-        <circle cx="19" cy="12" r="1.75" />
-      </svg>
+      <Icon name="more-horizontal" size={15} strokeWidth={2} />
     </button>
-    {position && createPortal(<div ref={menu} className="projetos-actions-menu" role="menu"
-      aria-label={`Ações de ${name}`} style={position}
+    <MenuPortal position={position} ref={menu} className="projetos-actions-menu"
+      aria-label={`Ações de ${name}`}
       onClick={e => { e.stopPropagation(); if (e.target.closest('button')) close(); }}
       onKeyDown={e => {
         const items = [...menu.current.querySelectorAll('button')];
@@ -86,7 +87,7 @@ function ProjectActionsMenu({ name, children }) {
           const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (index + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
           items[next]?.focus({ preventScroll: true });
         }
-      }}>{children}</div>, document.body)}
+      }}>{children}</MenuPortal>
   </>;
 }
 
@@ -215,32 +216,12 @@ export default function ProjetosPage() {
 
   const allChecked = selectedItems.length === list.length && list.length > 0;
 
-  const statusColors = {
-    'Em andamento': 'var(--blue)',
-    'Aguardando cliente': 'var(--amber)',
-    'Aguardando Aprovação': 'var(--purple)',
-    'Concluído': 'var(--green)',
-    'Pausado': 'var(--text3)',
-    'Cancelado': 'var(--red)',
-  };
-  const pagColors = {
-    'Pago': 'var(--green)',
-    'Parcial (50%)': 'var(--amber)',
-    'Pendente': 'var(--amber)',
-  };
-
-  const getNfDisplay = (nfVal) => {
-    if (nfVal === 'sim') return { label: 'Emitida', color: 'var(--green)', bg: 'rgba(16, 185, 129, 0.12)' };
-    if (nfVal === 'pendente') return { label: 'Pendente', color: 'var(--amber)', bg: 'rgba(245, 158, 11, 0.12)' };
-    return { label: 'Não', color: 'var(--text3)', bg: 'transparent' };
-  };
-
   return (
     <div className="projetos-page">
       <div className="page-header projetos-header">
         <div>
           <div className="projetos-eyebrow">Gestão de projetos</div>
-          <h1 className="page-title">Projetos</h1>
+          <WaveTitle className="page-title">Projetos</WaveTitle>
           <p className="projetos-description">Histórico, prazos e pagamentos em um só lugar.</p>
         </div>
         <div className="page-actions">
@@ -271,7 +252,7 @@ export default function ProjetosPage() {
 
       <section className="projetos-workspace" aria-label="Histórico de projetos">
       <div className="projetos-toolbar-heading">
-        <h2>Histórico <span className="projetos-count">{data.projetos.length}</span></h2>
+        <h2>Histórico <span className="projetos-count"><CountUp value={data.projetos.length} /></span></h2>
         <span role="status">{loading && !data.projetos.length ? 'Carregando projetos...' : `${list.length} de ${data.projetos.length} projetos`}</span>
       </div>
       <div className="filters projetos-filters">
@@ -470,13 +451,11 @@ export default function ProjetosPage() {
                     Origem
                   </TableHead>
                   <TableHead>Site</TableHead>
-                  <TableHead style={{ width: 56, textAlign: 'right' }}>Ações</TableHead>
+                  <TableHead style={{ width: 84, textAlign: 'right' }}>Ações</TableHead>
                 </tr>
               </TableHeader>
               <TableBody>
                 {list.map(p => {
-                  const sc = statusColors[p.status] || 'var(--text3)';
-                  const pc = pagColors[p.pagamento] || 'var(--text3)';
                   const isSelected = selectedItems.includes(p.id);
                   const isHovered = hoveredId === p.id;
 
@@ -488,7 +467,6 @@ export default function ProjetosPage() {
                   const pTipo = getProjetoTipo(p);
                   const pOrigem = getProjetoOrigem(p);
                   const fechadoEmStr = getProjetoFechadoEm(p);
-                  const nfInfo = getNfDisplay(p.nf);
                   const siteHref = p.siteUrl ? (/^https?:\/\//i.test(p.siteUrl) ? p.siteUrl : `https://${p.siteUrl}`) : '';
                   const siteClean = p.siteUrl ? p.siteUrl.replace(/^https?:\/\//i, '').replace(/\/$/, '') : '';
 
@@ -553,72 +531,17 @@ export default function ProjetosPage() {
                       </TableCell>
                       <TableCell style={{ whiteSpace: 'nowrap' }}>
                         <div className="projetos-status-stack">
-                          <span
-                            className="indicator-glow-wrap"
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              fontSize: 11,
-                              fontWeight: 500,
-                              color: sc,
-                              background: 'color-mix(in srgb, currentColor 12%, transparent)',
-                              borderRadius: 99,
-                              padding: '3px 9px',
-                            }}
-                          >
-                            <span className="indicator-glow"></span>
-                            {p.status || 'Em andamento'}
-                          </span>
+                          <Badge status={p.status || 'Em andamento'} size="sm" />
                           {isAtrasado && (
-                            <span
-                              title={`Prazo vencido em ${fmtDate(p.prazo)} (${diasAtraso} dia(s) de atraso)`}
-                              style={{
-                                fontSize: 10,
-                                fontWeight: 600,
-                                color: 'var(--red)',
-                                background: 'var(--red-bg)',
-                                border: '1px solid rgba(239,68,68,0.25)',
-                                borderRadius: 99,
-                                padding: '2px 6px',
-                              }}
-                            >
-                              Atrasado {diasAtraso}d
-                            </span>
+                            <Badge variant="danger" emphasis size="sm" title={`Prazo vencido em ${fmtDate(p.prazo)} (${diasAtraso} dia(s) de atraso)`}>Atrasado {diasAtraso}d</Badge>
                           )}
                         </div>
                       </TableCell>
                       <TableCell style={{ whiteSpace: 'nowrap' }}>
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            fontSize: 11,
-                            fontWeight: 500,
-                            color: pc,
-                            background: 'color-mix(in srgb, currentColor 12%, transparent)',
-                            borderRadius: 99,
-                            padding: '3px 9px',
-                          }}
-                        >
-                          {p.pagamento || 'Pendente'}
-                        </span>
+                        <Badge status={p.pagamento || 'Pendente'} size="sm" />
                       </TableCell>
                       <TableCell style={{ whiteSpace: 'nowrap' }}>
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            fontSize: 11,
-                            fontWeight: 500,
-                            color: nfInfo.color,
-                            background: nfInfo.bg,
-                            borderRadius: 99,
-                            padding: nfInfo.bg !== 'transparent' ? '2px 8px' : 0,
-                          }}
-                        >
-                          {nfInfo.label}
-                        </span>
+                        <Badge status={p.nf || 'nao'} size="sm" dot={false}>{p.nf === 'sim' ? 'Emitida' : p.nf === 'pendente' ? 'Pendente' : 'Não'}</Badge>
                       </TableCell>
                       <TableCell style={{ color: pOrigem ? 'var(--text2)' : 'var(--text3)', whiteSpace: 'nowrap' }}>
                         {pOrigem || '—'}
@@ -714,10 +637,8 @@ export default function ProjetosPage() {
               <input type="checkbox" onChange={() => selectAll('projetos', allIds)} checked={allChecked} />
               <span style={{ fontSize: 12, color: 'var(--text3)' }}>Selecionar todos ({list.length})</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))', gap: 16 }}>
+            <MotionSequence kind="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))', gap: 16 }}>
               {list.map(p => {
-                const sc = statusColors[p.status] || 'var(--text3)';
-                const pc = pagColors[p.pagamento] || 'var(--text3)';
                 const ts = p.tarefas || [];
                 const feito = ts.filter(t => t.col === 'feito').length;
                 const total = ts.length;
@@ -740,16 +661,8 @@ export default function ProjetosPage() {
                       <div style={{ fontSize: 12, color: 'var(--text3)' }}>{p.cliente || ''}</div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '0 -10px' }}>
-                      <span className="indicator-glow-wrap" style={{ display: 'inline-flex', alignItems: 'center', fontSize: 11, fontWeight: 500, color: sc, background: sc + '1a', borderRadius: 99, padding: '4px 10px' }}>
-                        <span className="indicator-glow"></span>
-                        {p.status || 'Em andamento'}
-                      </span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: pc, background: pc + '1a', borderRadius: 99, padding: '4px 10px' }}>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12 }}>
-                          <line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-                        </svg>
-                        {p.pagamento || 'Pendente'}
-                      </span>
+                      <Badge status={p.status || 'Em andamento'} size="sm" />
+                      <Badge status={p.pagamento || 'Pendente'} size="sm" />
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                       <span style={{ fontSize: 18, fontWeight: 500, fontFamily: 'var(--sans)', color: 'var(--text)' }}>{fmtBRL(p.valor)}</span>
@@ -782,7 +695,7 @@ export default function ProjetosPage() {
                   </div>
                 );
               })}
-            </div>
+            </MotionSequence>
           </div>
         </>
       )}

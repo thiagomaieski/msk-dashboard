@@ -140,7 +140,7 @@ export default function LembreteForm({ item }) {
       <div className="form-actions">
         <button className="btn btn-secondary" onClick={closeModal}>Cancelar</button>
         <button className="btn btn-primary" onClick={() => saveLembrete({ ...f, horario: hasTime ? f.horario : null })}>
-          {item ? 'Atualizar Tarefa' : 'Adicionar Tarefa'}
+          {item?.id ? 'Atualizar Tarefa' : 'Adicionar Tarefa'}
         </button>
       </div>
     </div>

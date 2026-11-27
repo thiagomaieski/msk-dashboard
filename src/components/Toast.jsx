@@ -6,7 +6,7 @@ export function GlobalLoader({ forced = false }) {
   const loadingState = useDash(s => s.loading);
   const show = forced || loadingState;
   return (
-    <div style={{
+    <div role={show ? 'progressbar' : undefined} aria-label={show ? 'Carregando' : undefined} style={{
       position: 'fixed', top: 0, left: 0, right: 0, height: 2, zIndex: 9998,
       background: 'transparent', pointerEvents: 'none',
     }}>
@@ -81,13 +81,12 @@ function ToastItem({ msg, type = 'success', duration = 3400 }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    setTimeout(() => el.classList.add('show'), 10);
-    const timer = setTimeout(() => el.classList.remove('show'), duration - 350);
+    const timer = setTimeout(() => el.classList.remove('show'), Math.max(0, duration - 180));
     return () => clearTimeout(timer);
-  }, []);
+  }, [duration]);
 
   return (
-    <div ref={ref} className="toast-item">
+    <div ref={ref} className="toast-item show">
       <div className="toast-content">
         <div className="toast-icon" style={{ background: style.background, color: style.accent }}>
           {ICONS[type] || ICONS.success}

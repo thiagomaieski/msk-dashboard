@@ -233,15 +233,13 @@ export const createFinanceSlice = (set, get) => {
   updateRecorrenciaCompetenciaNf: async (recorrenciaId, competenciaKey, patch) => {
     const { data, toast } = get();
     const rec = data.recorrencia.find(r => r.id === recorrenciaId);
-    if (!rec || !competenciaKey) return;
+    if (!rec || !/^\d{4}-(0[1-9]|1[0-2])$/.test(competenciaKey) || typeof patch?.nfEmitida !== 'boolean') return;
     const prevMap = rec.competencias || {};
-    const prevComp = prevMap[competenciaKey] || { nfEmitida: false, nfNumero: '', nfEmitidaEm: null };
-    const nextEmitida = patch.nfEmitida !== undefined ? !!patch.nfEmitida : !!prevComp.nfEmitida;
+    const prevComp = prevMap[competenciaKey] || {};
+    const nextEmitida = patch.nfEmitida;
     const nextComp = {
       ...prevComp,
-      ...patch,
       nfEmitida: nextEmitida,
-      nfNumero: patch.nfNumero !== undefined ? String(patch.nfNumero) : (prevComp.nfNumero || ''),
       nfEmitidaEm: nextEmitida ? (prevComp.nfEmitidaEm || new Date().toISOString()) : null,
     };
     const nextCompetencias = { ...prevMap, [competenciaKey]: nextComp };
@@ -266,7 +264,8 @@ export const createFinanceSlice = (set, get) => {
         }
       }));
       updateDoc(uDoc('recorrencia', recorrenciaId), {
-        competencias: nextCompetencias,
+        [`competencias.${competenciaKey}.nfEmitida`]: nextEmitida,
+        [`competencias.${competenciaKey}.nfEmitidaEm`]: nextComp.nfEmitidaEm,
         modificadoEm: serverTimestamp()
       }).catch(e => toast('Sync Error: ' + e.message, 'error'));
     }

@@ -1,15 +1,17 @@
+import MotionLayer from './ui/MotionLayer';
+import { useIsPresent } from 'framer-motion';
 import { useId, useRef, useState, useEffect } from 'react';
 import { useDialogFocus } from './ui/useDialogFocus';
 import { useDash } from '../store/useStore';
 
-export default function ConfirmModal() {
-  const confirm = useDash(s => s.confirm);
+export default function ConfirmModal({ confirm }) {
+  const present = useIsPresent();
   const closeConfirm = useDash(s => s.closeConfirm);
   const overlayClickRef = useRef(false);
   const [inputText, setInputText] = useState('');
   const panelRef = useRef(null);
   const titleId = useId();
-  useDialogFocus(Boolean(confirm), panelRef, () => closeConfirm(false));
+  useDialogFocus(present, panelRef, () => closeConfirm(false));
 
   // Reset input when modal opens/changes
   useEffect(() => {
@@ -33,13 +35,13 @@ export default function ConfirmModal() {
   };
 
   return (
-    <div
+    <MotionLayer kind="scrim"
       id="confirm-overlay"
       style={{ display: 'flex' }}
       onMouseDown={handleMouseDown}
       onMouseUp={handleMouseUp}
     >
-      <div className="confirm-box" ref={panelRef} role="alertdialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+      <MotionLayer className="confirm-box" ref={panelRef} role="alertdialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div
           className="confirm-icon"
           style={{ background: danger ? 'var(--red-bg)' : 'var(--accent-bg)', color: danger ? 'var(--red)' : 'var(--accent)' }}
@@ -87,7 +89,7 @@ export default function ConfirmModal() {
             {confirm.confirmLabel || 'Confirmar'}
           </button>
         </div>
-      </div>
-    </div>
+      </MotionLayer>
+    </MotionLayer>
   );
 }

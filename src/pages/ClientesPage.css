@@ -18,7 +18,7 @@ body.light .clientes-page .btn-primary, body.light .cliente-profile-modal .btn-p
 /* ─── CUSTOMER DIRECTORY CARD GRID (Solvik Reference) ─────────────────────── */
 .clientes-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
   gap: 16px;
 }
 
@@ -29,7 +29,7 @@ body.light .clientes-page .btn-primary, body.light .cliente-profile-modal .btn-p
   padding: 18px;
   border-radius: 22px;
   background: var(--surface-glass);
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-edge);
   box-shadow: var(--shadow-card);
   cursor: pointer;
   transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;

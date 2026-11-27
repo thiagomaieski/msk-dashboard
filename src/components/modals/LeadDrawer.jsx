@@ -1,3 +1,4 @@
+import SelectionTrack from '../ui/SelectionTrack';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useDash, getWaLink } from '../../store/useStore';
 import { INTERACAO_TIPO_LABELS, INTERACAO_TIPOS, LEAD_STATUSES, QUAL_CHIPS, generatePitchMessage } from '../../utils/crmAnalyticsUtils';
@@ -108,6 +109,7 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
 
   // Sincroniza estado do formulário quando muda o lead selecionado (ex: setas ↑/↓)
   useEffect(() => {
+    if (!isOpen) return;
     setF({
       nome: item?.nome || '',
       telefone: item?.telefone || '',
@@ -441,10 +443,11 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
       title={titleNode}
       description={item ? 'Carteira comercial / Leads' : 'Cadastre uma nova oportunidade comercial'}
       footer={footerNode}
-      width={620}
+      width={760}
+      centered
       className="lead-drawer"
       navigation={
-        <nav className="lead-drawer-nav" aria-label="Seções do lead">
+        <SelectionTrack as="nav" value={activeSection} className="lead-drawer-nav" aria-label="Seções do lead">
           {[["resumo", "Resumo"], ["qualificacao", "Qualificação"], ["historico", "Histórico"]].map(([id, label]) => (
             <button type="button" key={id} id={`lead-nav-${id}`} aria-controls={`lead-panel-${id}`}
               aria-current={activeSection === id ? 'step' : undefined}
@@ -455,7 +458,7 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
               {label}
             </button>
           ))}
-        </nav>
+        </SelectionTrack>
       }
     >
       <div ref={identityRef} className="lead-drawer-identity">
@@ -469,9 +472,7 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
       <form id="lead-drawer-form" onSubmit={handleSave}>
         {/* ─── SEÇÃO 1: RESUMO ───────────────────────────────────────────── */}
         <section className="lead-drawer-section" id="lead-panel-resumo" aria-labelledby="lead-nav-resumo" hidden={activeSection !== 'resumo'}>
-          <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--accent)', marginBottom: 12 }}>
-            Cadastro e contato
-          </div>
+          <h3 className="lead-drawer-section-title">Cadastro e contato</h3>
           <div className="form-grid lead-drawer-card">
             <div className="form-grid form-grid-2">
               <div className="form-group">
@@ -480,7 +481,7 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
               </div>
               <div className="form-group">
                 <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span>Telefone / WhatsApp</span>
+                  <span>Telefone</span>
                   {f.telefone && f.telefone.replace(/\D/g, '').length >= 8 && (
                     <a
                       href={getWaLink(f.telefone)}

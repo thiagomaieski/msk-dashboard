@@ -4,8 +4,8 @@
 }
 
 .modal:has(.projeto-form) {
-  width: min(860px, 95vw);
-  max-width: 860px;
+  width: min(560px, 95vw);
+  max-width: 560px;
   max-height: calc(100dvh - 32px);
   background: var(--surface-floating);
   border: 1px solid var(--border);
@@ -56,48 +56,6 @@
   gap: 12px;
 }
 
-.projeto-form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  align-items: stretch;
-}
-
-.projeto-form-section {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.projeto-form-subsection {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.projeto-form-subsection + .projeto-form-subsection {
-  padding-top: 6px;
-  border-top: none;
-}
-
-.projeto-form-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-
-.projeto-form-tag {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text3);
-}
-
 .projeto-form .form-grid {
   gap: 10px;
 }
@@ -111,7 +69,7 @@
 .projeto-form .form-label {
   text-transform: none;
   letter-spacing: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text2);
   margin-bottom: 0;
@@ -129,7 +87,7 @@ body.light .projeto-form .custom-select-form {
   min-width: 0;
   border-radius: var(--radius-control);
   min-height: var(--field-height);
-  font-size: 13px;
+  font-size: var(--font-field);
   background-color: var(--surface-control);
   border: 1px solid var(--border);
   box-shadow: none;
@@ -219,7 +177,6 @@ body.light .projeto-form .btn-primary {
   .modal:has(.projeto-form) .modal-body {
     padding: 14px 14px 0;
   }
-  .projeto-form-grid,
   .projeto-form .form-grid-2 {
     grid-template-columns: minmax(0, 1fr);
   }

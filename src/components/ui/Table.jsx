@@ -1,3 +1,4 @@
+import MotionSequence from './MotionSequence';
 import { forwardRef } from 'react';
 
 export const Table = forwardRef(function Table(
@@ -56,9 +57,9 @@ export const TableHeader = forwardRef(function TableHeader({ children, className
 
 export const TableBody = forwardRef(function TableBody({ children, className = '', style = {}, ...props }, ref) {
   return (
-    <tbody ref={ref} className={className} style={style} {...props}>
+    <MotionSequence as="tbody" ref={ref} className={className} style={style} {...props}>
       {children}
-    </tbody>
+    </MotionSequence>
   );
 });
 

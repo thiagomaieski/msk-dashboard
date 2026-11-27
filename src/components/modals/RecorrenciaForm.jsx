@@ -98,231 +98,172 @@ export default function RecorrenciaForm({ item }) {
     <div className={`recorrencia-form ${item?.id ? 'rec-modal-split' : 'form-grid'}`}>
       {/* ── COLUNA ESQUERDA: formulário de dados do cliente e contrato ── */}
       <div className="form-grid rec-modal-left">
-        {/* Grupo 1: Identificação do cliente e contrato + Plano e descrição */}
-        <section className="form-section recorrencia-form-section recorrencia-form-pair" aria-label="Identificação do cliente e plano">
-          <div className="recorrencia-form-subsection">
-            <div className="recorrencia-form-section-head">
-              <h3>Identificação do cliente</h3>
-              <span className="recorrencia-form-tag">Contrato</span>
-            </div>
-            <div className="form-group">
-              <label className="form-label">
-                Cliente <span className="recorrencia-form-req" aria-hidden="true">*</span>
-              </label>
-              <CustomSelect
-                variant="form"
-                ariaLabel="Cliente"
-                value={f.cliente}
-                onChange={u('cliente')}
-                placeholder="-- Selecione um cliente --"
-              >
-                <option value="">-- Selecione um cliente --</option>
-                {data.clientes.map(c => <option key={c.id} value={c.nome}>{c.nome}</option>)}
-              </CustomSelect>
-              {noCli}
-            </div>
+        <section className="dialog-fields" aria-label="Contrato">
+          <h3>Contrato</h3>
+          <div className="form-group">
+            <label className="form-label">
+              Cliente <span className="recorrencia-form-req" aria-hidden="true">*</span>
+            </label>
+            <CustomSelect
+              variant="form"
+              ariaLabel="Cliente"
+              value={f.cliente}
+              onChange={u('cliente')}
+              placeholder="-- Selecione um cliente --"
+            >
+              <option value="">-- Selecione um cliente --</option>
+              {data.clientes.map(c => <option key={c.id} value={c.nome}>{c.nome}</option>)}
+            </CustomSelect>
+            {noCli}
           </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="recorrencia-plano">
+              Plano / Descrição <span className="recorrencia-form-req" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="recorrencia-plano"
+              className="form-input"
+              value={f.plano}
+              onChange={u('plano')}
+              placeholder="Ex: Manutenção Pro Web & Infra"
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="recorrencia-valor">Valor</label>
+            <NumberStepper
+              inputId="recorrencia-valor"
+              mode="currency"
+              value={f.valor}
+              onChange={(value) => setF(p => ({ ...p, valor: value }))}
+              min={0}
+              className="form-input"
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Periodicidade</label>
+            <CustomSelect variant="form" ariaLabel="Periodicidade" value={f.periodicidade} onChange={u('periodicidade')}>
+              <option>Mensal</option>
+              <option>Semestral</option>
+              <option>Anual</option>
+            </CustomSelect>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Status</label>
+            <CustomSelect variant="form" ariaLabel="Status" value={f.status} onChange={u('status')}>
+              <option>Ativo</option>
+              <option>Inativo</option>
+            </CustomSelect>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Método de Cobrança</label>
+            <CustomSelect variant="form" ariaLabel="Método de Cobrança" value={f.metodoPagamento} onChange={u('metodoPagamento')}>
+              {['PIX', 'Boleto', 'Cartão', 'Transferência', 'Dinheiro'].map(m => <option key={m}>{m}</option>)}
+            </CustomSelect>
+          </div>
+        </section>
 
-          <div className="recorrencia-form-subsection">
-            <div className="recorrencia-form-section-head">
-              <h3>Plano e descrição</h3>
-              <span className="recorrencia-form-tag">Escopo</span>
-            </div>
+        <section className="dialog-fields" aria-label="Vigência e manutenção">
+          <h3>Vigência e manutenção</h3>
+          {!isFixedDate && (
             <div className="form-group">
-              <label className="form-label" htmlFor="recorrencia-plano">
-                Plano / Descrição <span className="recorrencia-form-req" aria-hidden="true">*</span>
-              </label>
-              <input
-                id="recorrencia-plano"
+              <label className="form-label" htmlFor="recorrencia-vencimento">Dia de Vencimento</label>
+              <NumberStepper
+                inputId="recorrencia-vencimento"
+                value={f.vencimento}
+                onChange={(value) => setF(p => ({ ...p, vencimento: value }))}
+                min={1}
+                max={31}
                 className="form-input"
-                value={f.plano}
-                onChange={u('plano')}
-                placeholder="Ex: Manutenção Pro Web & Infra"
               />
             </div>
-          </div>
-        </section>
-
-        {/* Grupo 2: Valor e periodicidade + Situação do contrato */}
-        <section className="form-section recorrencia-form-section recorrencia-form-pair" aria-label="Valor, periodicidade e situação do contrato">
-          <div className="recorrencia-form-subsection">
-            <div className="recorrencia-form-section-head">
-              <h3>Valor e periodicidade</h3>
-              <span className="recorrencia-form-tag">Financeiro</span>
-            </div>
-            <div className="form-grid form-grid-2">
-              <div className="form-group">
-                <label className="form-label" htmlFor="recorrencia-valor">Valor</label>
-                <NumberStepper
-                  inputId="recorrencia-valor"
-                  mode="currency"
-                  value={f.valor}
-                  onChange={(value) => setF(p => ({ ...p, valor: value }))}
-                  min={0}
-                  className="form-input"
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Periodicidade</label>
-                <CustomSelect variant="form" ariaLabel="Periodicidade" value={f.periodicidade} onChange={u('periodicidade')}>
-                  <option>Mensal</option>
-                  <option>Semestral</option>
-                  <option>Anual</option>
-                </CustomSelect>
-              </div>
-            </div>
-          </div>
-
-          <div className="recorrencia-form-subsection">
-            <div className="recorrencia-form-section-head">
-              <h3>Situação do contrato</h3>
-              <span className="recorrencia-form-tag">Cobrança</span>
-            </div>
-            <div className="form-grid form-grid-2">
-              <div className="form-group">
-                <label className="form-label">Status</label>
-                <CustomSelect variant="form" ariaLabel="Status" value={f.status} onChange={u('status')}>
-                  <option>Ativo</option>
-                  <option>Inativo</option>
-                </CustomSelect>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Método de Cobrança</label>
-                <CustomSelect variant="form" ariaLabel="Método de Cobrança" value={f.metodoPagamento} onChange={u('metodoPagamento')}>
-                  {['PIX', 'Boleto', 'Cartão', 'Transferência', 'Dinheiro'].map(m => <option key={m}>{m}</option>)}
-                </CustomSelect>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Grupo 3: Datas de início e vencimento + Limite de horas */}
-        <section className="form-section recorrencia-form-section" aria-label="Datas de início, vencimento e limite de horas">
-          <div className="recorrencia-form-subsection">
-            <div className="recorrencia-form-section-head">
-              <h3>Datas de início e vencimento</h3>
-              <span className="recorrencia-form-tag">Cronograma</span>
-            </div>
-            <div className="form-grid form-grid-2">
-              {!isFixedDate && (
-                <div className="form-group">
-                  <label className="form-label" htmlFor="recorrencia-vencimento">Dia de Vencimento</label>
-                  <NumberStepper
-                    inputId="recorrencia-vencimento"
-                    value={f.vencimento}
-                    onChange={(value) => setF(p => ({ ...p, vencimento: value }))}
-                    min={1}
-                    max={31}
-                    className="form-input"
-                  />
-                </div>
-              )}
-              {isFixedDate && (
-                <div className="form-group">
-                  <label className="form-label" htmlFor="recorrencia-renovacao">Data de Renovação</label>
-                  <input
-                    id="recorrencia-renovacao"
-                    className="form-input"
-                    type="date"
-                    value={f.renovacao}
-                    onChange={u('renovacao')}
-                  />
-                </div>
-              )}
-              <div className="form-group">
-                <label className="form-label" htmlFor="recorrencia-dataInicio">Data de Início</label>
-                <input
-                  id="recorrencia-dataInicio"
-                  className="form-input"
-                  type="date"
-                  value={f.dataInicio}
-                  onChange={u('dataInicio')}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="recorrencia-form-subsection">
-            <div className="recorrencia-form-section-head">
-              <h3>Reajuste e limite de horas</h3>
-              <span className="recorrencia-form-tag">Franquia</span>
-            </div>
-            <div className="form-grid form-grid-2">
-              <div className="form-group">
-                <label className="form-label" htmlFor="recorrencia-reajusteEm">
-                  Próximo Reajuste / Renovação
-                  <span className="recorrencia-form-opt">(opcional)</span>
-                </label>
-                <input
-                  id="recorrencia-reajusteEm"
-                  className="form-input"
-                  type="date"
-                  value={f.reajusteEm}
-                  onChange={u('reajusteEm')}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="recorrencia-limiteHoras">
-                  Limite Mensal de Manutenção
-                  <span className="recorrencia-form-opt">(horas)</span>
-                </label>
-                <input
-                  id="recorrencia-limiteHoras"
-                  className="form-input"
-                  type="number"
-                  min="0"
-                  step="0.5"
-                  placeholder="Ex: 4  (vazio = sem limite)"
-                  value={f.limiteHoras}
-                  onChange={u('limiteHoras')}
-                />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Grupo 4: Demais campos existentes (NFS-e e Observações) */}
-        <section className="form-section recorrencia-form-section" aria-label="Dados de NFS-e e observações">
-          <div className="recorrencia-form-subsection">
-            <div className="recorrencia-form-section-head">
-              <h3>Emissão fiscal (NFS-e) e observações</h3>
-              <span className="recorrencia-form-tag">Complementar</span>
-            </div>
-            <div className="form-grid recorrencia-form-nf-grid">
-              <div className="form-group">
-                <label className="form-label" htmlFor="recorrencia-codigoServicoNf">Código do serviço (NFS-e)</label>
-                <input
-                  id="recorrencia-codigoServicoNf"
-                  className="form-input"
-                  placeholder={configData?.codigoServicoNfPadrao ? `Padrão: ${configData.codigoServicoNfPadrao}` : 'Ex: 01.03.01'}
-                  value={f.codigoServicoNf}
-                  onChange={u('codigoServicoNf')}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="recorrencia-descricaoNf">Descrição padrão da NF</label>
-                <input
-                  id="recorrencia-descricaoNf"
-                  className="form-input"
-                  placeholder={f.plano ? `${f.plano} — {competencia}` : '{plano} — {competencia}'}
-                  value={f.descricaoNf}
-                  onChange={u('descricaoNf')}
-                />
-                <div className="recorrencia-form-nf-hint">
-                  Variáveis: <code>{'{mes}'}</code>, <code>{'{ano}'}</code>, <code>{'{competencia}'}</code>, <code>{'{plano}'}</code>
-                </div>
-              </div>
-            </div>
+          )}
+          {isFixedDate && (
             <div className="form-group">
-              <label className="form-label" htmlFor="recorrencia-observacoes">Observações</label>
-              <textarea
-                id="recorrencia-observacoes"
-                className="form-textarea"
-                value={f.observacoes}
-                onChange={u('observacoes')}
-                placeholder="Anotações internas sobre escopo, SLA ou particularidades do contrato..."
+              <label className="form-label" htmlFor="recorrencia-renovacao">Data de Renovação</label>
+              <input
+                id="recorrencia-renovacao"
+                className="form-input"
+                type="date"
+                value={f.renovacao}
+                onChange={u('renovacao')}
               />
             </div>
+          )}
+          <div className="form-group">
+            <label className="form-label" htmlFor="recorrencia-dataInicio">Data de Início</label>
+            <input
+              id="recorrencia-dataInicio"
+              className="form-input"
+              type="date"
+              value={f.dataInicio}
+              onChange={u('dataInicio')}
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="recorrencia-reajusteEm">
+              Próximo Reajuste / Renovação
+              <span className="recorrencia-form-opt">(opcional)</span>
+            </label>
+            <input
+              id="recorrencia-reajusteEm"
+              className="form-input"
+              type="date"
+              value={f.reajusteEm}
+              onChange={u('reajusteEm')}
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="recorrencia-limiteHoras">
+              Limite Mensal de Manutenção
+              <span className="recorrencia-form-opt">(horas)</span>
+            </label>
+            <input
+              id="recorrencia-limiteHoras"
+              className="form-input"
+              type="number"
+              min="0"
+              step="0.5"
+              placeholder="Ex: 4  (vazio = sem limite)"
+              value={f.limiteHoras}
+              onChange={u('limiteHoras')}
+            />
+          </div>
+        </section>
+
+        <section className="dialog-fields" aria-label="Emissão fiscal e observações">
+          <h3>Emissão fiscal e observações</h3>
+          <div className="form-group">
+            <label className="form-label" htmlFor="recorrencia-codigoServicoNf">Código do serviço (NFS-e)</label>
+            <input
+              id="recorrencia-codigoServicoNf"
+              className="form-input"
+              placeholder={configData?.codigoServicoNfPadrao ? `Padrão: ${configData.codigoServicoNfPadrao}` : 'Ex: 01.03.01'}
+              value={f.codigoServicoNf}
+              onChange={u('codigoServicoNf')}
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="recorrencia-descricaoNf">Descrição padrão da NF</label>
+            <input
+              id="recorrencia-descricaoNf"
+              className="form-input"
+              placeholder={f.plano ? `${f.plano} — {competencia}` : '{plano} — {competencia}'}
+              value={f.descricaoNf}
+              onChange={u('descricaoNf')}
+            />
+            <div className="recorrencia-form-nf-hint">
+              Variáveis: <code>{'{mes}'}</code>, <code>{'{ano}'}</code>, <code>{'{competencia}'}</code>, <code>{'{plano}'}</code>
+            </div>
+          </div>
+          <div className="form-group field-wide">
+            <label className="form-label" htmlFor="recorrencia-observacoes">Observações</label>
+            <textarea
+              id="recorrencia-observacoes"
+              className="form-textarea"
+              value={f.observacoes}
+              onChange={u('observacoes')}
+              placeholder="Anotações internas sobre escopo, SLA ou particularidades do contrato..."
+            />
           </div>
         </section>
 

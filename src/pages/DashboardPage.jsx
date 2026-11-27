@@ -1,3 +1,10 @@
+import ChartSector from '../components/ui/ChartSector';
+import MotionSequence from '../components/ui/MotionSequence';
+import ChartBar from '../components/ui/ChartBar';
+import CountUp from '../components/ui/CountUp';
+import WaveTitle from '../components/ui/WaveTitle';
+import { useOutreachDay } from '../hooks/useOutreachDay';
+import { computeTodayAbordagens, dailyOutreachGoal } from '../utils/crmAnalyticsUtils';
 import { useMemo, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -17,27 +24,11 @@ import {
 import { Badge, CopyCell } from '../components/shared';
 import LembretesCalendar from '../components/LembretesCalendar';
 import Button from '../components/ui/Button';
+import BusinessTodayPanel from '../components/BusinessTodayPanel';
 import './DashboardPage.css';
 import { FEATURES } from '../config/features';
 
-// ─── Animation Variants ──────────────────────────────────────────────────────
-const fadeUp = {
-  hidden: { opacity: 0, y: 22 },
-  visible: (i = 0) => ({
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.45, delay: i * 0.07, ease: [0.22, 1, 0.36, 1] },
-  }),
-};
-
-const scaleIn = {
-  hidden: { opacity: 0, scale: 0.96 },
-  visible: (i = 0) => ({
-    opacity: 1,
-    scale: 1,
-    transition: { duration: 0.4, delay: i * 0.07, ease: [0.22, 1, 0.36, 1] },
-  }),
-};
+import { chartMotion, sectionEntry, easeOut } from '../components/ui/motion';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -173,8 +164,7 @@ function Sparkline({ data, color = '#00C573', id }) {
           strokeWidth={2}
           fill={`url(#${gradientId})`}
           dot={false}
-          isAnimationActive={true}
-          animationDuration={600}
+          {...chartMotion(id)}
         />
       </AreaChart>
     </ResponsiveContainer>
@@ -182,14 +172,14 @@ function Sparkline({ data, color = '#00C573', id }) {
 }
 
 // ─── KPI Card Moderno (Donezo & Beluga Style) ─────────────────────────────────
-function KpiCard({ icon, label, value, trend, trendLabel, trendInvert, sparkData, sparkColor, accentColor, index, onClick }) {
+function KpiCard({ icon, label, value, format, trend, trendLabel, trendInvert, sparkData, sparkColor, accentColor, index, onClick }) {
   return (
     <motion.div
       custom={index}
-      variants={scaleIn}
+      variants={sectionEntry}
       initial="hidden"
       animate="visible"
-      whileHover={{ y: -3, transition: { duration: 0.2 } }}
+      whileHover={onClick ? { y: -2 } : undefined}
       className="modern-kpi-card"
       style={{ '--kpi-accent': accentColor, cursor: onClick ? 'pointer' : 'default' }}
       onClick={onClick}
@@ -222,7 +212,7 @@ function KpiCard({ icon, label, value, trend, trendLabel, trendInvert, sparkData
         </div>
       </div>
 
-      <div className="modern-kpi-value">{value}</div>
+      <div className="modern-kpi-value"><CountUp value={value} format={format} order={index} /></div>
 
       <div style={{ marginTop: 2, marginBottom: -4 }}>
         <Sparkline data={sparkData} color={sparkColor || accentColor} id={index} />
@@ -325,7 +315,7 @@ export default function DashboardPage() {
   const firstName = (currentUser?.displayName || '').split(' ')[0] || 'usuário';
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [isFabOpen, setIsFabOpen] = useState(false);
-  const [lembretesView, setLembretesView] = useState('lista');
+  const [lembretesView, setLembretesView] = useState('semana');
   const [showCharts, setShowCharts] = useState(() => window.matchMedia('(min-width: 1025px)').matches);
 
   useEffect(() => {
@@ -525,16 +515,11 @@ export default function DashboardPage() {
     totalLeads: crmStats.leadsTotal
   };
 
+  const outreachToday = useOutreachDay();
   const hojeStats = useMemo(() => {
-    const todayISO = fmtDateISO(now);
     const monthKey = `${anoAtual}-${String(mesAtual + 1).padStart(2, '0')}`;
-    const metaAbordagens = parseInt(configData.metaAbordagensDia, 10) || 10;
-
-    const abordagensHoje = (leads || []).filter(l => {
-      if ((l.dataAbordagem || '').slice(0, 10) === todayISO) return true;
-      if (Array.isArray(l.interacoes) && l.interacoes.some(it => (it.data || '').slice(0, 10) === todayISO)) return true;
-      return false;
-    }).length;
+    const metaAbordagens = dailyOutreachGoal(configData);
+    const abordagensHoje = computeTodayAbordagens(leads, outreachToday);
 
     const eligibleRecs = (recorrencia || []).filter(r => isRecorrenciaEligibleInCompetencia(r, monthKey));
     const mensalidadesPendentes = eligibleRecs.filter(r => !isRecorrenciaPaidInCompetencia(r, monthKey, negocio || [])).length;
@@ -591,7 +576,7 @@ export default function DashboardPage() {
       metaMensal,
       projFaltantesMes,
     };
-  }, [now, anoAtual, mesAtual, configData, leads, recorrencia, negocio, despesasFixas, uptimeMonitors, projetos]);
+  }, [outreachToday, anoAtual, mesAtual, configData, leads, recorrencia, negocio, despesasFixas, uptimeMonitors, projetos]);
 
 
   const mesLabel = MESES_CURTOS[mesPrev];
@@ -601,28 +586,21 @@ export default function DashboardPage() {
   return (
     <div className="dash-premium-wrap dashboard-overview">
       {/* ─── Header ──────────────────────────────────────────────────────── */}
-      <motion.div
-        className="dash-premium-header"
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-      >
+      <div className="dash-premium-header">
         <div>
-          <h2 className="dash-greeting-title">
-            {period}, <span>{firstName}!</span>
-          </h2>
+          <WaveTitle as="h2" className="dash-greeting-title">{period + ', ' + firstName + '!'}</WaveTitle>
           <p className="dash-greeting-date">{dateStr}</p>
         </div>
         <motion.div
           className={`dash-header-badge ${!isOnline ? 'offline' : ''}`}
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.3, duration: 0.4 }}
+          transition={{ duration: 0.24, ease: easeOut }}
         >
           <span className="dash-header-badge-dot" />
           {isOnline ? 'Sistema Online' : 'Sistema Offline'}
         </motion.div>
-      </motion.div>
+      </div>
 
 <div className="dashboard-top-grid">
 <section className="dashboard-revenue" aria-label="Faturamento e evolução financeira">
@@ -631,26 +609,26 @@ export default function DashboardPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
           <div className="dashboard-revenue-value" style={{ cursor: 'pointer' }} onClick={() => goTo(stats.isNegocioOn ? 'financas-negocio' : 'financas-pessoais')}>
             <span style={{ fontSize: 12, color: 'var(--text3)', fontWeight: 500 }}>Faturamento ({MESES_CURTOS[mesAtual]}):</span>
-            <strong style={{ fontSize: 16, color: 'var(--green)', fontWeight: 700 }}>{fmtBRL(stats.recMesAtual)}</strong>
+            <strong style={{ fontSize: 16, color: 'var(--green)', fontWeight: 700 }}><CountUp value={stats.recMesAtual} format={fmtBRL} /></strong>
             <Trend value={stats.trendRec} suffix={`vs ${mesLabel}`} />
           </div>
           {stats.isRecorrenciaOn && (
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, cursor: 'pointer' }} onClick={() => goTo('recorrencia')}>
               <span style={{ fontSize: 12, color: 'var(--text3)' }}>MRR:</span>
-              <strong style={{ fontSize: 14, color: 'var(--text)' }}>{fmtBRL(stats.mrr)}</strong>
+              <strong style={{ fontSize: 14, color: 'var(--text)' }}><CountUp value={stats.mrr} format={fmtBRL} order={1} /></strong>
               {stats.mrrSemData > 0 && <span style={{ fontSize: 11, color: 'var(--text3)' }}>{stats.mrrSemData} sem data no histórico</span>}
             </div>
           )}
           {stats.isPessoalOn && (
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, cursor: 'pointer' }} onClick={() => goTo('financas-pessoais')}>
               <span style={{ fontSize: 12, color: 'var(--text3)' }}>Desp. Pessoais:</span>
-              <strong style={{ fontSize: 14, color: 'var(--red)' }}>{fmtBRL(stats.despMesAtual)}</strong>
+              <strong style={{ fontSize: 14, color: 'var(--red)' }}><CountUp value={stats.despMesAtual} format={fmtBRL} order={2} /></strong>
             </div>
           )}
           {stats.isProjetosOn && (
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, cursor: 'pointer' }} onClick={() => goTo('projetos')}>
               <span style={{ fontSize: 12, color: 'var(--text3)' }}>Projetos ativos:</span>
-              <strong style={{ fontSize: 14, color: 'var(--text)' }}>{stats.projAtivos}</strong>
+              <strong style={{ fontSize: 14, color: 'var(--text)' }}><CountUp value={stats.projAtivos} order={3} /></strong>
             </div>
           )}
         </div>
@@ -673,7 +651,7 @@ export default function DashboardPage() {
           <motion.div
             className={`dash-glass-card dash-bento-chart-main ${(!stats.isLeadsOn && !stats.isPessoalOn) ? 'full-width' : ''}`}
             custom={0}
-            variants={fadeUp}
+            variants={sectionEntry}
             initial="hidden"
             animate="visible"
           >
@@ -710,243 +688,16 @@ export default function DashboardPage() {
                 <CartesianGrid strokeDasharray="3 4" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--text3)' }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: 'var(--text3)' }} axisLine={false} tickLine={false} tickFormatter={v => `R$${(v / 1000).toFixed(0)}k`} width={50} />
-                <Tooltip content={<CustomTooltip />} />
-                <Area type="monotone" dataKey="Receita" stroke="var(--chart-lime)" strokeWidth={2} fill="url(#gradReceita)" dot={false} activeDot={{ r: 4, fill: 'var(--chart-lime)', stroke: '#171717', strokeWidth: 2 }} animationDuration={1000} />
-                <Area type="monotone" dataKey="Despesas" stroke="var(--chart-coral)" strokeWidth={2} fill="url(#gradDespesa)" dot={false} activeDot={{ r: 4, fill: 'var(--chart-coral)', stroke: '#171717', strokeWidth: 2 }} animationDuration={1000} animationBegin={200} />
+                <Tooltip isAnimationActive={false} content={<CustomTooltip />} />
+                <Area type="monotone" dataKey="Receita" stroke="var(--chart-lime)" strokeWidth={2} fill="url(#gradReceita)" dot={false} activeDot={{ r: 4, fill: 'var(--chart-lime)', stroke: '#171717', strokeWidth: 2 }} {...chartMotion()} />
+                <Area type="monotone" dataKey="Despesas" stroke="var(--chart-coral)" strokeWidth={2} fill="url(#gradDespesa)" dot={false} activeDot={{ r: 4, fill: 'var(--chart-coral)', stroke: '#171717', strokeWidth: 2 }} {...chartMotion(1)} />
               </AreaChart>
             </ResponsiveContainer>
           </motion.div>
         )}
 
 </section>
-<section className="dashboard-operations-panel" aria-label="Indicadores operacionais">
-<div className="dashboard-section-heading">Seu negócio hoje<span>Metas e pendências</span></div>
-      {/* ─── T2.6: Primeira Linha "Hoje" ─────────────────────────────────── */}
-      <div className="dashboard-operations">
-        {/* 1. Meta de abordagens do dia */}
-        <div
-          className="dashboard-operation"
-          role="link"
-          tabIndex={0}
-          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.click(); }}
-          onClick={() => goTo('leads')}
-          style={{
-            border: '1px solid var(--border)',
-            cursor: 'pointer',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 6,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>
-              Abordagens Hoje
-            </span>
-            <span style={{
-              fontSize: 11,
-              fontWeight: 700,
-              padding: '2px 7px',
-              borderRadius: 99,
-              background: hojeStats.abordagensHoje >= hojeStats.metaAbordagens ? 'var(--green-bg)' : 'rgba(59,130,246,0.12)',
-              color: hojeStats.abordagensHoje >= hojeStats.metaAbordagens ? 'var(--green)' : 'var(--blue)',
-            }}>
-              {hojeStats.abordagensHoje}/{hojeStats.metaAbordagens}
-            </span>
-          </div>
-          <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 6 }}>
-            {hojeStats.abordagensHoje >= hojeStats.metaAbordagens ? (
-              <>
-                <span>Meta batida!</span>
-                <svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 16, height: 16 }}>
-                  <circle cx="12" cy="12" r="9" />
-                  <circle cx="12" cy="12" r="5" />
-                  <circle cx="12" cy="12" r="1.5" fill="var(--green)" />
-                </svg>
-              </>
-            ) : (
-              `Faltam ${Math.max(0, hojeStats.metaAbordagens - hojeStats.abordagensHoje)}`
-            )}
-          </div>
-          <div style={{ height: 5, background: 'var(--bg3)', borderRadius: 99, overflow: 'hidden' }}>
-            <div style={{
-              height: '100%',
-              width: `${Math.min(100, (hojeStats.abordagensHoje / hojeStats.metaAbordagens) * 100)}%`,
-              background: hojeStats.abordagensHoje >= hojeStats.metaAbordagens ? 'var(--green)' : 'var(--blue)',
-              borderRadius: 99,
-            }} />
-          </div>
-        </div>
-
-        {/* 2. NFs e mensalidades pendentes do mês */}
-        <div
-          className="dashboard-operation"
-          role="link"
-          tabIndex={0}
-          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.click(); }}
-          onClick={() => goTo('recorrencia')}
-          style={{
-            border: '1px solid var(--border)',
-            cursor: 'pointer',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 5,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>
-              Fechamento do Mês
-            </span>
-            <span style={{
-              fontSize: 10,
-              fontWeight: 700,
-              padding: '2px 7px',
-              borderRadius: 99,
-              background: (hojeStats.nfsPendentes + hojeStats.mensalidadesPendentes) === 0 ? 'var(--green-bg)' : 'rgba(245,158,11,0.12)',
-              color: (hojeStats.nfsPendentes + hojeStats.mensalidadesPendentes) === 0 ? 'var(--green)' : 'var(--amber)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 3,
-            }}>
-              {(hojeStats.nfsPendentes + hojeStats.mensalidadesPendentes) === 0 ? (
-                <>
-                  <span>Em dia</span>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ width: 10, height: 10 }}><path d="m20 6-11 11-5-5"/></svg>
-                </>
-              ) : 'Atenção'}
-            </span>
-          </div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>
-            {hojeStats.nfsPendentes} NF(s) • {hojeStats.mensalidadesPendentes} mens.
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--text3)' }}>
-            Pendentes em {MESES_CURTOS[mesAtual]}/{anoAtual}
-          </div>
-        </div>
-
-        {/* 3. DAS a vencer & despesas fixas */}
-        <div
-          className="dashboard-operation"
-          role="link"
-          tabIndex={0}
-          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.click(); }}
-          onClick={() => goTo('financas-negocio')}
-          style={{
-            border: '1px solid var(--border)',
-            cursor: 'pointer',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 5,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>
-              DAS & Impostos
-            </span>
-            <span style={{
-              fontSize: 10,
-              fontWeight: 700,
-              padding: '2px 7px',
-              borderRadius: 99,
-              background: hojeStats.dasPendente ? 'rgba(245,158,11,0.12)' : 'var(--green-bg)',
-              color: hojeStats.dasPendente ? 'var(--amber)' : 'var(--green)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 3,
-            }}>
-              {hojeStats.dasPendente ? 'Vence dia 20' : hojeStats.dasPago ? (
-                <>
-                  <span>DAS Pago</span>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ width: 10, height: 10 }}><path d="m20 6-11 11-5-5"/></svg>
-                </>
-              ) : 'Ver fixas'}
-            </span>
-          </div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: hojeStats.dasPendente ? 'var(--amber)' : 'var(--text)' }}>
-            {hojeStats.dasPendente ? 'DAS MEI Pendente' : hojeStats.dasPago ? 'DAS MEI Quitado' : 'Sem DAS pendente'}
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--text3)' }}>
-            {hojeStats.despNegocioPendentes} despesa(s) do negócio a pagar
-          </div>
-        </div>
-
-        {/* 4. Sites Offline (Uptime) */}
-        <div
-          className="dashboard-operation"
-          role="link"
-          tabIndex={0}
-          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.click(); }}
-          onClick={() => goTo('uptime')}
-          style={{
-            border: `1px solid ${hojeStats.offlineSites > 0 ? 'rgba(239,68,68,0.4)' : 'var(--border)'}`,
-            cursor: 'pointer',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 5,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>
-              Uptime Sites
-            </span>
-            <span style={{
-              fontSize: 10,
-              fontWeight: 700,
-              padding: '2px 7px',
-              borderRadius: 99,
-              background: hojeStats.offlineSites > 0 ? 'var(--red-bg)' : 'var(--green-bg)',
-              color: hojeStats.offlineSites > 0 ? 'var(--red)' : 'var(--green)',
-            }}>
-              {hojeStats.offlineSites > 0 ? `${hojeStats.offlineSites} offline` : '100% online'}
-            </span>
-          </div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: hojeStats.offlineSites > 0 ? 'var(--red)' : 'var(--text)' }}>
-            {hojeStats.offlineSites > 0 ? `${hojeStats.offlineSites} site(s) fora do ar` : `${hojeStats.onlineSites} online`}
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--text3)' }}>
-            {hojeStats.totalMonitors} monitorado(s) no total
-          </div>
-        </div>
-
-        {/* 5. Previsão resumida do mês */}
-        <div
-          className="dashboard-operation"
-          role="link"
-          tabIndex={0}
-          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.click(); }}
-          onClick={() => goTo('financas-negocio')}
-          style={{
-            border: '1px solid var(--border)',
-            cursor: 'pointer',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 5,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.05em' }}>
-              Previsão {MESES_CURTOS[mesAtual]}
-            </span>
-            {hojeStats.faltaFecharMes <= 0 ? (
-              <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 99, background: 'var(--green-bg)', color: 'var(--green)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                <span>Meta batida</span>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ width: 10, height: 10 }}><path d="m20 6-11 11-5-5"/></svg>
-              </span>
-            ) : hojeStats.projFaltantesMes > 0 ? (
-              <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 99, background: 'var(--amber-bg)', color: 'var(--amber)' }}>
-                ≈ {hojeStats.projFaltantesMes} proj.
-              </span>
-            ) : null}
-          </div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--green)' }}>
-            {fmtBRL(hojeStats.garantidoMes)} <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text3)' }}>garantido</span>
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--text3)' }}>
-            {hojeStats.faltaFecharMes > 0 ? `Falta fechar ${fmtBRL(hojeStats.faltaFecharMes)}` : `Meta de ${fmtBRL(hojeStats.metaMensal)} superada`}
-          </div>
-        </div>
-      </div>
-
-</section>
+<BusinessTodayPanel stats={hojeStats} month={MESES_COMPLETOS[mesAtual]} goTo={goTo} />
 </div>
       {/* ─── KPI Row (Recolhido por padrão, expansível) ──────────────────── */}
       {showCharts && (
@@ -956,7 +707,7 @@ export default function DashboardPage() {
             index={0}
             icon={<IconReceita />}
             label={stats.isNegocioOn ? "Receita Negócio" : "Receita Pessoal"}
-            value={fmtBRL(stats.recMesAtual)}
+            value={stats.recMesAtual} format={fmtBRL}
             trend={stats.trendRec}
             trendLabel={`vs ${mesLabel}`}
             sparkData={stats.sparkRec}
@@ -969,7 +720,7 @@ export default function DashboardPage() {
             index={1}
             icon={<IconDespesa />}
             label="Despesas Pessoais"
-            value={fmtBRL(stats.despMesAtual)}
+            value={stats.despMesAtual} format={fmtBRL}
             trend={stats.trendDesp}
             trendInvert={true}
             trendLabel={`vs ${mesLabel}`}
@@ -1010,7 +761,7 @@ export default function DashboardPage() {
             index={4}
             icon={<IconRecorrencia />}
             label="Recorrência (MRR)"
-            value={fmtBRL(stats.mrr)}
+            value={stats.mrr} format={fmtBRL}
             trendLabel="Serviços ativos"
             sparkData={stats.sparkRecorr}
             accentColor="#a855f7"
@@ -1022,477 +773,395 @@ export default function DashboardPage() {
 
       <div className="dash-bento-grid">
 
-        {/* F4: Meta de Faturamento — Segmentada (Salesforce / Crextio Style) */}
-        {stats.isMetaActive && (
-          <motion.div
-            className={`segmented-metric-container ${!showCharts || !(stats.isLeadsOn || stats.isPessoalOn) ? 'full-width' : ''}`}
-            custom={0}
-            variants={fadeUp}
-            initial="hidden"
-            animate="visible"
-          >
-            <div className="segmented-metric-header">
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)' }}>Meta de Faturamento — {mesLabel}</div>
-                <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Progresso acumulado e projeção do período</div>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span style={{ fontSize: 13, color: 'var(--text2)' }}>
-                  <strong style={{ color: 'var(--accent)', fontWeight: 700 }}>{fmtBRL(stats.recMesAtual)}</strong> de {fmtBRL(stats.metaFaturamento)}
-                </span>
-                <span className="sidebar-brand-tag" style={{ fontSize: 12, padding: '3px 9px' }}>
-                  {stats.metaPct.toFixed(1)}% atingido
-                </span>
-              </div>
-            </div>
-
-            {/* Segmented Track Bar */}
-            <div className="segmented-metric-track">
-              <div
-                className="segmented-metric-bar"
-                style={{
-                  width: `${Math.min(100, stats.metaPct)}%`,
-                  background: stats.metaPct >= 100 ? 'var(--green)' : 'var(--chart-lime)',
-                }}
-                title={`Faturamento Realizado: ${fmtBRL(stats.recMesAtual)}`}
-              />
-            </div>
-
-            <div className="segmented-metric-legend">
-              <div className="segmented-legend-item">
-                <span className="segmented-legend-dot" style={{ background: 'var(--accent)' }} />
-                <span>Realizado ({fmtBRL(stats.recMesAtual)})</span>
-              </div>
-              <div className="segmented-legend-item">
-                <span className="segmented-legend-dot" style={{ background: 'var(--text3)' }} />
-                <span>Restante ({fmtBRL(Math.max(0, stats.metaFaturamento - stats.recMesAtual))})</span>
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        {/* F3: Alertas Críticos */}
-        {(stats.projetosAtrasados.length > 0 || stats.recorrenciasVencendo.length > 0) && (
-          <motion.div
-            className="dash-glass-card full-width"
-            custom={1}
-            variants={fadeUp}
-            initial="hidden"
-            animate="visible"
-            style={{ border: '1px solid rgba(239, 68, 68, 0.3)', background: 'rgba(239, 68, 68, 0.03)' }}
-          >
-            <div className="dash-glass-card-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ color: 'var(--red)' }}><IconNote /></span>
-                <div className="dash-glass-card-title" style={{ color: 'var(--red)' }}>Alertas Críticos</div>
-              </div>
-            </div>
-            <div className="dash-glass-card-body" style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-              {stats.projetosAtrasados.map(p => (
-                <div                  key={p.id}                  className="card-in"
-                  onClick={() => useDash.getState().openProjectView(p.id)}
-                  style={{ background: 'var(--bg1)', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border)', flex: 1, minWidth: 200, cursor: 'pointer' }}
-                >
-                  <div style={{ fontSize: 12, color: 'var(--red)', fontWeight: 600, marginBottom: 4 }}>Projeto Atrasado</div>
-                  <div style={{ fontWeight: 500, fontSize: 14 }}>{p.cliente}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>Prazo era: {fmtDate(p.prazo)}</div>
+        <div className="dash-widget-columns">
+          <div className="dash-widget-stack">
+            {/* F4: Meta de Faturamento — Segmentada (Salesforce / Crextio Style) */}
+            {stats.isMetaActive && (
+              <motion.div
+                className="segmented-metric-container"
+                custom={0}
+                variants={sectionEntry}
+                initial="hidden"
+                animate="visible"
+              >
+                <div className="segmented-metric-header">
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)' }}>Meta de Faturamento — {mesLabel}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Progresso acumulado e projeção do período</div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span style={{ fontSize: 13, color: 'var(--text2)' }}>
+                      <strong style={{ color: 'var(--accent)', fontWeight: 700 }}><CountUp value={stats.recMesAtual} format={fmtBRL} /></strong> de {fmtBRL(stats.metaFaturamento)}
+                    </span>
+                    <span className="sidebar-brand-tag" style={{ fontSize: 12, padding: '3px 9px' }}>
+                      {stats.metaPct.toFixed(1)}% atingido
+                    </span>
+                  </div>
                 </div>
-              ))}
-              {stats.recorrenciasVencendo.map(r => (
-                <div                  key={r.id}                  className="card-in"
-                  onClick={() => { useDash.getState().goTo('recorrencia'); }}
-                  style={{ background: 'var(--bg1)', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border)', flex: 1, minWidth: 200, cursor: 'pointer' }}
-                >
-                  <div style={{ fontSize: 12, color: '#f59e0b', fontWeight: 600, marginBottom: 4 }}>Recorrência Vencendo</div>
-                  <div style={{ fontWeight: 500, fontSize: 14 }}>{r.cliente}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>Vence: {fmtDate(fmtDateISO(r.proximoVencimento))}</div>
-                </div>
-              ))}
-            </div>
-          </motion.div>
-        )}
 
-        {/* Dynamic Donut (Leads OR Personal Expenses) */}
-        {showCharts && (stats.isLeadsOn || stats.isPessoalOn) && (
-          <motion.div
-            className={`dash-glass-card dash-bento-donut ${!(stats.isNegocioOn || stats.isPessoalOn) ? 'full-width' : ''}`}
-            custom={1}
-            variants={fadeUp}
-            initial="hidden"
-            animate="visible"
-          >
-            <div className="dash-glass-card-header">
-              <div>
-                <div className="dash-glass-card-title">
-                  {stats.isLeadsOn ? 'Pipeline de Leads' : 'Despesas por Categoria'}
+                {/* Segmented Track Bar */}
+                <div className="segmented-metric-track">
+                  <div
+                    className="segmented-metric-bar motion-meter"
+                    style={{
+                      '--fraction': Math.min(100, stats.metaPct) / 100,
+                      background: stats.metaPct >= 100 ? 'var(--green)' : 'var(--chart-lime)',
+                    }}
+                    title={`Faturamento Realizado: ${fmtBRL(stats.recMesAtual)}`}
+                  />
                 </div>
-                <div className="dash-glass-card-sub">
-                  {stats.isLeadsOn ? `${stats.totalLeads} leads no total` : 'Distribuição mensal'}
+
+                <div className="segmented-metric-legend">
+                  <div className="segmented-legend-item">
+                    <span className="segmented-legend-dot" style={{ background: 'var(--accent)' }} />
+                    <span>Realizado ({fmtBRL(stats.recMesAtual)})</span>
+                  </div>
+                  <div className="segmented-legend-item">
+                    <span className="segmented-legend-dot" style={{ background: 'var(--text3)' }} />
+                    <span>Restante ({fmtBRL(Math.max(0, stats.metaFaturamento - stats.recMesAtual))})</span>
+                  </div>
                 </div>
-              </div>
-              {stats.isLeadsOn && (
-                <span className="status-badge-mini">
-                  {stats.conversionRate.toFixed(2)}% Conversão
-                </span>
-              )}
-            </div>
-            {(stats.isLeadsOn ? stats.leadsByStatus.length : stats.personalExpByCat.length) > 0 ? (
-              <>
-                <ResponsiveContainer width="100%" height={160}>
-                  <PieChart>
-                    <Pie
-                      data={stats.isLeadsOn ? stats.leadsByStatus : stats.personalExpByCat}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={45}
-                      outerRadius={70}
-                      paddingAngle={3}
-                      dataKey="value"
-                      animationBegin={200}
-                      animationDuration={900}
-                    >
-                      {(stats.isLeadsOn ? stats.leadsByStatus : stats.personalExpByCat).map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.fill} stroke="transparent" />
-                      ))}
-                    </Pie>
-                    <Tooltip content={<CustomPieTooltip />} />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="dash-donut-legend">
-                  {(stats.isLeadsOn ? stats.leadsByStatus : stats.personalExpByCat).map(s => (
-                    <div key={s.name} className="dash-donut-legend-item">
-                      <span className="dash-donut-legend-dot" style={{ background: s.fill }} />
-                      <span className="dash-donut-legend-name">{s.name}</span>
-                      <span className="dash-donut-legend-val">
-                        {stats.isLeadsOn ? s.value : fmtBRL(s.value)}
-                      </span>
+              </motion.div>
+            )}
+
+            {/* Dynamic Donut (Leads OR Personal Expenses) */}
+            {showCharts && (stats.isLeadsOn || stats.isPessoalOn) && (
+              <motion.div
+                className={`dash-glass-card dash-bento-donut ${!(stats.isNegocioOn || stats.isPessoalOn) ? 'full-width' : ''}`}
+                custom={1}
+                variants={sectionEntry}
+                initial="hidden"
+                animate="visible"
+              >
+                <div className="dash-glass-card-header">
+                  <div>
+                    <div className="dash-glass-card-title">
+                      {stats.isLeadsOn ? 'Pipeline de Leads' : 'Despesas por Categoria'}
                     </div>
+                    <div className="dash-glass-card-sub">
+                      {stats.isLeadsOn ? `${stats.totalLeads} leads no total` : 'Distribuição mensal'}
+                    </div>
+                  </div>
+                  {stats.isLeadsOn && (
+                    <span className="status-badge-mini">
+                      {stats.conversionRate.toFixed(2)}% Conversão
+                    </span>
+                  )}
+                </div>
+                {(stats.isLeadsOn ? stats.leadsByStatus.length : stats.personalExpByCat.length) > 0 ? (
+                  <>
+                    <ResponsiveContainer width="100%" height={160}>
+                      <PieChart>
+                        <Pie
+                          data={stats.isLeadsOn ? stats.leadsByStatus : stats.personalExpByCat}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={45}
+                          outerRadius={70}
+                          paddingAngle={3}
+                          dataKey="value"
+                          isAnimationActive={false}
+                          shape={<ChartSector count={(stats.isLeadsOn ? stats.leadsByStatus : stats.personalExpByCat).length} />}
+                        >
+                          {(stats.isLeadsOn ? stats.leadsByStatus : stats.personalExpByCat).map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.fill} stroke="transparent" />
+                          ))}
+                        </Pie>
+                        <Tooltip isAnimationActive={false} content={<CustomPieTooltip />} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <MotionSequence className="dash-donut-legend">
+                      {(stats.isLeadsOn ? stats.leadsByStatus : stats.personalExpByCat).map(s => (
+                        <div key={s.name} className="dash-donut-legend-item">
+                          <span className="dash-donut-legend-dot" style={{ background: s.fill }} />
+                          <span className="dash-donut-legend-name">{s.name}</span>
+                          <span className="dash-donut-legend-val">
+                            {stats.isLeadsOn ? s.value : fmtBRL(s.value)}
+                          </span>
+                        </div>
+                      ))}
+                    </MotionSequence>
+                  </>
+                ) : (
+                  <div className="dash-empty" style={{ padding: '40px 0', textAlign: 'center' }}>
+                    {stats.isLeadsOn ? 'Nenhum lead cadastrado.' : 'Nenhuma despesa este mês.'}
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            {/* Leads para Abordar */}
+            {stats.isLeadsOn && (
+              <motion.div
+                className="dash-glass-card dash-bento-leads"
+                custom={3}
+                variants={sectionEntry}
+                initial="hidden"
+                animate="visible"
+              >
+                <div className="dash-glass-card-header">
+                  <div>
+                    <div className="dash-glass-card-title">Leads para Abordar</div>
+                    <div className="dash-glass-card-sub">{stats.leadsNovos} novo{stats.leadsNovos !== 1 ? 's' : ''} aguardando</div>
+                  </div>
+                  <button className="btn btn-sm btn-secondary" onClick={() => goTo('leads')}>ver todos</button>
+                </div>
+                <div className="dash-glass-card-body">
+                  {!stats.leadsParaAbordar.length ? (
+                    <div className="dash-empty">Nenhum lead novo para contatar.</div>
+                  ) : stats.leadsParaAbordar.map((l, i) => (
+                    <motion.div
+                      key={l.id}
+                      className="dash-lead-item"
+                      initial={{ opacity: 0, x: 8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: Math.min(i, 3) * 0.035, duration: 0.35 }}
+                    >
+                      <div className="dash-lead-avatar">
+                        {(l.nome || '?')[0].toUpperCase()}
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div className="dash-lead-name">{l.nome}</div>
+                        <div className="dash-lead-nicho">{l.nicho || 'Sem nicho'}</div>
+                      </div>
+                      <div className="dash-lead-phone">
+                        <CopyCell text={l.telefone} />
+                      </div>
+                    </motion.div>
                   ))}
                 </div>
-              </>
-            ) : (
-              <div className="dash-empty" style={{ padding: '40px 0', textAlign: 'center' }}>
-                {stats.isLeadsOn ? 'Nenhum lead cadastrado.' : 'Nenhuma despesa este mês.'}
-              </div>
+              </motion.div>
             )}
-          </motion.div>
-        )}
-
-        {/* Lembretes & Tarefas */}
-        <motion.div
-          className={`dash-glass-card dash-bento-lembretes ${!stats.isLeadsOn ? 'full-width' : ''}`}
-          custom={2}
-          variants={fadeUp}
-          initial="hidden"
-          animate="visible"
-        >
-          <div className="dash-glass-card-header">
-            <div>
-              <div className="dash-glass-card-title">Lembretes & Tarefas</div>
-              <div className="dash-glass-card-sub">
-                {stats.lembretes.filter(l => !l.concluido).length} pendente{stats.lembretes.filter(l => !l.concluido).length !== 1 ? 's' : ''}
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              {/* Segmented View Switcher */}
-              <div style={{
-                display: 'inline-flex',
-                background: 'var(--bg3)',
-                padding: 3,
-                borderRadius: 'var(--radius-sm)',
-                border: 'none'
-              }}>
-                <button
-                  type="button"
-                  aria-pressed={lembretesView === 'lista'}
-                  onClick={() => setLembretesView('lista')}
-                  title="Exibir em Lista"
-                  style={{
-                    padding: '4px 10px',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    borderRadius: 6,
-                    border: 'none',
-                    background: lembretesView === 'lista' ? 'var(--bg1)' : 'transparent',
-                    color: lembretesView === 'lista' ? 'var(--text)' : 'var(--text3)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13 }}>
-                    <line x1="8" y1="6" x2="21" y2="6"/>
-                    <line x1="8" y1="12" x2="21" y2="12"/>
-                    <line x1="8" y1="18" x2="21" y2="18"/>
-                    <line x1="3" y1="6" x2="3.01" y2="6"/>
-                    <line x1="3" y1="12" x2="3.01" y2="12"/>
-                    <line x1="3" y1="18" x2="3.01" y2="18"/>
-                  </svg>
-                  Lista
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={lembretesView === 'calendario'}
-                  onClick={() => setLembretesView('calendario')}
-                  title="Exibir Calendário Mensal"
-                  style={{
-                    padding: '4px 10px',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    borderRadius: 6,
-                    border: 'none',
-                    background: lembretesView === 'calendario' ? 'var(--bg1)' : 'transparent',
-                    color: lembretesView === 'calendario' ? 'var(--text)' : 'var(--text3)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13 }}>
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                    <line x1="16" y1="2" x2="16" y2="6"/>
-                    <line x1="8" y1="2" x2="8" y2="6"/>
-                    <line x1="3" y1="10" x2="21" y2="10"/>
-                  </svg>
-                  Calendário
-                </button>
-              </div>
-
-              <Button
-                variant="primary" size="sm"
-                onClick={() => openModal('lembrete')}
-              >
-                + Novo
-              </Button>
-            </div>
           </div>
-          <div className="dash-glass-card-body dash-card-scroll">
-            {lembretesView === 'calendario' ? (
-              <LembretesCalendar />
-            ) : !stats.lembretes.length ? (
-              <div className="dash-empty" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 15, height: 15, color: 'var(--green)' }}>
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                <span>Tudo em dia</span>
-              </div>
-            ) : stats.lembretes.map((r, i) => {
-              const taskDate = r.prazo;
-              const taskTime = r.horario;
-              let deadline = null;
-              if (taskDate) {
-                deadline = taskTime ? new Date(`${taskDate}T${taskTime}`) : new Date(`${taskDate}T23:59:59`);
-              }
-              const isOverdue = deadline && now > deadline && !r.concluido;
-              const todayStr = now.toISOString().split('T')[0];
-              const tomorrow = new Date(now);
-              tomorrow.setDate(tomorrow.getDate() + 1);
-              const tomorrowStr = tomorrow.toISOString().split('T')[0];
-              const isSoon = !isOverdue && !r.concluido && (taskDate === todayStr || taskDate === tomorrowStr);
-              const deadlineColor = isOverdue ? 'var(--red)' : isSoon ? 'var(--amber)' : 'var(--text3)';
+          <div className="dash-widget-stack">
+            {(stats.projetosAtrasados.length > 0 || stats.recorrenciasVencendo.length > 0) && (
+              <section className="dash-glass-card dash-alerts" aria-labelledby="dash-alerts-title">
+                <h2 id="dash-alerts-title"><IconNote /> Alertas Críticos</h2>
+                <MotionSequence className="dash-alert-list">
+                  {stats.projetosAtrasados.map(p => (
+                    <button type="button" key={p.id} className="dash-alert is-overdue" onClick={() => openProjectView(p.id)}>
+                      <span>Projeto atrasado</span><strong>{p.cliente}</strong><small>Prazo {fmtDate(p.prazo)}</small>
+                    </button>
+                  ))}
+                  {stats.recorrenciasVencendo.map(r => (
+                    <button type="button" key={r.id} className="dash-alert" onClick={() => { goTo('recorrencia'); openModal('recorrencia', r.id); }}>
+                      <span>Recorrência vencendo</span><strong>{r.cliente}</strong><small>Vence {fmtDate(fmtDateISO(r.proximoVencimento))}</small>
+                    </button>
+                  ))}
+                </MotionSequence>
+              </section>
+            )}
 
-              return (
-                <motion.div
-                  key={r.id}
-                  className={`dash-reminder-item ${r.concluido ? 'concluido' : ''} ${isOverdue ? 'overdue' : ''}`}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.3 + i * 0.06 }}
-                >
-                  <div className="dash-reminder-row">
-                    <label className="dash-reminder-check">
-                      <input
-                        type="checkbox"
-                        aria-label={`Concluir ${r.titulo}`}
-                        checked={!!r.concluido}
-                        onChange={() => toggleLembrete(r.id, r.concluido)}
-                      />
-                      <span className="dash-reminder-checkmark" />
-                    </label>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="dash-reminder-title" style={{
-                        textDecoration: r.concluido ? 'line-through' : 'none',
-                        opacity: r.concluido ? 0.45 : 1,
-                      }}>
-                        {r.titulo}
-                      </div>
-                      <div className="dash-reminder-meta">
-                        {r.categoria && <span className="task-cat-tag">{r.categoria}</span>}
-                        {r.prioridade && <Badge status={r.prioridade} />}
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 3, color: deadlineColor }}>
-                          <IconCalendar />{fmtDate(r.prazo)}
-                        </span>
-                        {r.horario && (
-                          <span style={{ display: 'flex', alignItems: 'center', gap: 3, color: 'var(--text3)' }}>
-                            <IconClock />{r.horario}
-                          </span>
-                        )}
-                        {r.descricao && (
-                          <span
-                            style={{ display: 'flex', alignItems: 'center', gap: 3, color: 'var(--accent)', cursor: 'pointer' }}
-                            onClick={() => openModal('verNota', r.id)}
-                            onMouseEnter={e => e.currentTarget.style.textDecoration = 'underline'}
-                            onMouseLeave={e => e.currentTarget.style.textDecoration = 'none'}
-                          >
-                            <IconNote />Nota
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="dash-reminder-actions">
-                      <button className="btn-icon-sub" onClick={() => openModal('lembrete', r.id)} title="Editar">
-                        <IconEdit />
-                      </button>
-                      <button className="btn-icon-sub text-danger" onClick={() => deleteLembrete(r.id)} title="Excluir">
-                        <IconTrash />
-                      </button>
-                    </div>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-        </motion.div>
-
-        {/* Leads para Abordar */}
-        {stats.isLeadsOn && (
-          <motion.div
-            className="dash-glass-card dash-bento-leads"
-            custom={3}
-            variants={fadeUp}
-            initial="hidden"
-            animate="visible"
-          >
-            <div className="dash-glass-card-header">
-              <div>
-                <div className="dash-glass-card-title">Leads para Abordar</div>
-                <div className="dash-glass-card-sub">{stats.leadsNovos} novo{stats.leadsNovos !== 1 ? 's' : ''} aguardando</div>
-              </div>
-              <button className="btn btn-sm btn-secondary" onClick={() => goTo('leads')}>ver todos</button>
-            </div>
-            <div className="dash-glass-card-body">
-              {!stats.leadsParaAbordar.length ? (
-                <div className="dash-empty">Nenhum lead novo para contatar.</div>
-              ) : stats.leadsParaAbordar.map((l, i) => (
-                <motion.div
-                  key={l.id}
-                  className="dash-lead-item"
-                  initial={{ opacity: 0, x: 8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.3 + i * 0.08, duration: 0.35 }}
-                  whileHover={{ x: -4, transition: { duration: 0.15 } }}
-                >
-                  <div className="dash-lead-avatar">
-                    {(l.nome || '?')[0].toUpperCase()}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="dash-lead-name">{l.nome}</div>
-                    <div className="dash-lead-nicho">{l.nicho || 'Sem nicho'}</div>
-                  </div>
-                  <div className="dash-lead-phone">
-                    <CopyCell text={l.telefone} />
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
-        )}
-
-        {/* Projetos em andamento */}
-        {stats.isProjetosOn && (
-          <>
+            {/* Lembretes & Tarefas */}
             <motion.div
-              className={`dash-glass-card dash-bento-projetos ${(!showCharts || stats.projetosByStatus.length === 0) ? 'full-width' : ''}`}
-              custom={4}
-              variants={fadeUp}
+              className={`dash-glass-card dash-bento-lembretes ${!stats.isLeadsOn ? 'full-width' : ''}`}
+              custom={2}
+              variants={sectionEntry}
               initial="hidden"
               animate="visible"
             >
               <div className="dash-glass-card-header">
                 <div>
-                  <div className="dash-glass-card-title">Projetos em Andamento</div>
-                  <div className="dash-glass-card-sub">{stats.projetosAndamento.length} projeto{stats.projetosAndamento.length !== 1 ? 's' : ''} ativo{stats.projetosAndamento.length !== 1 ? 's' : ''}</div>
+                  <div className="dash-glass-card-title">Lembretes & Tarefas</div>
+                  <div className="dash-glass-card-sub">
+                    {stats.lembretes.filter(l => !l.concluido).length} pendente{stats.lembretes.filter(l => !l.concluido).length !== 1 ? 's' : ''}
+                  </div>
                 </div>
-                <button className="btn btn-sm btn-secondary" onClick={() => goTo('projetos')}>ver todos</button>
+
+                <div className="dash-agenda-controls">
+                  <div className="dash-agenda-modes" role="group" aria-label="Visualização dos lembretes">
+                    {[['semana', 'Semana'], ['mes', 'Mês'], ['lista', 'Lista']].map(([view, label]) => (
+                      <button key={view} type="button" aria-pressed={lembretesView === view} onClick={() => setLembretesView(view)}>{label}</button>
+                    ))}
+                  </div>
+                  <Button
+                    variant="primary" size="sm"
+                    onClick={() => openModal('lembrete')}
+                  >
+                    + Novo
+                  </Button>
+                </div>
               </div>
-              <div className="dash-glass-card-body">
-                {!stats.projetosAndamento.length ? (
-                  <div className="dash-empty">Nenhum projeto em andamento.</div>
-                ) : stats.projetosAndamento.map((p, i) => {
-                  const ts = p.tarefas || [];
-                  const feito = ts.filter(t => t.col === 'feito').length;
-                  const pct = ts.length > 0 ? Math.round((feito / ts.length) * 100) : 0;
+              <div className="dash-glass-card-body dash-card-scroll">
+                {lembretesView !== 'lista' ? (
+                  <LembretesCalendar view={lembretesView} />
+                ) : !stats.lembretes.length ? (
+                  <div className="dash-empty" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 15, height: 15, color: 'var(--green)' }}>
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                    <span>Tudo em dia</span>
+                  </div>
+                ) : stats.lembretes.map((r, i) => {
+                  const taskDate = r.prazo;
+                  const taskTime = r.horario;
+                  let deadline = null;
+                  if (taskDate) {
+                    deadline = taskTime ? new Date(`${taskDate}T${taskTime}`) : new Date(`${taskDate}T23:59:59`);
+                  }
+                  const isOverdue = deadline && now > deadline && !r.concluido;
+                  const todayStr = now.toISOString().split('T')[0];
+                  const tomorrow = new Date(now);
+                  tomorrow.setDate(tomorrow.getDate() + 1);
+                  const tomorrowStr = tomorrow.toISOString().split('T')[0];
+                  const isSoon = !isOverdue && !r.concluido && (taskDate === todayStr || taskDate === tomorrowStr);
+                  const deadlineColor = isOverdue ? 'var(--red)' : isSoon ? 'var(--amber)' : 'var(--text3)';
+
                   return (
                     <motion.div
-                      key={p.id}
-                      className="dash-project-item"
-                      onClick={() => openProjectView(p.id)}
-                      whileHover={{ x: 4, transition: { duration: 0.15 } }}
-                      initial={{ opacity: 0, x: -8 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.3 + i * 0.08, duration: 0.35 }}
+                      key={r.id}
+                      className={`dash-reminder-item ${r.concluido ? 'concluido' : ''} ${isOverdue ? 'overdue' : ''}`}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: Math.min(i, 3) * 0.035 }}
                     >
-                      <div className="dash-project-item-header">
-                        <div className="dash-project-item-name">{p.cliente || 'Projeto sem nome'}</div>
-                        <div className="dash-project-item-val">{fmtBRL(p.valor)}</div>
-                      </div>
-                      {p.descricao && <div className="dash-project-item-desc">{p.descricao}</div>}
-                      {FEATURES.PROJECT_TASKS && (
-                        <div className="dash-project-progress-row">
-                          <div className="dash-project-progress-bar">
-                            <motion.div
-                              className="dash-project-progress-fill"
-                              initial={{ width: 0 }}
-                              animate={{ width: `${pct}%` }}
-                              transition={{ delay: 0.5 + i * 0.1, duration: 0.7, ease: 'easeOut' }}
-                            />
+                      <div className="dash-reminder-row">
+                        <label className="dash-reminder-check">
+                          <input
+                            type="checkbox"
+                            aria-label={`Concluir ${r.titulo}`}
+                            checked={!!r.concluido}
+                            onChange={() => toggleLembrete(r.id, r.concluido)}
+                          />
+                          <span className="dash-reminder-checkmark" />
+                        </label>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div className="dash-reminder-title" style={{
+                            textDecoration: r.concluido ? 'line-through' : 'none',
+                            opacity: r.concluido ? 0.45 : 1,
+                          }}>
+                            {r.titulo}
                           </div>
-                          <span className="dash-project-progress-label">{feito}/{ts.length} tarefas</span>
+                          <div className="dash-reminder-meta">
+                            {r.categoria && <span className="task-cat-tag">{r.categoria}</span>}
+                            {r.prioridade && <Badge status={r.prioridade} />}
+                            <span style={{ display: 'flex', alignItems: 'center', gap: 3, color: deadlineColor }}>
+                              <IconCalendar />{fmtDate(r.prazo)}
+                            </span>
+                            {r.horario && (
+                              <span style={{ display: 'flex', alignItems: 'center', gap: 3, color: 'var(--text3)' }}>
+                                <IconClock />{r.horario}
+                              </span>
+                            )}
+                            {r.descricao && (
+                              <span
+                                style={{ display: 'flex', alignItems: 'center', gap: 3, color: 'var(--accent)', cursor: 'pointer' }}
+                                onClick={() => openModal('verNota', r.id)}
+                                onMouseEnter={e => e.currentTarget.style.textDecoration = 'underline'}
+                                onMouseLeave={e => e.currentTarget.style.textDecoration = 'none'}
+                              >
+                                <IconNote />Nota
+                              </span>
+                            )}
+                          </div>
                         </div>
-                      )}
+                        <div className="dash-reminder-actions">
+                          <button className="btn-icon-sub" onClick={() => openModal('lembrete', r.id)} title="Editar">
+                            <IconEdit />
+                          </button>
+                          <button className="btn-icon-sub text-danger" onClick={() => deleteLembrete(r.id)} title="Excluir">
+                            <IconTrash />
+                          </button>
+                        </div>
+                      </div>
                     </motion.div>
                   );
                 })}
               </div>
             </motion.div>
 
-            {/* Status dos Projetos - Mini chart */}
-            {showCharts && stats.projetosByStatus.length > 0 && (
-              <motion.div
-                className="dash-glass-card dash-bento-proj-status"
-                custom={5}
-                variants={fadeUp}
-                initial="hidden"
-                animate="visible"
-              >
-                <div className="dash-glass-card-header">
-                  <div>
-                    <div className="dash-glass-card-title">Status dos Projetos</div>
-                    <div className="dash-glass-card-sub">{projetos.length} projetos</div>
+            {/* Projetos em andamento */}
+            {stats.isProjetosOn && (
+              <>
+                <motion.div
+                  className={`dash-glass-card dash-bento-projetos ${(!showCharts || stats.projetosByStatus.length === 0) ? 'full-width' : ''}`}
+                  custom={4}
+                  variants={sectionEntry}
+                  initial="hidden"
+                  animate="visible"
+                >
+                  <div className="dash-glass-card-header">
+                    <div>
+                      <div className="dash-glass-card-title">Projetos em Andamento</div>
+                      <div className="dash-glass-card-sub">{stats.projetosAndamento.length} projeto{stats.projetosAndamento.length !== 1 ? 's' : ''} ativo{stats.projetosAndamento.length !== 1 ? 's' : ''}</div>
+                    </div>
+                    <button className="btn btn-sm btn-secondary" onClick={() => goTo('projetos')}>ver todos</button>
                   </div>
-                </div>
-                <ResponsiveContainer width="100%" height={140}>
-                  <BarChart data={stats.projetosByStatus} margin={{ top: 8, right: 8, left: -25, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 4" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--text3)' }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 10, fill: 'var(--text3)' }} axisLine={false} tickLine={false} allowDecimals={false} />
-                    <Tooltip content={<CustomBarTooltip />} cursor={{ fill: 'rgba(255, 255, 255, 0.05)' }} />
-                    <Bar dataKey="value" name="Projetos" radius={[4, 4, 0, 0]} animationDuration={800}>
-                      {stats.projetosByStatus.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.fill} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </motion.div>
+                  <div className="dash-glass-card-body">
+                    {!stats.projetosAndamento.length ? (
+                      <div className="dash-empty">Nenhum projeto em andamento.</div>
+                    ) : stats.projetosAndamento.map((p, i) => {
+                      const ts = p.tarefas || [];
+                      const feito = ts.filter(t => t.col === 'feito').length;
+                      const pct = ts.length > 0 ? Math.round((feito / ts.length) * 100) : 0;
+                      return (
+                        <motion.div
+                          key={p.id}
+                          className="dash-project-item"
+                          onClick={() => openProjectView(p.id)}
+                          initial={{ opacity: 0, x: -8 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: Math.min(i, 3) * 0.035, duration: 0.35 }}
+                        >
+                          <div className="dash-project-item-header">
+                            <div className="dash-project-item-name">{p.cliente || 'Projeto sem nome'}</div>
+                            <div className="dash-project-item-val">{fmtBRL(p.valor)}</div>
+                          </div>
+                          {p.descricao && <div className="dash-project-item-desc">{p.descricao}</div>}
+                          {FEATURES.PROJECT_TASKS && (
+                            <div className="dash-project-progress-row">
+                              <div className="dash-project-progress-bar">
+                                <motion.div
+                                  className="dash-project-progress-fill"
+                                  style={{ width: `${pct}%`, transformOrigin: 'left' }}
+                                  initial={{ scaleX: 0 }}
+                                  animate={{ scaleX: 1 }}
+                                  transition={{ duration: 0.6, ease: easeOut }}
+                                />
+                              </div>
+                              <span className="dash-project-progress-label">{feito}/{ts.length} tarefas</span>
+                            </div>
+                          )}
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+
+                {/* Status dos Projetos - Mini chart */}
+                {showCharts && stats.projetosByStatus.length > 0 && (
+                  <motion.div
+                    className="dash-glass-card dash-bento-proj-status"
+                    custom={5}
+                    variants={sectionEntry}
+                    initial="hidden"
+                    animate="visible"
+                  >
+                    <div className="dash-glass-card-header">
+                      <div>
+                        <div className="dash-glass-card-title">Status dos Projetos</div>
+                        <div className="dash-glass-card-sub">{projetos.length} projetos</div>
+                      </div>
+                    </div>
+                    <ResponsiveContainer width="100%" height={140}>
+                      <BarChart data={stats.projetosByStatus} margin={{ top: 8, right: 8, left: -25, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 4" stroke="var(--border)" vertical={false} />
+                        <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--text3)' }} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fontSize: 10, fill: 'var(--text3)' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                        <Tooltip isAnimationActive={false} content={<CustomBarTooltip />} cursor={{ fill: 'rgba(255, 255, 255, 0.05)' }} />
+                        <Bar dataKey="value" name="Projetos" radius={[4, 4, 0, 0]} isAnimationActive={false} shape={<ChartBar count={stats.projetosByStatus.length} />}>
+                          {stats.projetosByStatus.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.fill} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </motion.div>
+                )}
+              </>
             )}
-          </>
-        )}
+          </div>
+        </div>
 
       </div>
 

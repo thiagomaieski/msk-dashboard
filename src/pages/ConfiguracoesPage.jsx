@@ -1,4 +1,9 @@
-import { useState, useEffect, useMemo } from 'react';
+import MotionSequence from '../components/ui/MotionSequence';
+import WaveTitle from '../components/ui/WaveTitle';
+import OverlayPresence from '../components/ui/OverlayPresence';
+import MotionLayer from '../components/ui/MotionLayer';
+import { useDialogFocus } from '../components/ui/useDialogFocus';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useDash, sortData, fmtBRL, uDoc, isAdminEmail } from '../store/useStore';
 import { setDoc } from '../firebase';
 import { Badge, EmptyState, NumberStepper } from '../components/shared';
@@ -99,6 +104,8 @@ export default function ConfiguracoesPage() {
     codigoServicoNfPadrao: configData.codigoServicoNfPadrao || ''
   });
   const [showPropostaModal, setShowPropostaModal] = useState(false);
+  const proposalRef = useRef(null);
+  useDialogFocus(showPropostaModal, proposalRef, () => setShowPropostaModal(false));
   const [propostaData, setPropostaData] = useState({ cliente: '', clienteDoc: '', descricao: '', tipoProjeto: '', prazo: '', valor: '', observacoes: '' });
   const [legalModal, setLegalModal] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -270,7 +277,7 @@ export default function ConfiguracoesPage() {
 
   return (
     <div>
-      <div className="page-header"><div className="page-title">Configurações</div></div>
+      <div className="page-header"><WaveTitle as="div" className="page-title">Configurações</WaveTitle></div>
 
       {/* Mobile horizontal tab scroller */}
       <div className="settings-tabs-mobile">
@@ -371,9 +378,9 @@ export default function ConfiguracoesPage() {
                 </div>
                 <div>
                    {profile.photoURL ? (
-                    <img                      src={profile.photoURL.includes('googleusercontent.com') ? profile.photoURL : `${profile.photoURL}${profile.photoURL.includes('?') ? '&' : '?'}_t=${profile.photoUpdated || 0}`}                      alt="Avatar"                      style={{ borderRadius: '50%', width: 64, height: 64, border: '2px solid var(--border)', objectFit: 'cover' }}                    />
+                    <img                      src={profile.photoURL.includes('googleusercontent.com') ? profile.photoURL : `${profile.photoURL}${profile.photoURL.includes('?') ? '&' : '?'}_t=${profile.photoUpdated || 0}`}                      alt="Avatar"                      className="account-avatar"                    />
                   ) : (
-                    <img src={nonProfilePhoto} alt="Avatar" style={{ borderRadius: '50%', width: 64, height: 64, border: '2px solid var(--border)', objectFit: 'cover', background: 'var(--bg3)' }} />
+                    <img src={nonProfilePhoto} alt="Avatar" className="account-avatar" />
                   )}
                 </div>
               </div>
@@ -461,7 +468,7 @@ export default function ConfiguracoesPage() {
                   <div style={{ marginTop: 16 }}>
                     <div className="table-wrap">
                       <table>
-                        <tbody>
+                        <MotionSequence as="tbody">
                           {sessions.length === 0 ? (
                             <tr><td style={{ padding: 20, textAlign: 'center', color: 'var(--text3)' }}>Carregando sessões...</td></tr>
                           ) : sessions.map(s => {
@@ -493,7 +500,7 @@ export default function ConfiguracoesPage() {
                               </tr>
                             );
                           })}
-                        </tbody>
+                        </MotionSequence>
                       </table>
                     </div>
                   </div>
@@ -738,11 +745,11 @@ export default function ConfiguracoesPage() {
                     onKeyDown={e => { if (e.key === 'Enter') { addNicho(nichoInput); setNichoInput(''); } }} />
                   <button className="btn btn-primary" onClick={() => { addNicho(nichoInput); setNichoInput(''); }}>Adicionar</button>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <MotionSequence style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {nichos.map((n, i) => (
                     <span key={i} style={tagStyle}>{n} <span style={{ color: 'var(--red)', cursor: 'pointer', padding: '0 4px', display: 'flex', alignItems: 'center' }} onClick={() => delNicho(i)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12 }}><path d="M18 6 6 18M6 6l12 12" /></svg></span></span>
                   ))}
-                </div>
+                </MotionSequence>
               </div>
 
               {/* Categorias Globais */}
@@ -758,11 +765,11 @@ export default function ConfiguracoesPage() {
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" style={{ width: 16, height: 16 }}><path d="M12 5v14M5 12h14" /></svg>
                     </button>
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <MotionSequence style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     {categoriasPessoal.map((c, i) => (
                       <span key={i} style={tagStyle}>{c} <span style={{ color: 'var(--red)', cursor: 'pointer', padding: '0 4px', display: 'flex', alignItems: 'center' }} onClick={() => delCatPessoal(i)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12 }}><path d="M18 6 6 18M6 6l12 12" /></svg></span></span>
                     ))}
-                  </div>
+                  </MotionSequence>
                 </div>
 
                 <div>
@@ -776,11 +783,11 @@ export default function ConfiguracoesPage() {
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" style={{ width: 16, height: 16 }}><path d="M12 5v14M5 12h14" /></svg>
                     </button>
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <MotionSequence style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     {categoriasNegocioDespesa.map((c, i) => (
                       <span key={i} style={tagStyle}>{c} <span style={{ color: 'var(--red)', cursor: 'pointer', padding: '0 4px', display: 'flex', alignItems: 'center' }} onClick={() => delCatNegocioDespesa(i)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12 }}><path d="M18 6 6 18M6 6l12 12" /></svg></span></span>
                     ))}
-                  </div>
+                  </MotionSequence>
                 </div>
 
                 <div>
@@ -794,11 +801,11 @@ export default function ConfiguracoesPage() {
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" style={{ width: 16, height: 16 }}><path d="M12 5v14M5 12h14" /></svg>
                     </button>
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <MotionSequence style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     {categoriasReceita.map((c, i) => (
                       <span key={i} style={tagStyle}>{c} <span style={{ color: 'var(--red)', cursor: 'pointer', padding: '0 4px', display: 'flex', alignItems: 'center' }} onClick={() => delCatReceita(i)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12 }}><path d="M18 6 6 18M6 6l12 12" /></svg></span></span>
                     ))}
-                  </div>
+                  </MotionSequence>
                 </div>
               </div>
 
@@ -844,7 +851,7 @@ export default function ConfiguracoesPage() {
                         <th>Nome / Fatura</th><th>Categoria</th><th>Valor</th><th>Dia Fixo</th><th>Origem</th><th></th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <MotionSequence as="tbody">
                       {!data.despesasFixas.length ? (
                         <tr><td colSpan={6}><div className="empty" style={{ padding: '30px 0' }}><p>Nenhuma despesa fixa criada ainda.</p></div></td></tr>
                       ) : data.despesasFixas.map(d => (
@@ -861,7 +868,7 @@ export default function ConfiguracoesPage() {
                           </td>
                         </tr>
                       ))}
-                    </tbody>
+                    </MotionSequence>
                   </table>
                 </div>
               </div>
@@ -1180,9 +1187,9 @@ export default function ConfiguracoesPage() {
 
       <LegalModals        show={!!legalModal}        type={legalModal}        onClose={() => setLegalModal(null)}      />
       {/* PROPOSTA MODAL */}
-      {showPropostaModal && (
-        <div className="pv-overlay open" style={{ zIndex: 9999 }}>
-          <div className="pv-modal" style={{ maxWidth: 600 }}>
+      <OverlayPresence identity={showPropostaModal}>
+        <MotionLayer kind="scrim" className="pv-overlay open" style={{ zIndex: 9999 }}>
+          <MotionLayer ref={proposalRef} role="dialog" aria-modal="true" aria-label="Gerar Proposta Comercial" className="pv-modal" style={{ maxWidth: 600 }}>
             <div className="pv-head">
               <div className="pv-head-info">
                 <div className="pv-title">Gerar Proposta Comercial</div>
@@ -1215,9 +1222,9 @@ export default function ConfiguracoesPage() {
                 <button className="btn btn-primary" onClick={() => { generateOrcamentoPDF(propostaData, configData); setShowPropostaModal(false); }}>Baixar PDF</button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </MotionLayer>
+        </MotionLayer>
+      </OverlayPresence>
 
     </div>
   );

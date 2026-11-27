@@ -1,3 +1,4 @@
+import MotionLayer from './ui/MotionLayer';
 import { useRef } from 'react';
 import '../pages/FinancasNegocioPage.css';
 import '../pages/FinancasPessoaisPage.css';
@@ -19,11 +20,11 @@ import LembreteForm, { VerNotaModal } from './modals/LembreteForm';
 import { CsvProgressModal, ChangePasswordForm, PagarRecorrenciaForm, AtividadeManutencaoForm } from './modals/SupportForms';
 import NovoFechamentoModal from './modals/NovoFechamentoModal';
 
-export default function Modal({ mobile = false }) {
-  const modalOpen = useDash(s => s.modalOpen);
-  const modalType = useDash(s => s.modalType);
-  const modalTitle = useDash(s => s.modalTitle);
-  const modalSize = useDash(s => s.modalSize);
+export default function Modal({ modalType: retainedType, modalTitle: retainedTitle, modalSize: retainedSize } = {}) {
+  const modalType = useDash(s => retainedType ?? s.modalType);
+  const modalTitle = useDash(s => retainedType ? retainedTitle : s.modalTitle);
+  const modalSize = useDash(s => retainedType ? retainedSize : s.modalSize);
+  const present = useDash(s => s.modalOpen && (!retainedType || retainedType === s.modalType));
   const closeModal = useDash(s => s.closeModal);
   const paymentSubmitting = useDash(s => s.pagamentoRecorrenciaSubmitting);
   const data = useDash(s => s.data);
@@ -35,13 +36,13 @@ export default function Modal({ mobile = false }) {
   const displayTitle = modalType === 'pessoalInvestimento' ? 'Investimento pessoal' : modalTitle;
   const overlayClickRef = useRef(false);
   const panelRef = useRef(null);
-  useDialogFocus((mobile || isFinancePJ || isFinancePF || modalType === 'cliente' || modalType === 'projeto' || modalType === 'recorrencia' || modalType === 'atividadeManutencao' || modalType === 'pagarRecorrencia') && modalOpen && !(modalType === 'lead' && FEATURES.LEADS_DRAWER), panelRef, closeModal);
+  useDialogFocus(present && !(modalType === 'lead' && FEATURES.LEADS_DRAWER), panelRef, closeModal);
 
-  if (!modalOpen) return null;
 
+  if (!present && !retainedType) return null;
   if (modalType === 'lead' && FEATURES.LEADS_DRAWER) {
     const leadItem = editingId.leads ? (data.leads || []).find(x => x.id === editingId.leads) : null;
-    return <LeadDrawer isOpen={modalOpen} onClose={closeModal} item={leadItem} />;
+    return <LeadDrawer isOpen={present} onClose={closeModal} item={leadItem} />;
   }
 
   const handleMouseDown = (e) => {
@@ -56,12 +57,12 @@ export default function Modal({ mobile = false }) {
   };
 
   return (
-    <div 
+    <MotionLayer kind="scrim"
       className="modal-overlay open" 
       onMouseDown={handleMouseDown} 
       onMouseUp={handleMouseUp}
     >
-      <div ref={panelRef} role="dialog" aria-modal="true" aria-label={displayTitle} tabIndex={-1} className={`modal ${modalSize ? 'modal-' + modalSize : ''} ${modalType === 'lead' ? 'modal-lead' : ''} ${isFinancePJ ? 'modal-finance-pj' : ''} ${isFinancePF ? 'modal-finance-pf' : ''}`}>
+      <MotionLayer ref={panelRef} role="dialog" aria-modal="true" aria-label={displayTitle} tabIndex={-1} className={`modal ${modalSize ? 'modal-' + modalSize : ''} ${modalType === 'lead' ? 'modal-lead' : ''} ${isFinancePJ ? 'modal-finance-pj' : ''} ${isFinancePF ? 'modal-finance-pf' : ''}`}>
         <div className="modal-header">
           <div className="modal-header-left" style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
             <div className="modal-title">{displayTitle}</div>
@@ -101,8 +102,8 @@ export default function Modal({ mobile = false }) {
         <div className="modal-body">
           <ModalContent type={modalType} />
         </div>
-      </div>
-    </div>
+      </MotionLayer>
+    </MotionLayer>
   );
 }
 
@@ -124,7 +125,7 @@ function ModalContent({ type }) {
   if (type === 'cliente') return <ClienteForm item={data.clientes.find(x => x.id === editingId.clientes)} />;
   if (type === 'lembrete') {
     const found = data.lembretes.find(x => x.id === editingId.lembretes);
-    const item = found || (typeof editingId.lembretes === 'string' && editingId.lembretes.startsWith('date:') ? { prazo: editingId.lembretes.replace('date:', '') } : null);
+    const item = found || (editingId.lembretePrazo ? { prazo: editingId.lembretePrazo } : null);
     return <LembreteForm item={item} />;
   }
   if (type === 'verNota') return <VerNotaModal item={data.lembretes.find(x => x.id === editingId.lembretes)} />;

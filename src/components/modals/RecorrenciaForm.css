@@ -6,8 +6,8 @@
 }
 
 .modal:has(.recorrencia-form) {
-  width: min(840px, 95vw);
-  max-width: 840px;
+  width: min(560px, 95vw);
+  max-width: 560px;
   max-height: calc(100dvh - 28px);
   background: var(--surface-floating);
   border: 1px solid var(--border);
@@ -118,72 +118,12 @@
   margin: 0;
 }
 
-.recorrencia-form-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.recorrencia-form-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  align-items: start;
-}
-
-.recorrencia-form-subsection {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.recorrencia-form-subsection + .recorrencia-form-subsection {
-  padding-top: 6px;
-  border-top: none;
-}
-
-.recorrencia-form-pair > .recorrencia-form-subsection + .recorrencia-form-subsection {
-  padding-top: 0;
-  border-top: none;
-  padding-left: 0;
-  border-left: none;
-}
-
-.recorrencia-form-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-
-.recorrencia-form-tag {
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text3);
-  white-space: nowrap;
-}
-
-.recorrencia-form .form-grid,
-.atividade-manutencao-form .form-grid,
-.pagar-recorrencia-form .form-grid {
-  gap: 10px;
-}
-
 .recorrencia-form-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
-.recorrencia-form-nf-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 0.76fr) minmax(0, 1.24fr);
-  gap: 10px;
-}
 
 .recorrencia-form .form-group,
 .atividade-manutencao-form .form-group,
@@ -198,7 +138,7 @@
 .pagar-recorrencia-form .form-label {
   text-transform: none;
   letter-spacing: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text2);
   margin-bottom: 0;
@@ -232,8 +172,7 @@ body.light .pagar-recorrencia-form .custom-select-form {
   min-width: 0;
   border-radius: var(--radius-control);
   min-height: var(--field-height);
-  height: 36px;
-  font-size: 12.5px;
+  font-size: var(--font-field);
   background-color: var(--surface-control);
   border: 1px solid var(--border);
   box-shadow: none;
@@ -285,11 +224,12 @@ body.light .pagar-recorrencia-form .custom-select-form {
 }
 
 .recorrencia-form-nf-hint {
+  overflow-wrap: anywhere;
   font-size: 10px;
   color: var(--text3);
   margin-top: 2px;
   line-height: 1.25;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .recorrencia-form-nf-hint code {
@@ -942,17 +882,10 @@ body.light .pagar-recorrencia-form .btn-primary {
   .modal:has(.atividade-manutencao-form) .modal-body {
     padding: 12px 14px 0;
   }
-  .recorrencia-form-pair,
   .recorrencia-form-grid-3,
   .recorrencia-form .form-grid-2,
   .atividade-manutencao-form .form-grid-2 {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .recorrencia-form-pair > .recorrencia-form-subsection + .recorrencia-form-subsection {
-    padding-left: 0;
-    border-left: none;
-    padding-top: 8px;
-    border-top: 1px solid var(--border);
   }
   .recorrencia-form .manutencao-kpis {
     grid-template-columns: minmax(0, 1fr);

@@ -1,11 +1,19 @@
-import { useState, useMemo, useEffect } from 'react';
+import MotionSequence from '../components/ui/MotionSequence';
+import CountUp from '../components/ui/CountUp';
+import WaveTitle from '../components/ui/WaveTitle';
+import SelectionTrack from '../components/ui/SelectionTrack';
+import OverlayPresence from '../components/ui/OverlayPresence';
+import MotionLayer from '../components/ui/MotionLayer';
+import { useDialogFocus } from '../components/ui/useDialogFocus';
+import { useOutreachDay } from '../hooks/useOutreachDay';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useDash, sortData } from '../store/useStore';
 import { CopyCell, EmptyState, NumberStepper } from '../components/shared';
 import { getWaLink } from '../store/useStore';
 import { leadHasValidSite } from '../utils/prequalUtils';
 import LeadsFollowUpQueue from '../components/LeadsFollowUpQueue';
 import LeadsCRMAnalytics from '../components/LeadsCRMAnalytics';
-import { computePendingResponseLeads, computeTodayAbordagens, computeLoteSummary, LEAD_STATUSES, QUAL_CHIP_LABELS } from '../utils/crmAnalyticsUtils';
+import { computePendingResponseLeads, wasApproachedOn, dailyOutreachGoal, computeLoteSummary, LEAD_STATUSES, QUAL_CHIP_LABELS } from '../utils/crmAnalyticsUtils';
 import CustomSelect from '../components/CustomSelect';
 import { FEATURES } from '../config/features';
 import './LeadsPage.css';
@@ -30,13 +38,15 @@ function getPaginationItems(currentPage, pagesCount) {
 
 /* ─── Mobile Filter Sheet ─────────────────────────────────────────── */
 function MobileFilterSheet({ open, onClose, children, hasActiveFilters, onClear }) {
-  if (!open) return null;
+  const panel = useRef(null);
+  useDialogFocus(open, panel, onClose);
   return (
-    <div className="mobile-filter-overlay" onClick={onClose}>
-      <div className="mobile-filter-sheet" onClick={e => e.stopPropagation()}>
+    <OverlayPresence identity={open}>
+    <MotionLayer kind="scrim" className="mobile-filter-overlay" onClick={onClose}>
+      <MotionLayer ref={panel} role="dialog" aria-modal="true" aria-label="Filtros" className="mobile-filter-sheet" onClick={e => e.stopPropagation()}>
         <div className="mobile-filter-sheet-header">
           <span>Filtros</span>
-          <button className="mobile-drawer-close" onClick={onClose}>
+          <button className="mobile-drawer-close" aria-label="Fechar filtros" onClick={onClose}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M18 6 6 18M6 6l12 12"/>
             </svg>
@@ -51,8 +61,9 @@ function MobileFilterSheet({ open, onClose, children, hasActiveFilters, onClear 
           )}
           <button className="btn btn-primary" style={{ flex: hasActiveFilters ? 2 : 1 }} onClick={onClose}>Aplicar Filtros</button>
         </div>
-      </div>
-    </div>
+      </MotionLayer>
+    </MotionLayer>
+    </OverlayPresence>
   );
 }
 
@@ -299,6 +310,8 @@ function PreQualProgressModal({ modal, onClose }) {
   );
 }
 
+const formatLeadCount = value => Math.round(value).toLocaleString('pt-BR');
+
 export default function LeadsPage() {
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const data = useDash(s => s.data);
@@ -416,7 +429,14 @@ export default function LeadsPage() {
       id: Date.now(),
       label: `Contato registrado para "${lead.nome || 'Lead'}" (${novoStatus})`,
       onUndo: async () => {
-        await saveLead(prevSnapshot);
+        await saveLead({
+          id: lead.id,
+          status: prevSnapshot.status || 'Novo',
+          interacoes: prevSnapshot.interacoes,
+          historicoStatus: prevSnapshot.historicoStatus,
+          dataAbordagem: prevSnapshot.dataAbordagem || null,
+          ultimoContato: prevSnapshot.ultimoContato || null,
+        }, { restoreHistory: true });
       },
     });
   };
@@ -453,8 +473,9 @@ export default function LeadsPage() {
   }, [search, status, nicho, cidade, loteFilter, ddd, prequalFilter, quickFilter, sort]);
 
   // Métricas para os filtros rápidos e meta do dia
-  const abordadosHoje = useMemo(() => computeTodayAbordagens(data.leads), [data.leads]);
-  const metaAbordagensDia = configData.metaDiariaAbordagens || configData.metaAbordagensDia || 10;
+  const today = useOutreachDay();
+  const approachedToday = useMemo(() => new Set(data.leads.filter(lead => wasApproachedOn(lead, today)).map(lead => lead.id)), [data.leads, today]);
+  const metaAbordagensDia = dailyOutreachGoal(configData);
   const aguardandoRetorno = useMemo(() => computePendingResponseLeads(data.leads), [data.leads]);
   const botBarreiraCount = useMemo(() => (data.leads || []).filter(l => l.botBarreira).length, [data.leads]);
 
@@ -514,15 +535,7 @@ export default function LeadsPage() {
       if (prequalFilter === 'sim' && !l.prequalData) return false;
       if (prequalFilter === 'nao' && l.prequalData) return false;
       // Filtros rápidos
-      if (quickFilter === 'abordadosHoje') {
-        const hoje = new Date().toISOString().split('T')[0];
-        const temAbordagemHoje = (l.interacoes || []).some(i => {
-          if (i.tipo !== 'abordagem_inicial') return false;
-          const d = i.data || i.criadoEm || '';
-          return d.split('T')[0] === hoje;
-        });
-        if (!temAbordagemHoje) return false;
-      }
+      if (quickFilter === 'abordadosHoje' && !approachedToday.has(l.id)) return false;
       if (quickFilter === 'aguardandoRetorno') {
         if (l.status === 'Fechado' || l.status === 'Perdido') return false;
         const temResposta = (l.interacoes || []).some(i => i.tipo === 'resposta_recebida');
@@ -550,7 +563,7 @@ export default function LeadsPage() {
     const pag = filtered.slice((sPage - 1) * resolvedPageSize, sPage * resolvedPageSize);
 
     return { ...totals, list: filtered, paginated: pag, totalItems: tItems, totalPages: tPages, safePage: sPage };
-  }, [data.leads, search, status, nicho, cidade, loteFilter, ddd, prequalFilter, quickFilter, sort, columnSort, page, resolvedPageSize]);
+  }, [data.leads, search, status, nicho, cidade, loteFilter, ddd, prequalFilter, quickFilter, approachedToday, sort, columnSort, page, resolvedPageSize]);
 
   useEffect(() => {
     setFilteredLeadIds(list.map(l => l.id));
@@ -567,15 +580,7 @@ export default function LeadsPage() {
       }
       if (prequalFilter === 'sim' && !l.prequalData) return false;
       if (prequalFilter === 'nao' && l.prequalData) return false;
-      if (quickFilter === 'abordadosHoje') {
-        const hoje = new Date().toISOString().split('T')[0];
-        const temAbordagemHoje = (l.interacoes || []).some(i => {
-          if (i.tipo !== 'abordagem_inicial') return false;
-          const d = i.data || i.criadoEm || '';
-          return d.split('T')[0] === hoje;
-        });
-        if (!temAbordagemHoje) return false;
-      }
+      if (quickFilter === 'abordadosHoje' && !approachedToday.has(l.id)) return false;
       if (quickFilter === 'aguardandoRetorno') {
         if (l.status === 'Fechado' || l.status === 'Perdido') return false;
         const temResposta = (l.interacoes || []).some(i => i.tipo === 'resposta_recebida');
@@ -587,7 +592,7 @@ export default function LeadsPage() {
       return true;
     });
     return sortData(filtered, sort);
-  }, [data.leads, search, nicho, cidade, ddd, prequalFilter, quickFilter, sort]);
+  }, [data.leads, search, nicho, cidade, ddd, prequalFilter, quickFilter, approachedToday, sort]);
 
   const totalLeads = data.leads.length;
   const pageIds = paginated.map(x => x.id).join(',');
@@ -685,7 +690,7 @@ export default function LeadsPage() {
       id: Date.now(),
       label: `Status de "${lead.nome || 'Lead'}" alterado para ${nextStatus}`,
       onUndo: async () => {
-        await saveLead(prevLeadSnapshot);
+        await saveLead({ id: lead.id, status: currentStatus, historicoStatus: prevLeadSnapshot.historicoStatus || [] }, { restoreHistory: true });
       },
     });
   };
@@ -698,41 +703,26 @@ export default function LeadsPage() {
     await handleChangeStatus(lead, nextStatus, e);
   };
 
+  const outreachFilter = (
+    <button type="button" className={`leads-quick-btn outreach-filter ${quickFilter === 'abordadosHoje' ? 'active' : ''}`}
+      aria-pressed={quickFilter === 'abordadosHoje'}
+      aria-label={`Abordados hoje: ${approachedToday.size} de ${metaAbordagensDia} leads`}
+      title="Filtrar os leads abordados hoje"
+      onClick={() => { setQuickFilter(q => q === 'abordadosHoje' ? '' : 'abordadosHoje'); setPage(1); }}>
+      Abordados hoje <strong>{approachedToday.size}/{metaAbordagensDia}</strong>
+    </button>
+  );
+
   return (
     <div className="leads-list-page">
       {/* ─── DESKTOP HEADER BAR ────────────────────────────────────── */}
       <div className="leads-page-header desktop-only">
         <div className="leads-page-header-left">
           <div className="leads-page-title-wrap" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <h1 className="leads-page-title page-title">Leads & CRM</h1>
+            <WaveTitle className="leads-page-title page-title">Leads & CRM</WaveTitle>
             <span className="leads-page-count-badge">
-              {totalLeads.toLocaleString('pt-BR')} leads
+              <CountUp value={totalLeads} format={formatLeadCount} /> leads
             </span>
-            <button
-              type="button"
-              onClick={() => { setQuickFilter(q => q === 'abordadosHoje' ? '' : 'abordadosHoje'); setPage(1); }}
-              title="Clique para filtrar leads abordados hoje"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '4px 10px',
-                borderRadius: 99,
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: 'pointer',
-                border: `1px solid ${abordadosHoje >= metaAbordagensDia ? 'rgba(16,185,129,0.4)' : abordadosHoje > 0 ? 'rgba(245,158,11,0.35)' : 'var(--border)'}`,
-                background: abordadosHoje >= metaAbordagensDia ? 'var(--green-bg)' : abordadosHoje > 0 ? 'rgba(245,158,11,0.1)' : 'var(--bg2)',
-                color: abordadosHoje >= metaAbordagensDia ? 'var(--green)' : abordadosHoje > 0 ? 'var(--amber)' : 'var(--text2)',
-              }}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" style={{ width: 13, height: 13 }}>
-                <circle cx="12" cy="12" r="10" />
-                <circle cx="12" cy="12" r="6" />
-                <circle cx="12" cy="12" r="2" />
-              </svg>
-              <span>{abordadosHoje}/{metaAbordagensDia} abordagens hoje</span>
-            </button>
           </div>
           <p className="leads-page-description">Organize sua prospecção e acompanhe cada oportunidade.</p>
         </div>
@@ -792,57 +782,6 @@ export default function LeadsPage() {
         </div>
       </div>
 
-      {/* ─── STATUS METRICS ROW (Only in List View) ────────────── */}
-      {effectiveViewMode === 'list' && (
-        <div className="leads-status-grid desktop-only" role="group" aria-label="Indicadores e filtros de status dos leads">
-          {[
-            { label: 'Total de Leads', status: '', value: totalLeads, color: 'var(--text2)', bg: 'rgba(255, 255, 255, 0.06)', dot: 'var(--text2)' },
-            { label: 'Novos', status: 'Novo', value: totalLeadsNovos, color: 'var(--blue)', bg: 'rgba(56, 189, 248, 0.14)', dot: 'var(--blue)' },
-            { label: 'Abordados', status: 'Abordado', value: totalLeadsAbordados, color: 'var(--amber)', bg: 'rgba(245, 158, 11, 0.14)', dot: 'var(--amber)' },
-            { label: 'Follow-up', status: 'Follow-up', value: totalLeadsFollowUp, color: 'var(--cyan)', bg: 'rgba(6, 182, 212, 0.14)', dot: 'var(--cyan)' },
-            { label: 'Em Negociação', status: 'Em negociação', value: totalLeadsEmNegociacao, color: 'var(--purple)', bg: 'rgba(168, 85, 247, 0.14)', dot: 'var(--purple)' },
-            { label: 'Fechados', status: 'Fechado', value: totalLeadsFechados, color: 'var(--green)', bg: 'rgba(196, 239, 79, 0.14)', dot: 'var(--green)' },
-            { label: 'Perdidos', status: 'Perdido', value: totalLeadsPerdidos, color: 'var(--red)', bg: 'rgba(239, 68, 68, 0.14)', dot: 'var(--red)' },
-          ].map((item) => {
-            const isSelected = item.status === '' ? status === '' : status === item.status;
-            return (
-              <button
-                type="button"
-                aria-pressed={isSelected}
-                key={item.label}
-                className={`leads-status-card ${isSelected ? 'selected' : ''}`}
-                onClick={() => {
-                  if (item.status === '') {
-                    setStatus('');
-                  } else {
-                    setStatus(current => current === item.status ? '' : item.status);
-                  }
-                  setPage(1);
-                }}
-                style={{
-                  '--card-accent': item.color,
-                  '--card-glow': item.bg,
-                }}
-                title={item.status ? `Filtrar por ${item.label}` : 'Ver todos os leads'}
-              >
-                <span className="leads-status-card-indicator" aria-hidden="true">
-                  <span
-                    className="leads-status-card-dot"
-                    style={{ background: item.dot }}
-                  />
-                </span>
-                <span className="leads-status-card-content">
-                  <span className="leads-status-card-value">
-                    {item.value.toLocaleString('pt-BR')}
-                  </span>
-                  <span className="leads-status-card-label">{item.label}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
       {/* ─── RESUMO POR LOTE (T3.7 - painel recolhível) ────────── */}
       {effectiveViewMode === 'list' && showLoteSummary && (
         <div className="leads-lote-summary"
@@ -884,7 +823,7 @@ export default function LeadsPage() {
                   <th style={{ textAlign: 'right' }}>Fechados</th>
                 </tr>
               </thead>
-              <tbody>
+              <MotionSequence as="tbody">
                 {loteSummary.map(row => {
                   const filterVal = row.isSemLote ? '__SEM_LOTE__' : row.lote;
                   const isSelected = loteFilter === filterVal;
@@ -923,7 +862,7 @@ export default function LeadsPage() {
                     </tr>
                   );
                 })}
-              </tbody>
+              </MotionSequence>
             </table>
           </div>
         </div>
@@ -960,23 +899,11 @@ export default function LeadsPage() {
             </div>
 
             <div className="leads-quick-filters">
-              <button
-                type="button"
-                className={`leads-quick-btn ${quickFilter === 'abordadosHoje' ? 'active' : ''}`}
-                onClick={() => { setQuickFilter(q => q === 'abordadosHoje' ? '' : 'abordadosHoje'); setPage(1); }}
-                title="Mostrar leads abordados hoje"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13 }}>
-                  <circle cx="12" cy="12" r="10" />
-                  <circle cx="12" cy="12" r="6" />
-                  <circle cx="12" cy="12" r="2" />
-                </svg>
-                <span>Abordados hoje</span>
-                {abordadosHoje > 0 && <span className="leads-quick-badge">{abordadosHoje}</span>}
-              </button>
+              {outreachFilter}
 
               <button
                 type="button"
+                aria-pressed={quickFilter === 'aguardandoRetorno'}
                 className={`leads-quick-btn ${quickFilter === 'aguardandoRetorno' ? 'active' : ''}`}
                 onClick={() => { setQuickFilter(q => q === 'aguardandoRetorno' ? '' : 'aguardandoRetorno'); setPage(1); }}
                 title="Leads que responderam mas não avançaram"
@@ -991,6 +918,7 @@ export default function LeadsPage() {
 
               <button
                 type="button"
+                aria-pressed={quickFilter === 'botBarreira'}
                 className={`leads-quick-btn ${quickFilter === 'botBarreira' ? 'active' : ''}`}
                 onClick={() => { setQuickFilter(q => q === 'botBarreira' ? '' : 'botBarreira'); setPage(1); }}
                 title="Filtrar leads com barreira de atendimento automático (Bot no WhatsApp)"
@@ -1339,23 +1267,11 @@ export default function LeadsPage() {
             </div>
 
             <div className="leads-quick-filters">
-              <button
-                type="button"
-                className={`leads-quick-btn ${quickFilter === 'abordadosHoje' ? 'active' : ''}`}
-                onClick={() => setQuickFilter(q => q === 'abordadosHoje' ? '' : 'abordadosHoje')}
-                title="Mostrar leads abordados hoje"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13 }}>
-                  <circle cx="12" cy="12" r="10" />
-                  <circle cx="12" cy="12" r="6" />
-                  <circle cx="12" cy="12" r="2" />
-                </svg>
-                <span>Abordados hoje</span>
-                {abordadosHoje > 0 && <span className="leads-quick-badge">{abordadosHoje}</span>}
-              </button>
+              {outreachFilter}
 
               <button
                 type="button"
+                aria-pressed={quickFilter === 'aguardandoRetorno'}
                 className={`leads-quick-btn ${quickFilter === 'aguardandoRetorno' ? 'active' : ''}`}
                 onClick={() => setQuickFilter(q => q === 'aguardandoRetorno' ? '' : 'aguardandoRetorno')}
                 title="Leads que responderam mas não avançaram"
@@ -1473,21 +1389,7 @@ export default function LeadsPage() {
       {/* ─── MOBILE HEADER (Optimized) ─────────────────────────── */}
       <div className="page-header mobile-only">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div className="page-title">Leads</div>
-          <span
-            onClick={() => { setQuickFilter(q => q === 'abordadosHoje' ? '' : 'abordadosHoje'); setPage(1); }}
-            style={{
-              fontSize: 11,
-              fontWeight: 600,
-              padding: '2px 8px',
-              borderRadius: 99,
-              border: `1px solid ${abordadosHoje >= metaAbordagensDia ? 'rgba(16,185,129,0.4)' : 'var(--border)'}`,
-              background: abordadosHoje >= metaAbordagensDia ? 'var(--green-bg)' : 'var(--bg2)',
-              color: abordadosHoje >= metaAbordagensDia ? 'var(--green)' : 'var(--text2)',
-            }}
-          >
-            {abordadosHoje}/{metaAbordagensDia} hoje
-          </span>
+          <WaveTitle as="div" className="page-title">Leads</WaveTitle>
         </div>
         <div className="page-actions" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {hasAlternativeViews && (
@@ -1523,7 +1425,7 @@ export default function LeadsPage() {
 
       {/* MOBILE STATS CHIPS (7 statuses - List only) ───────────── */}
       {effectiveViewMode === 'list' && (
-        <div className="leads-stats-row mobile-only">
+        <MotionSequence className="leads-stats-row mobile-only">
           {[
             { label: 'Total', status: '', value: totalLeads, color: 'var(--text3)', dot: '#94a3b8' },
             { label: 'Novos', status: 'Novo', value: totalLeadsNovos, color: '#38bdf8', dot: '#38bdf8' },
@@ -1532,7 +1434,7 @@ export default function LeadsPage() {
             { label: 'Em negociação', status: 'Em negociação', value: totalLeadsEmNegociacao, color: '#a855f7', dot: '#a855f7' },
             { label: 'Fechados', status: 'Fechado', value: totalLeadsFechados, color: '#10b981', dot: '#10b981' },
             { label: 'Perdidos', status: 'Perdido', value: totalLeadsPerdidos, color: '#ef4444', dot: '#ef4444' },
-          ].map((item) => {
+          ].map((item, index) => {
             const isSelected = item.status === '' ? status === '' : status === item.status;
             return (
               <div
@@ -1551,12 +1453,12 @@ export default function LeadsPage() {
                 }}
               >
                 <span className="leads-stat-dot" style={{ background: item.dot }} />
-                <span className="leads-stat-val">{item.value.toLocaleString('pt-BR')}</span>
+                <span className="leads-stat-val"><CountUp value={item.value} format={formatLeadCount} order={index} /></span>
                 <span className="leads-stat-label">{item.label}</span>
               </div>
             );
           })}
-        </div>
+        </MotionSequence>
       )}
 
       {/* MOBILE FILTERS (Optimized) ─────────────────────────────── */}
@@ -1566,6 +1468,7 @@ export default function LeadsPage() {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
             <input className="filter-input" placeholder={effectiveViewMode === 'kanban' ? "Filtrar cards no Kanban..." : "Buscar lead..."} value={search} onChange={updateFilter(setSearch)} />
           </div>
+          {outreachFilter}
           <button
             className={`btn-filter-toggle ${hasActiveFilters ? 'has-filters' : ''}`}
             onClick={() => setFilterOpen(true)}
@@ -1766,7 +1669,7 @@ export default function LeadsPage() {
                   <span>{colStatus}</span>
                   <span style={{ background: 'var(--bg3)', padding: '2px 8px', borderRadius: 12, fontSize: 12, color: 'var(--text3)' }}>{colLeads.length}</span>
                 </div>
-                <div className="kanban-cards-list" style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1, overflowY: 'auto', maxHeight: 'calc(100vh - 280px)', paddingRight: 4, minHeight: 200 }}>
+                <MotionSequence kind="card" className="kanban-cards-list" style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1, overflowY: 'auto', maxHeight: 'calc(100vh - 280px)', paddingRight: 4, minHeight: 200 }}>
                   {!colLeads.length ? <div style={{ fontSize: 12, color: 'var(--text3)', textAlign: 'center', padding: '20px 0', border: '1px dashed var(--border)', borderRadius: 8 }}>Solte aqui</div> : colLeads.map(l => (
                     <div                      key={l.id}                      className="card-in"                      draggable                      onDragStart={e => {
                         e.dataTransfer.setData('leadId', l.id);
@@ -1811,7 +1714,7 @@ export default function LeadsPage() {
                       </div>
                     </div>
                   ))}
-                </div>
+                </MotionSequence>
               </div>
             );
           })}
@@ -1866,23 +1769,59 @@ export default function LeadsPage() {
       {effectiveViewMode === 'list' && (
       <section className="leads-results" aria-label="Lista de leads">
         <div className="leads-results-heading">
+          <MotionSequence className="leads-status-tabs desktop-only" role="group" aria-label="Indicadores e filtros de status dos leads">
+            {[
+              { label: 'Total de Leads', status: '', value: totalLeads, color: 'var(--text2)' },
+              { label: 'Novos', status: 'Novo', value: totalLeadsNovos, color: 'var(--blue)' },
+              { label: 'Abordados', status: 'Abordado', value: totalLeadsAbordados, color: 'var(--amber)' },
+              { label: 'Follow-up', status: 'Follow-up', value: totalLeadsFollowUp, color: 'var(--cyan)' },
+              { label: 'Em Negociação', status: 'Em negociação', value: totalLeadsEmNegociacao, color: 'var(--purple)' },
+              { label: 'Fechados', status: 'Fechado', value: totalLeadsFechados, color: 'var(--green)' },
+              { label: 'Perdidos', status: 'Perdido', value: totalLeadsPerdidos, color: 'var(--red)' },
+            ].map((item, index) => {
+              const isSelected = item.status === '' ? status === '' : status === item.status;
+              return (
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  key={item.label}
+                  className={`leads-status-tab ${isSelected ? 'selected' : ''}`}
+                  onClick={() => {
+                    if (item.status === '') {
+                      setStatus('');
+                    } else {
+                      setStatus(current => current === item.status ? '' : item.status);
+                    }
+                    setPage(1);
+                  }}
+                  style={{ '--status-color': item.color }}
+                  title={item.status ? `Filtrar por ${item.label}` : 'Ver todos os leads'}
+                >
+                  <span className="leads-status-mark" aria-hidden="true" />
+                  <span>{item.label}</span>
+                  <strong><CountUp value={item.value} format={formatLeadCount} order={index} /></strong>
+                </button>
+              );
+            })}
+          </MotionSequence>
           <h2>Leads <span>· {totalItems.toLocaleString('pt-BR')}</span></h2>
-          <span aria-live="polite">{selectedItems.length > 0 ? `${selectedItems.length} selecionado(s)` : 'Sua carteira de contatos'}</span>
+          <span aria-live="polite">{selectedItems.length > 0 ? `${selectedItems.length} selecionado(s)` : hasActiveFilters ? `${totalItems.toLocaleString('pt-BR')} resultado(s)` : ''}</span>
             <div className="leads-page-size-wrap">
               <span className="leads-page-size-label">Exibir:</span>
-              <div className="pill-tab-group" style={{ padding: 2 }}>
+              <SelectionTrack value={pageSize} className="pill-tab-group" style={{ padding: 2 }}>
                 {PAGE_SIZE_OPTIONS.map((item) => (
                   <button
                     key={item}
                     type="button"
                     className={`pill-tab-btn ${Number(pageSize) === item ? 'active' : ''}`}
+                    aria-pressed={Number(pageSize) === item}
                     style={{ padding: '4px 9px', fontSize: 11 }}
                     onClick={() => { setPageSize(item); setPage(1); }}
                   >
                     {item}
                   </button>
                 ))}
-              </div>
+              </SelectionTrack>
               <div className="leads-page-size-custom-box" title="Digite uma quantidade personalizada de itens">
                 <input
                   type="number"
@@ -1938,7 +1877,7 @@ export default function LeadsPage() {
               <th scope="col">Ações</th>
             </tr>
           </thead>
-          <tbody>
+          <MotionSequence as="tbody">
             {!paginated.length ? (
               <EmptyState msg={hasActiveFilters ? "Nenhum lead encontrado. Ajuste a busca ou limpe os filtros." : "Nenhum lead cadastrado. Importe uma planilha ou crie seu primeiro lead."} colSpan={8} />
             ) : (
@@ -2172,7 +2111,7 @@ export default function LeadsPage() {
                 </tr>
               ))
             )}
-          </tbody>
+          </MotionSequence>
         </table>
         </div>
       </section>

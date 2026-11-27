@@ -1,7 +1,8 @@
 import { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialogFocus } from './useDialogFocus';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, useIsPresent } from 'framer-motion';
+import MotionLayer from './MotionLayer';
 
 export function Drawer({
   isOpen,
@@ -12,33 +13,31 @@ export function Drawer({
   footer,
   navigation,
   width = 460,
+  centered = false,
   className = '',
 }) {
-  const reducedMotion = useReducedMotion();
+  const present = useIsPresent();
   const drawerRef = useRef(null);
 
   const titleId = useId();
-  const restoreFocus = useDialogFocus(isOpen, drawerRef, onClose);
+  const restoreFocus = useDialogFocus(isOpen && present, drawerRef, onClose);
 
   return createPortal(
-    <AnimatePresence onExitComplete={restoreFocus}>
-      {isOpen && (
-        <div
+    <AnimatePresence propagate onExitComplete={restoreFocus}>
+      {isOpen && present && (
+        <MotionLayer kind="scrim"
           className="ui-drawer-portal"
           style={{
             position: 'fixed',
             inset: 0,
             zIndex: 'var(--z-drawer, 60)',
             display: 'flex',
-            justifyContent: 'flex-end',
+            justifyContent: centered ? 'center' : 'flex-end',
+            alignItems: centered ? 'center' : undefined,
           }}
         >
           {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.18 }}
+          <div
             onClick={onClose}
             style={{
               position: 'fixed',
@@ -49,12 +48,7 @@ export function Drawer({
           />
 
           {/* Drawer Panel */}
-          <motion.div
-            ref={drawerRef}
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'tween', duration: reducedMotion ? 0 : 0.24, ease: [0.16, 1, 0.3, 1] }}
+          <MotionLayer ref={drawerRef} kind={centered ? 'panel' : 'side'}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
@@ -64,7 +58,7 @@ export function Drawer({
               position: 'relative',
               width: '100%',
               maxWidth: width,
-              height: 'calc(100dvh - 24px)',
+              height: centered ? 'min(840px, calc(100dvh - 48px))' : 'calc(100dvh - 24px)',
               margin: 12,
               background: 'var(--surface-floating)',
               border: '1px solid var(--border-light)',
@@ -80,7 +74,6 @@ export function Drawer({
             <div
               style={{
                 padding: '20px 24px',
-                borderBottom: '1px solid var(--border)',
                 display: 'flex',
                 alignItems: 'flex-start',
                 justifyContent: 'space-between',
@@ -119,8 +112,8 @@ export function Drawer({
                   width: 40,
                   height: 40,
                   borderRadius: 'var(--radius-pill)',
-                  border: 'none',
-                  background: 'var(--bg3)',
+                  border: '1px solid var(--border-strong)',
+                  background: 'transparent',
                   color: 'var(--text3)',
                   display: 'flex',
                   alignItems: 'center',
@@ -159,7 +152,7 @@ export function Drawer({
                 style={{
                   padding: '16px 24px',
                   borderTop: '1px solid var(--border)',
-                  background: 'var(--bg3)',
+                  background: 'var(--surface-floating)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'flex-end',
@@ -169,8 +162,8 @@ export function Drawer({
                 {footer}
               </div>
             )}
-          </motion.div>
-        </div>
+          </MotionLayer>
+        </MotionLayer>
       )}
     </AnimatePresence>,
     document.body

@@ -1,3 +1,6 @@
+import { AnimatePresence } from 'framer-motion';
+import MotionLayer from './ui/MotionLayer';
+import SelectionTrack from './ui/SelectionTrack';
 import { useEffect, useRef, useState } from 'react';
 import { useDash } from '../store/useStore';
 import { getHrefForPage } from '../utils/routes';
@@ -34,6 +37,20 @@ const SETTINGS_ALIASES = {
   'cfg-notificacoes': 'cfg-sistema', 'cfg-sobre': 'cfg-sistema',
 };
 
+const magneticPointer = {
+  onPointerMove(event) {
+    if (event.pointerType !== 'mouse' || !window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) return;
+    const button = event.currentTarget;
+    const box = button.getBoundingClientRect();
+    button.style.setProperty('--pointer-x', ((event.clientX - box.left - box.width / 2) * .24) + 'px');
+    button.style.setProperty('--pointer-y', ((event.clientY - box.top - box.height / 2) * .30) + 'px');
+  },
+  onPointerLeave({ currentTarget }) {
+    currentTarget.style.removeProperty('--pointer-x');
+    currentTarget.style.removeProperty('--pointer-y');
+  },
+};
+
 // One set of navigation and creation contracts, with separate mobile presentation.
 export default function DesktopShell({ mobile = false }) {
   const activePage = useDash(s => s.activePage);
@@ -54,7 +71,6 @@ export default function DesktopShell({ mobile = false }) {
   const createRef = useRef(null);
   const notifRef = useRef(null);
   const moreRef = useRef(null);
-  const tabsRef = useRef(null);
   const unread = (data.notificacoes || []).filter(n => !n.lida).length;
   const currentCreate = CREATE.find(([page]) => page === activePage);
 
@@ -99,19 +115,6 @@ export default function DesktopShell({ mobile = false }) {
     };
   }, [mobile, popover]);
 
-  useEffect(() => {
-    // Scroll only the tab strip; never move the page or its scroll position.
-    const strip = tabsRef.current;
-    const revealActive = () => {
-      const active = strip?.querySelector('[aria-current="page"]');
-      if (active) strip.scrollLeft = active.offsetLeft - strip.clientWidth / 2 + active.offsetWidth / 2;
-    };
-    revealActive();
-    const observer = new ResizeObserver(revealActive);
-    observer.observe(strip);
-    return () => observer.disconnect();
-  }, [activePage]);
-
   const navigate = (e, page) => {
     if (e && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0)) return;
     e?.preventDefault();
@@ -121,7 +124,7 @@ export default function DesktopShell({ mobile = false }) {
   const togglePopover = name => setPopover(value => value === name ? null : name);
   const openSearch = () => { setPopover(null); setSearchOpen(true); };
   const create = type => {
-    if (mobile) createRef.current?.focus({ preventScroll: true });
+    createRef.current?.focus({ preventScroll: true });
     setPopover(null);
     openModal(type);
   };
@@ -132,22 +135,22 @@ export default function DesktopShell({ mobile = false }) {
       <a className="desktop-brand" href="/" onClick={e => navigate(e, 'dashboard')} aria-label="Maieski Dashboard">
         <img src={theme === 'light' ? logoLight : logoDark} alt="Maieski Dashboard" />
       </a>
-      <nav className="desktop-tabs" aria-label="Módulos" ref={tabsRef}>
+      <SelectionTrack as="nav" className="desktop-tabs" aria-label="Módulos" value={activePage} reveal>
         {MODULES.map(([id, label]) => <a key={id} href={getHrefForPage(id)}
-          aria-current={activePage === id ? 'page' : undefined} onClick={e => navigate(e, id)}>{label}</a>)}
-      </nav>
+          aria-current={activePage === id ? 'page' : undefined} onClick={e => navigate(e, id)}><span data-label={label}>{label}</span></a>)}
+      </SelectionTrack>
       <div className="desktop-utilities">
         <div className="desktop-popover-anchor">
-          <button className="desktop-icon-button" ref={notifRef} aria-label="Notificações" title="Notificações"
+          <button {...magneticPointer} className="desktop-icon-button" ref={notifRef} aria-label="Notificações" title="Notificações"
             aria-expanded={popover === 'notifications'} onClick={() => togglePopover('notifications')}>
             <Icon name="bell" size={18} />{unread > 0 && <span className="desktop-unread" aria-label={`${unread} não lidas`} />}
           </button>
-          {popover === 'notifications' && <NotificationCenter toggleRef={notifRef} onClose={() => setPopover(null)} />}
+          <AnimatePresence>{popover === 'notifications' && <NotificationCenter toggleRef={notifRef} onClose={() => setPopover(null)} />}</AnimatePresence>
         </div>
         <div className="desktop-popover-anchor">
-          <button ref={accountRef} className="desktop-account" aria-label="Menu de conta" aria-expanded={popover === 'account' || popover === 'logout'}
+          <button {...magneticPointer} ref={accountRef} className="desktop-account" aria-label="Menu de conta" aria-expanded={popover === 'account' || popover === 'logout'}
             onClick={() => togglePopover('account')}><img src={profile?.photoURL || avatarFallback} alt="" /></button>
-          {(popover === 'account' || popover === 'logout') && <div className="desktop-popover desktop-account-menu" aria-label="Conta">
+          <AnimatePresence>{(popover === 'account' || popover === 'logout') && <MotionLayer kind="menu" className="desktop-popover desktop-account-menu" aria-label="Conta">
             <div className="desktop-account-name">{profile?.name || 'Minha conta'}</div>
             <a href="/configuracoes" onClick={e => navigate(e, 'configuracoes')}>Configurações</a>
             <a href="/lixeira" onClick={e => navigate(e, 'lixeira')}>Lixeira</a>
@@ -159,7 +162,7 @@ export default function DesktopShell({ mobile = false }) {
               <button onClick={() => setPopover('account')}>Cancelar</button>
               <button className="desktop-danger" onClick={() => { setPopover(null); signOut(); }}>Confirmar saída</button>
             </div> : <button className="desktop-danger" onClick={() => setPopover('logout')}>Sair do sistema</button>}
-          </div>}
+          </MotionLayer>}</AnimatePresence>
         </div>
       </div>
     </header>
@@ -169,21 +172,21 @@ export default function DesktopShell({ mobile = false }) {
       <div className="desktop-popover-anchor">
         <button ref={createRef} className="desktop-dock-button" aria-label={currentCreate ? `Criar: ${currentCreate[2]}` : 'Criar'} data-tip={currentCreate?.[2] || 'Criar'}
           aria-expanded={popover === 'create'} onClick={() => togglePopover('create')}><Icon name="plus" size={18} /></button>
-        {popover === 'create' && <div className="desktop-popover desktop-create-menu" aria-label="Criar">
+        <AnimatePresence>{popover === 'create' && <MotionLayer kind="menu" className="desktop-popover desktop-create-menu" aria-label="Criar">
           {currentCreate && <><button onClick={() => create(currentCreate[1])}>{currentCreate[2]}<span>Atual</span></button><div className="desktop-menu-divider" /></>}
           {CREATE.filter(item => item !== currentCreate).map(([, modal, label]) => <button key={modal} onClick={() => create(modal)}>{label}</button>)}
-        </div>}
+        </MotionLayer>}</AnimatePresence>
       </div>
       {mobile ? <div className="desktop-popover-anchor">
         <button ref={moreRef} className="desktop-dock-button" aria-label="Mais opções" aria-expanded={popover === 'more'}
           data-active={activePage === 'lixeira' || activePage === 'ui-kit' || undefined} onClick={() => togglePopover('more')}>
           <Icon name="more-horizontal" size={18} />
         </button>
-        {popover === 'more' && <div className="desktop-popover mobile-more-menu" aria-label="Mais opções">
+        <AnimatePresence>{popover === 'more' && <MotionLayer kind="menu" className="desktop-popover mobile-more-menu" aria-label="Mais opções">
           <a href="/lixeira" aria-current={activePage === 'lixeira' ? 'page' : undefined} onClick={e => navigate(e, 'lixeira')}>Lixeira</a>
           {FEATURES.FEEDBACK && <button onClick={() => { setPopover(null); openModal('feedback'); }}>Feedback e suporte</button>}
           {import.meta.env.DEV && <a href="/ui-kit" onClick={e => navigate(e, 'ui-kit')}>UI Kit</a>}
-        </div>}
+        </MotionLayer>}</AnimatePresence>
       </div> : <>
         <a className="desktop-dock-button" href="/lixeira" aria-label="Lixeira" data-tip="Lixeira" aria-current={activePage === 'lixeira' ? 'page' : undefined} onClick={e => navigate(e, 'lixeira')}><Icon name="trash" size={18} /></a>
         {FEATURES.FEEDBACK && <button className="desktop-dock-button" aria-label="Feedback e suporte" data-tip="Feedback e suporte" onClick={() => openModal('feedback')}><Icon name="help-circle" size={18} /></button>}

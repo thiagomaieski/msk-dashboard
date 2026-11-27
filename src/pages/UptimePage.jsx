@@ -1,16 +1,12 @@
+import MotionSequence from '../components/ui/MotionSequence';
+import WaveTitle from '../components/ui/WaveTitle';
+import HeaderMetric from '../components/ui/HeaderMetric';
 import { useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Badge from '../components/ui/Badge';
 import { useDash } from '../store/useStore';
 
-// ─── Animation Variants ──────────────────────────────────────────────────────
-const fadeUp = {
-  hidden: { opacity: 0, y: 16 },
-  visible: (i = 0) => ({
-    opacity: 1, y: 0,
-    transition: { duration: 0.4, delay: i * 0.06, ease: [0.22, 1, 0.36, 1] },
-  }),
-};
+import { sectionEntry } from '../components/ui/motion';
 
 // ─── Status Config ────────────────────────────────────────────────────────────
 const statusColors = {
@@ -54,28 +50,6 @@ function PulseDot({ status }) {
 }
 
 // ─── Summary KPI ─────────────────────────────────────────────────────────────
-function KpiChip({ label, value, color, bg, index }) {
-  return (
-    <motion.div
-      custom={index}
-      variants={fadeUp}
-      initial="hidden"
-      animate="visible"
-      className="uptime-metric"
-    >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <span style={{ fontSize: 12, color: 'var(--text3)', fontWeight: 500 }}>
-          {label}
-        </span>
-        <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, boxShadow: `0 0 0 4px ${bg}`, flexShrink: 0 }} />
-      </div>
-      <span style={{ fontSize: 21, fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--sans)', letterSpacing: '-.04em', lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>
-        {value}
-      </span>
-    </motion.div>
-  );
-}
-
 // ─── Add Monitor Form ─────────────────────────────────────────────────────────
 function AddMonitorForm({ onAdd, loading }) {
   const [domain, setDomain] = useState('');
@@ -182,10 +156,9 @@ function MonitorCard({ monitor, onDelete, onUpdate }) {
     <motion.div
       layout
       className="panel-surface"
-      initial={{ opacity: 0, scale: 0.98 }}
+      initial={false}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.98 }}
-      whileHover={{ y: -2, transition: { duration: 0.18 } }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
       style={{
         backdropFilter: 'var(--glass-filter)',
@@ -563,28 +536,22 @@ export default function UptimePage() {
 
   return (
     <div>
-      {/* Keyframes inline para o badge */}
-      <style>{`
-        @keyframes uptimeBadgePulse {
-          0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
-          70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
-          100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-        }
-      `}</style>
 
       {/* ─── Header ──────────────────────────────────────────────────────── */}
-      <motion.div
-        className="page-header"
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      >
+      <div className="page-header uptime-header">
         <div>
-          <div className="page-title">Monitor de Uptime</div>
+          <WaveTitle as="div" className="page-title">Monitor de Uptime</WaveTitle>
           <div style={{ fontSize: 13, color: 'var(--text3)', marginTop: 2 }}>
             Acompanhe a disponibilidade dos seus sites em tempo real.
           </div>
         </div>
+        <MotionSequence className="header-metrics" role="group" aria-label="Disponibilidade dos sites">
+          <HeaderMetric icon="globe" label="Total Monitorado" value={total} />
+          <HeaderMetric order={1} icon="check" label="Online" value={online} tone="var(--green)" />
+          <HeaderMetric order={2} icon="x" label="Offline" value={offline} tone="var(--red)" />
+          <HeaderMetric order={3} icon="clock" label="Aguardando" value={pending} />
+          {paused > 0 && <HeaderMetric order={4} icon="minus" label="Pausados" value={paused} tone="var(--amber)" />}
+        </MotionSequence>
         <div className="page-actions">
           <button
             className="btn btn-secondary"
@@ -599,24 +566,13 @@ export default function UptimePage() {
             {uptimeLoading ? 'Atualizando...' : 'Atualizar'}
           </button>
         </div>
-      </motion.div>
-
-      {/* ─── KPI Strip ───────────────────────────────────────────────────── */}
-      <div className="uptime-summary">
-        <KpiChip index={0} label="Total Monitorado" value={total} color="var(--text3)" bg="var(--bg4)" />
-        <KpiChip index={1} label="Online" value={online} color="var(--green)" bg="var(--green-bg)" />
-        <KpiChip index={2} label="Offline" value={offline} color="var(--red)" bg="var(--red-bg)" />
-        <KpiChip index={3} label="Aguardando" value={pending} color="var(--text3)" bg="var(--bg4)" />
-        {paused > 0 && (
-          <KpiChip index={4} label="Pausados" value={paused} color="var(--amber)" bg="var(--amber-bg)" />
-        )}
       </div>
 
       {/* ─── Add + Email Config ───────────────────────────────────────────── */}
       <motion.div
         className="panel-surface"
         custom={1}
-        variants={fadeUp}
+        variants={sectionEntry}
         initial="hidden"
         animate="visible"
         style={{
@@ -661,7 +617,7 @@ export default function UptimePage() {
       {/* ─── Monitors Grid ────────────────────────────────────────────────── */}
       <motion.div
         custom={2}
-        variants={fadeUp}
+        variants={sectionEntry}
         initial="hidden"
         animate="visible"
       >
@@ -669,20 +625,7 @@ export default function UptimePage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)' }}>Sites Monitorados</div>
             {offline > 0 && (
-              <span style={{
-                display: 'inline-flex', alignItems: 'center', gap: 5,
-                padding: '3px 10px', borderRadius: 99,
-                background: 'var(--red-bg)', color: 'var(--red)',
-                fontSize: 11, fontWeight: 700, letterSpacing: '.04em',
-                border: '1px solid rgba(239,68,68,.2)',
-                animation: 'uptimeBadgePulse 2s infinite',
-              }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}>
-                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
-                  <path d="M12 9v4M12 17h.01" />
-                </svg>
-                <span>{offline} offline</span>
-              </span>
+              <Badge variant="danger" emphasis size="sm">{offline} offline</Badge>
             )}
           </div>
           {uptimeMonitors.length > 0 && (
@@ -692,7 +635,7 @@ export default function UptimePage() {
           )}
         </div>
 
-        <div style={{
+        <MotionSequence kind="card" style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
           gap: '16px'
@@ -713,7 +656,7 @@ export default function UptimePage() {
               ))
             )}
           </AnimatePresence>
-        </div>
+        </MotionSequence>
       </motion.div>
     </div>
   );
