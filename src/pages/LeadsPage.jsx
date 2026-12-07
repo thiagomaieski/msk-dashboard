@@ -13,7 +13,7 @@ import { getWaLink } from '../store/useStore';
 import { leadHasValidSite } from '../utils/prequalUtils';
 import LeadsFollowUpQueue from '../components/LeadsFollowUpQueue';
 import LeadsCRMAnalytics from '../components/LeadsCRMAnalytics';
-import { computePendingResponseLeads, wasApproachedOn, dailyOutreachGoal, computeLoteSummary, LEAD_STATUSES, QUAL_CHIP_LABELS } from '../utils/crmAnalyticsUtils';
+import { computePendingResponseLeads, wasApproachedOn, dailyOutreachGoal, computeLoteSummary, LEAD_STATUSES, QUAL_CHIP_LABELS, leadNeedsReply, isFollowUpDue, phoneDDD, leadStatusColor, isLeadClosed } from '../utils/crmAnalyticsUtils';
 import CustomSelect from '../components/CustomSelect';
 import { FEATURES } from '../config/features';
 import './LeadsPage.css';
@@ -312,6 +312,46 @@ function PreQualProgressModal({ modal, onClose }) {
 
 const formatLeadCount = value => Math.round(value).toLocaleString('pt-BR');
 
+// ── Filtros persistentes: sobrevivem à troca de página e ao recarregar ───────
+const FILTERS_STORAGE_KEY = 'msk_leads_filters_v1';
+const DEFAULT_FILTERS = {
+  search: '', status: '', nicho: '', cidade: '', lote: '', ddd: '',
+  prequalFilter: '', quickFilter: '', sort: 'criadoDesc', pageSize: 30,
+};
+
+function loadInitialFilters() {
+  let stored = {};
+  try {
+    stored = JSON.parse(localStorage.getItem(FILTERS_STORAGE_KEY) || '{}') || {};
+  } catch {
+    stored = {};
+  }
+  // Atalhos de outros módulos (ex.: Dashboard → "Leads novos") substituem os filtros.
+  const intent = useDash.getState().navIntent;
+  if (intent?.page === 'leads' && intent.filters) {
+    return { ...DEFAULT_FILTERS, pageSize: stored.pageSize || DEFAULT_FILTERS.pageSize, ...intent.filters };
+  }
+  return { ...DEFAULT_FILTERS, ...stored };
+}
+
+// Agrupa valores ignorando maiúsculas/espaços e mantém a grafia mais usada.
+function uniqueCaseInsensitive(values) {
+  const map = new Map();
+  for (const raw of values) {
+    const value = (raw || '').trim();
+    if (!value) continue;
+    const key = value.toLocaleLowerCase('pt-BR');
+    const entry = map.get(key) || { counts: new Map() };
+    entry.counts.set(value, (entry.counts.get(value) || 0) + 1);
+    map.set(key, entry);
+  }
+  return Array.from(map.values())
+    .map(({ counts }) => [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0])
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+
+const sameText = (a, b) => (a || '').trim().toLocaleLowerCase('pt-BR') === (b || '').trim().toLocaleLowerCase('pt-BR');
+
 export default function LeadsPage() {
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const data = useDash(s => s.data);
@@ -322,10 +362,10 @@ export default function LeadsPage() {
   const toggleSelect = useDash(s => s.toggleSelect);
   const selectAll = useDash(s => s.selectAll);
   const convertLeadToCliente = useDash(s => s.convertLeadToCliente);
+  const openLeadCliente = useDash(s => s.openLeadCliente);
   const runPreQualification = useDash(s => s.runPreQualification);
   const saveLead = useDash(s => s.saveLead);
   const logLeadContact = useDash(s => s.logLeadContact);
-  const addLeadInteracao = useDash(s => s.addLeadInteracao);
   const toggleLeadBotBarreira = useDash(s => s.toggleLeadBotBarreira);
   const saveLeadFilter = useDash(s => s.saveLeadFilter);
   const deleteLeadFilter = useDash(s => s.deleteLeadFilter);
@@ -342,17 +382,43 @@ export default function LeadsPage() {
     (viewMode === 'analytics' && !FEATURES.LEADS_ANALYTICS)
   ) ? 'list' : viewMode;
   const hasAlternativeViews = FEATURES.LEADS_KANBAN || FEATURES.LEADS_FILA || FEATURES.LEADS_ANALYTICS;
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
-  const [nicho, setNicho] = useState('');
-  const [cidade, setCidade] = useState('');
-  const [loteFilter, setLoteFilter] = useState('');
-  const [ddd, setDdd] = useState('');
-  const [prequalFilter, setPrequalFilter] = useState('');
-  const [quickFilter, setQuickFilter] = useState(''); // 'abordadosHoje' | 'aguardandoRetorno' | 'botBarreira'
-  const [sort, setSort] = useState('criadoDesc');
+  const [initialFilters] = useState(loadInitialFilters);
+  const [search, setSearch] = useState(initialFilters.search);
+  const [status, setStatus] = useState(initialFilters.status);
+  const [nicho, setNicho] = useState(initialFilters.nicho);
+  const [cidade, setCidade] = useState(initialFilters.cidade);
+  const [loteFilter, setLoteFilter] = useState(initialFilters.lote);
+  const [ddd, setDdd] = useState(initialFilters.ddd);
+  const [prequalFilter, setPrequalFilter] = useState(initialFilters.prequalFilter);
+  // 'abordadosHoje' | 'aguardandoRetorno' (responderam, sua vez) | 'retornos' | 'botBarreira'
+  const [quickFilter, setQuickFilter] = useState(initialFilters.quickFilter);
+  const [sort, setSort] = useState(initialFilters.sort);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(30);
+  const [pageSize, setPageSize] = useState(initialFilters.pageSize);
+  const clearBulk = useDash(s => s.clearBulk);
+  const selectIds = useDash(s => s.selectIds);
+
+  // O atalho vindo de outro módulo já foi aplicado no estado inicial.
+  useEffect(() => { useDash.getState().consumeNavIntent('leads'); }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({
+        search, status, nicho, cidade, lote: loteFilter, ddd, prequalFilter, quickFilter, sort,
+        pageSize: Number(pageSize) || DEFAULT_FILTERS.pageSize,
+      }));
+    } catch { /* armazenamento indisponível: filtros só nesta sessão */ }
+  }, [search, status, nicho, cidade, loteFilter, ddd, prequalFilter, quickFilter, sort, pageSize]);
+
+  // Seleção só vale para o que está visível: mudar filtros limpa a seleção,
+  // evitando ações em massa sobre leads ocultos.
+  const filtersKey = [search, status, nicho, cidade, loteFilter, ddd, prequalFilter, quickFilter].join('|');
+  const lastFiltersKey = useRef(filtersKey);
+  useEffect(() => {
+    if (lastFiltersKey.current === filtersKey) return;
+    lastFiltersKey.current = filtersKey;
+    if (useDash.getState().currentBulkCol === 'leads') clearBulk();
+  }, [filtersKey, clearBulk]);
   const [columnSort, setColumnSort] = useState({ key: null, direction: 'asc' });
   const [filterOpen, setFilterOpen] = useState(false);
   const [statusMenuLeadId, setStatusMenuLeadId] = useState(null);
@@ -436,7 +502,8 @@ export default function LeadsPage() {
           historicoStatus: prevSnapshot.historicoStatus,
           dataAbordagem: prevSnapshot.dataAbordagem || null,
           ultimoContato: prevSnapshot.ultimoContato || null,
-        }, { restoreHistory: true });
+          proximoContato: prevSnapshot.proximoContato || null,
+        }, { restoreHistory: true, keepOpen: true });
       },
     });
   };
@@ -477,23 +544,17 @@ export default function LeadsPage() {
   const approachedToday = useMemo(() => new Set(data.leads.filter(lead => wasApproachedOn(lead, today)).map(lead => lead.id)), [data.leads, today]);
   const metaAbordagensDia = dailyOutreachGoal(configData);
   const aguardandoRetorno = useMemo(() => computePendingResponseLeads(data.leads), [data.leads]);
+  const retornosPendentes = useMemo(() => (data.leads || []).filter(l => isFollowUpDue(l, today)).length, [data.leads, today]);
   const botBarreiraCount = useMemo(() => (data.leads || []).filter(l => l.botBarreira).length, [data.leads]);
 
-  const cidadesDisponiveis = useMemo(() => {
-    const set = new Set();
-    (data.leads || []).forEach(l => {
-      if (l.cidade && l.cidade.trim()) set.add(l.cidade.trim());
-    });
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [data.leads]);
-
-  const lotesDisponiveis = useMemo(() => {
-    const set = new Set();
-    (data.leads || []).forEach(l => {
-      if (l.lote && l.lote.trim()) set.add(l.lote.trim());
-    });
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [data.leads]);
+  const cidadesDisponiveis = useMemo(() => uniqueCaseInsensitive((data.leads || []).map(l => l.cidade)), [data.leads]);
+  const lotesDisponiveis = useMemo(() => uniqueCaseInsensitive((data.leads || []).map(l => l.lote)), [data.leads]);
+  // Nichos configurados + nichos presentes nos leads (ex.: vindos de importação).
+  const nichosDisponiveis = useMemo(() => {
+    const extras = uniqueCaseInsensitive((data.leads || []).map(l => l.nicho))
+      .filter(n => !(configData.nichos || []).some(c => sameText(c, n)));
+    return [...(configData.nichos || []), ...extras];
+  }, [data.leads, configData.nichos]);
 
   const handleClearFilters = () => {
     setSearch('');
@@ -521,33 +582,38 @@ export default function LeadsPage() {
       totalLeadsFechados: leads.filter(l => l.status === 'Fechado').length,
     };
 
+    const q = search.trim().toLowerCase();
+    const qDigits = search.replace(/\D/g, '');
+    const dddDigits = ddd.replace(/\D/g, '');
     let filtered = leads.filter((l) => {
-      if (search && !((l.nome || '').toLowerCase().includes(search.toLowerCase()) || (l.nicho || '').toLowerCase().includes(search.toLowerCase()) || (l.cidade || '').toLowerCase().includes(search.toLowerCase()) || (l.lote || '').toLowerCase().includes(search.toLowerCase()) || (l.site || '').toLowerCase().includes(search.toLowerCase()))) return false;
-      if (status && l.status !== status) return false;
-      if (nicho && l.nicho !== nicho) return false;
-      if (cidade && (l.cidade || '').trim().toLowerCase() !== cidade.trim().toLowerCase()) return false;
-      if (loteFilter === '__SEM_LOTE__' && (l.lote || '').trim() !== '') return false;
-      if (loteFilter && loteFilter !== '__SEM_LOTE__' && (l.lote || '').trim().toLowerCase() !== loteFilter.trim().toLowerCase()) return false;
-      if (ddd) {
-        const phone = (l.telefone || '').replace(/\D/g, '');
-        if (!phone.startsWith(ddd.replace(/\D/g, ''))) return false;
+      if (q) {
+        const textHit = [l.nome, l.nicho, l.cidade, l.lote, l.site].some(v => (v || '').toLowerCase().includes(q));
+        // Telefone: compara só dígitos (ignora máscara), a partir de 3 dígitos digitados.
+        const phoneHit = qDigits.length >= 3 && (l.telefone || '').replace(/\D/g, '').includes(qDigits);
+        if (!textHit && !phoneHit) return false;
       }
+      if (status && (l.status || 'Novo') !== status) return false;
+      if (nicho && !sameText(l.nicho, nicho)) return false;
+      if (cidade && !sameText(l.cidade, cidade)) return false;
+      if (loteFilter === '__SEM_LOTE__' && (l.lote || '').trim() !== '') return false;
+      if (loteFilter && loteFilter !== '__SEM_LOTE__' && !sameText(l.lote, loteFilter)) return false;
+      // DDD ignora máscara e o DDI 55.
+      if (dddDigits && !phoneDDD(l.telefone).startsWith(dddDigits)) return false;
       if (prequalFilter === 'sim' && !l.prequalData) return false;
       if (prequalFilter === 'nao' && l.prequalData) return false;
       // Filtros rápidos
       if (quickFilter === 'abordadosHoje' && !approachedToday.has(l.id)) return false;
-      if (quickFilter === 'aguardandoRetorno') {
-        if (l.status === 'Fechado' || l.status === 'Perdido') return false;
-        const temResposta = (l.interacoes || []).some(i => i.tipo === 'resposta_recebida');
-        if (!temResposta) return false;
-      }
-      if (quickFilter === 'botBarreira') {
-        if (!l.botBarreira) return false;
-      }
+      if (quickFilter === 'aguardandoRetorno' && !leadNeedsReply(l)) return false;
+      if (quickFilter === 'retornos' && !isFollowUpDue(l, today)) return false;
+      if (quickFilter === 'botBarreira' && !l.botBarreira) return false;
       return true;
     });
 
     filtered = sortData(filtered, sort);
+    if (quickFilter === 'retornos' && sort === 'criadoDesc' && !columnSort.key) {
+      // Na ordenação padrão, retornos mais atrasados primeiro.
+      filtered = [...filtered].sort((a, b) => (a.proximoContato || '').localeCompare(b.proximoContato || ''));
+    }
     if (columnSort.key) {
       filtered = [...filtered].sort((a, b) => {
         const aValue = (a[columnSort.key] || '').toString().toLowerCase();
@@ -563,7 +629,7 @@ export default function LeadsPage() {
     const pag = filtered.slice((sPage - 1) * resolvedPageSize, sPage * resolvedPageSize);
 
     return { ...totals, list: filtered, paginated: pag, totalItems: tItems, totalPages: tPages, safePage: sPage };
-  }, [data.leads, search, status, nicho, cidade, loteFilter, ddd, prequalFilter, quickFilter, approachedToday, sort, columnSort, page, resolvedPageSize]);
+  }, [data.leads, search, status, nicho, cidade, loteFilter, ddd, prequalFilter, quickFilter, approachedToday, today, sort, columnSort, page, resolvedPageSize]);
 
   useEffect(() => {
     setFilteredLeadIds(list.map(l => l.id));
@@ -571,43 +637,32 @@ export default function LeadsPage() {
 
   const kanbanFilteredLeads = useMemo(() => {
     let filtered = (data.leads || []).filter((l) => {
-      if (search && !((l.nome || '').toLowerCase().includes(search) || (l.nicho || '').toLowerCase().includes(search) || (l.cidade || '').toLowerCase().includes(search) || (l.site || '').toLowerCase().includes(search) || (l.telefone || '').includes(search))) return false;
-      if (nicho && l.nicho !== nicho) return false;
-      if (cidade && (l.cidade || '').trim().toLowerCase() !== cidade.trim().toLowerCase()) return false;
-      if (ddd) {
-        const phone = (l.telefone || '').replace(/\D/g, '');
-        if (!phone.startsWith(ddd.replace(/\D/g, ''))) return false;
-      }
+      const q = search.trim().toLowerCase();
+      if (q && ![l.nome, l.nicho, l.cidade, l.site, l.telefone].some(v => (v || '').toLowerCase().includes(q))) return false;
+      if (nicho && !sameText(l.nicho, nicho)) return false;
+      if (cidade && !sameText(l.cidade, cidade)) return false;
+      if (ddd && !phoneDDD(l.telefone).startsWith(ddd.replace(/\D/g, ''))) return false;
       if (prequalFilter === 'sim' && !l.prequalData) return false;
       if (prequalFilter === 'nao' && l.prequalData) return false;
       if (quickFilter === 'abordadosHoje' && !approachedToday.has(l.id)) return false;
-      if (quickFilter === 'aguardandoRetorno') {
-        if (l.status === 'Fechado' || l.status === 'Perdido') return false;
-        const temResposta = (l.interacoes || []).some(i => i.tipo === 'resposta_recebida');
-        if (!temResposta) return false;
-      }
-      if (quickFilter === 'botBarreira') {
-        if (!l.botBarreira) return false;
-      }
+      if (quickFilter === 'aguardandoRetorno' && !leadNeedsReply(l)) return false;
+      if (quickFilter === 'retornos' && !isFollowUpDue(l, today)) return false;
+      if (quickFilter === 'botBarreira' && !l.botBarreira) return false;
       return true;
     });
     return sortData(filtered, sort);
-  }, [data.leads, search, nicho, cidade, ddd, prequalFilter, quickFilter, approachedToday, sort]);
+  }, [data.leads, search, nicho, cidade, ddd, prequalFilter, quickFilter, approachedToday, today, sort]);
 
   const totalLeads = data.leads.length;
   const pageIds = paginated.map(x => x.id).join(',');
+  const selectedSet = useMemo(() => new Set(selectedItems), [selectedItems]);
+  const allPageSelected = paginated.length > 0 && paginated.every(p => selectedSet.has(p.id));
+  const allFilteredSelected = list.length > 0 && list.every(p => selectedSet.has(p.id));
 
   const updateFilter = (setter) => (e) => {
     setter(e.target.value);
     setPage(1);
     if (setter === setSort) setColumnSort({ key: null, direction: 'asc' });
-  };
-
-  const updatePageSize = (value) => {
-    const parsed = parseInt(value, 10);
-    if (!Number.isFinite(parsed)) return setPageSize('');
-    setPageSize(Math.max(1, parsed));
-    setPage(1);
   };
 
   const handleColumnSort = (key) => {
@@ -683,24 +738,23 @@ export default function LeadsPage() {
       setStatusMenuLeadId(null);
       return;
     }
-    const prevLeadSnapshot = { ...lead };
     setStatusMenuLeadId(null);
-    await saveLead({ ...lead, status: nextStatus });
+    // Todo lead fechado vira cliente: "Fechado" abre o assistente de fechamento.
+    if (nextStatus === 'Fechado') {
+      convertLeadToCliente(lead.id);
+      return;
+    }
+    const prevLeadSnapshot = { ...lead };
+    const hadScreenshot = nextStatus === 'Perdido' && !!lead.prequalData?.screenshotPath;
+    // Grava só o status (não reescreve o lead inteiro com campos de tela).
+    await saveLead({ id: lead.id, status: nextStatus });
     setUndoAction({
       id: Date.now(),
-      label: `Status de "${lead.nome || 'Lead'}" alterado para ${nextStatus}`,
+      label: `Status de "${lead.nome || 'Lead'}" alterado para ${nextStatus}${hadScreenshot ? ' (print removido)' : ''}`,
       onUndo: async () => {
         await saveLead({ id: lead.id, status: currentStatus, historicoStatus: prevLeadSnapshot.historicoStatus || [] }, { restoreHistory: true });
       },
     });
-  };
-
-  const handleNextStatus = async (lead, e) => {
-    if (e) e.stopPropagation();
-    const currentStatus = lead.status || 'Novo';
-    const idx = LEAD_STATUSES.indexOf(currentStatus);
-    const nextStatus = LEAD_STATUSES[(idx + 1) % LEAD_STATUSES.length];
-    await handleChangeStatus(lead, nextStatus, e);
   };
 
   const outreachFilter = (
@@ -906,14 +960,28 @@ export default function LeadsPage() {
                 aria-pressed={quickFilter === 'aguardandoRetorno'}
                 className={`leads-quick-btn ${quickFilter === 'aguardandoRetorno' ? 'active' : ''}`}
                 onClick={() => { setQuickFilter(q => q === 'aguardandoRetorno' ? '' : 'aguardandoRetorno'); setPage(1); }}
-                title="Leads que responderam mas não avançaram"
+                title="Leads cuja última mensagem foi deles: a próxima resposta é sua"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13 }}>
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+                <span>Responderam</span>
+                {aguardandoRetorno > 0 && <span className="leads-quick-badge">{aguardandoRetorno}</span>}
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={quickFilter === 'retornos'}
+                className={`leads-quick-btn ${quickFilter === 'retornos' ? 'active' : ''}`}
+                onClick={() => { setQuickFilter(q => q === 'retornos' ? '' : 'retornos'); setPage(1); }}
+                title="Leads com retorno agendado para hoje ou atrasado"
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13 }}>
                   <circle cx="12" cy="12" r="10" />
                   <polyline points="12 6 12 12 16 14" />
                 </svg>
-                <span>Aguardando retorno</span>
-                {aguardandoRetorno > 0 && <span className="leads-quick-badge">{aguardandoRetorno}</span>}
+                <span>Retornos</span>
+                {retornosPendentes > 0 && <span className="leads-quick-badge">{retornosPendentes}</span>}
               </button>
 
               <button
@@ -1018,7 +1086,7 @@ export default function LeadsPage() {
                 placeholder="Todos"
                 options={[
                   { value: '', label: 'Todos' },
-                  ...configData.nichos.map(item => ({ value: item, label: item }))
+                  ...nichosDisponiveis.map(item => ({ value: item, label: item }))
                 ]}
               />
 
@@ -1116,7 +1184,7 @@ export default function LeadsPage() {
                         onKeyDown={e => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
-                            saveLeadFilter(savingFilterName, { status, nicho, cidade, lote: loteFilter, ddd, prequalFilter, quickFilter, search });
+                            saveLeadFilter(savingFilterName, { status, nicho, cidade, lote: loteFilter, ddd, prequalFilter, quickFilter, search, sort });
                             setSavingFilterOpen(false);
                           }
                           if (e.key === 'Escape') setSavingFilterOpen(false);
@@ -1128,7 +1196,7 @@ export default function LeadsPage() {
                         className="btn btn-sm btn-primary"
                         style={{ padding: '4px 8px', fontSize: 11 }}
                         onClick={() => {
-                          saveLeadFilter(savingFilterName, { status, nicho, cidade, lote: loteFilter, ddd, prequalFilter, quickFilter, search });
+                          saveLeadFilter(savingFilterName, { status, nicho, cidade, lote: loteFilter, ddd, prequalFilter, quickFilter, search, sort });
                           setSavingFilterOpen(false);
                         }}
                       >
@@ -1177,7 +1245,8 @@ export default function LeadsPage() {
                   (sf.ddd || '') === ddd &&
                   (sf.prequalFilter || '') === prequalFilter &&
                   (sf.quickFilter || '') === quickFilter &&
-                  (sf.search || '') === search;
+                  (sf.search || '') === search &&
+                  (sf.sort || 'criadoDesc') === sort;
                 return (
                   <div
                     key={sf.id}
@@ -1210,6 +1279,7 @@ export default function LeadsPage() {
                         setPrequalFilter(sf.prequalFilter || '');
                         setQuickFilter(sf.quickFilter || '');
                         setSearch(sf.search || '');
+                        setSort(sf.sort || 'criadoDesc');
                         setPage(1);
                       }
                     }}
@@ -1274,13 +1344,12 @@ export default function LeadsPage() {
                 aria-pressed={quickFilter === 'aguardandoRetorno'}
                 className={`leads-quick-btn ${quickFilter === 'aguardandoRetorno' ? 'active' : ''}`}
                 onClick={() => setQuickFilter(q => q === 'aguardandoRetorno' ? '' : 'aguardandoRetorno')}
-                title="Leads que responderam mas não avançaram"
+                title="Leads cuja última mensagem foi deles: a próxima resposta é sua"
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13 }}>
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                 </svg>
-                <span>Aguardando retorno</span>
+                <span>Responderam</span>
                 {aguardandoRetorno > 0 && <span className="leads-quick-badge">{aguardandoRetorno}</span>}
               </button>
             </div>
@@ -1312,7 +1381,7 @@ export default function LeadsPage() {
                 onChange={updateFilter(setNicho)}
                 title="Filtrar por Nicho"
                 placeholder="Todos"
-                options={[{ value: '', label: 'Todos' }, ...configData.nichos.map(item => ({ value: item, label: item }))]}
+                options={[{ value: '', label: 'Todos' }, ...nichosDisponiveis.map(item => ({ value: item, label: item }))]}
               />
 
               <label className={`filter-chip ${ddd ? 'active' : ''}`} title="Filtrar por DDD" style={{ cursor: 'text' }}>
@@ -1428,12 +1497,12 @@ export default function LeadsPage() {
         <MotionSequence className="leads-stats-row mobile-only">
           {[
             { label: 'Total', status: '', value: totalLeads, color: 'var(--text3)', dot: '#94a3b8' },
-            { label: 'Novos', status: 'Novo', value: totalLeadsNovos, color: '#38bdf8', dot: '#38bdf8' },
-            { label: 'Abordados', status: 'Abordado', value: totalLeadsAbordados, color: '#3b82f6', dot: '#3b82f6' },
-            { label: 'Follow-up', status: 'Follow-up', value: totalLeadsFollowUp, color: '#f59e0b', dot: '#f59e0b' },
-            { label: 'Em negociação', status: 'Em negociação', value: totalLeadsEmNegociacao, color: '#a855f7', dot: '#a855f7' },
-            { label: 'Fechados', status: 'Fechado', value: totalLeadsFechados, color: '#10b981', dot: '#10b981' },
-            { label: 'Perdidos', status: 'Perdido', value: totalLeadsPerdidos, color: '#ef4444', dot: '#ef4444' },
+            { label: 'Novos', status: 'Novo', value: totalLeadsNovos, color: leadStatusColor('Novo'), dot: leadStatusColor('Novo') },
+            { label: 'Abordados', status: 'Abordado', value: totalLeadsAbordados, color: leadStatusColor('Abordado'), dot: leadStatusColor('Abordado') },
+            { label: 'Follow-up', status: 'Follow-up', value: totalLeadsFollowUp, color: leadStatusColor('Follow-up'), dot: leadStatusColor('Follow-up') },
+            { label: 'Em negociação', status: 'Em negociação', value: totalLeadsEmNegociacao, color: leadStatusColor('Em negociação'), dot: leadStatusColor('Em negociação') },
+            { label: 'Fechados', status: 'Fechado', value: totalLeadsFechados, color: leadStatusColor('Fechado'), dot: leadStatusColor('Fechado') },
+            { label: 'Perdidos', status: 'Perdido', value: totalLeadsPerdidos, color: leadStatusColor('Perdido'), dot: leadStatusColor('Perdido') },
           ].map((item, index) => {
             const isSelected = item.status === '' ? status === '' : status === item.status;
             return (
@@ -1516,7 +1585,7 @@ export default function LeadsPage() {
             placeholder="Todos os nichos"
             options={[
               { value: '', label: 'Todos os nichos' },
-              ...configData.nichos.map(item => ({ value: item, label: item }))
+              ...nichosDisponiveis.map(item => ({ value: item, label: item }))
             ]}
           />
         </div>
@@ -1724,17 +1793,25 @@ export default function LeadsPage() {
       {/* ─── PROMPT DE RETORNO DO WHATSAPP (T3.3) ──────────────── */}
       {waPromptLead && (
         <div
+          role="status"
           style={{
+            position: 'fixed',
+            top: 16,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 7000,
+            width: 'min(520px, calc(100vw - 24px))',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: 12,
-            background: 'rgba(37, 211, 102, 0.1)',
-            border: '1px solid rgba(37, 211, 102, 0.35)',
+            background: 'var(--bg2)',
+            backgroundImage: 'linear-gradient(rgba(37, 211, 102, 0.12), rgba(37, 211, 102, 0.12))',
+            border: '1px solid rgba(37, 211, 102, 0.45)',
             borderRadius: 10,
             padding: '10px 16px',
-            marginBottom: 12,
+            boxShadow: '0 12px 32px rgba(0,0,0,0.35)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text)' }}>
@@ -1772,12 +1849,12 @@ export default function LeadsPage() {
           <MotionSequence className="leads-status-tabs desktop-only" role="group" aria-label="Indicadores e filtros de status dos leads">
             {[
               { label: 'Total de Leads', status: '', value: totalLeads, color: 'var(--text2)' },
-              { label: 'Novos', status: 'Novo', value: totalLeadsNovos, color: 'var(--blue)' },
-              { label: 'Abordados', status: 'Abordado', value: totalLeadsAbordados, color: 'var(--amber)' },
-              { label: 'Follow-up', status: 'Follow-up', value: totalLeadsFollowUp, color: 'var(--cyan)' },
-              { label: 'Em Negociação', status: 'Em negociação', value: totalLeadsEmNegociacao, color: 'var(--purple)' },
-              { label: 'Fechados', status: 'Fechado', value: totalLeadsFechados, color: 'var(--green)' },
-              { label: 'Perdidos', status: 'Perdido', value: totalLeadsPerdidos, color: 'var(--red)' },
+              { label: 'Novos', status: 'Novo', value: totalLeadsNovos, color: leadStatusColor('Novo') },
+              { label: 'Abordados', status: 'Abordado', value: totalLeadsAbordados, color: leadStatusColor('Abordado') },
+              { label: 'Follow-up', status: 'Follow-up', value: totalLeadsFollowUp, color: leadStatusColor('Follow-up') },
+              { label: 'Em Negociação', status: 'Em negociação', value: totalLeadsEmNegociacao, color: leadStatusColor('Em negociação') },
+              { label: 'Fechados', status: 'Fechado', value: totalLeadsFechados, color: leadStatusColor('Fechado') },
+              { label: 'Perdidos', status: 'Perdido', value: totalLeadsPerdidos, color: leadStatusColor('Perdido') },
             ].map((item, index) => {
               const isSelected = item.status === '' ? status === '' : status === item.status;
               return (
@@ -1934,11 +2011,11 @@ export default function LeadsPage() {
                     }
                   }}>
                     <div                      className="status-badge-interactive" role="group"
-                      onClick={(e) => handleNextStatus(l, e)}
-                      title={`Clique para avançar de "${l.status || 'Novo'}" para o próximo status, ou na seta para escolher direto`}
+                      onClick={(e) => { e.stopPropagation(); setStatusMenuLeadId(prev => prev === l.id ? null : l.id); }}
+                      title="Clique para mudar o status"
                     >
                       <StatusBadge status={l.status || 'Novo'}>
-                        <button type="button" className="leads-status-advance" aria-label={`Avançar status de ${l.nome}`} onClick={(e) => handleNextStatus(l, e)}>{l.status || 'Novo'}</button>
+                        <button type="button" className="leads-status-advance" aria-label={`Mudar status de ${l.nome} (atual: ${l.status || 'Novo'})`} aria-expanded={statusMenuLeadId === l.id} onClick={(e) => { e.stopPropagation(); setStatusMenuLeadId(prev => prev === l.id ? null : l.id); }}>{l.status || 'Novo'}</button>
                         <button type="button" aria-label={`Escolher status de ${l.nome}`} aria-expanded={statusMenuLeadId === l.id}
                           className="status-badge-arrow"
                           onClick={(e) => {
@@ -1954,13 +2031,44 @@ export default function LeadsPage() {
                       </StatusBadge>
                     </div>
                     <div className="leads-contact-signals">
-                        {(l.interacoes || []).some(i => i.tipo === 'resposta_recebida') && (
+                        {leadNeedsReply(l) ? (
                           <span
-                            title="Respondeu mensagem"
+                            title="A última interação foi uma resposta do lead — falta você responder"
+                            style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'var(--green)', color: '#fff', border: '1px solid var(--green)', fontWeight: 700, flexShrink: 0 }}
+                          >
+                            Respondeu · responder
+                          </span>
+                        ) : (l.interacoes || []).some(i => i.tipo === 'resposta_recebida') && (
+                          <span
+                            title="Já respondeu mensagem em algum momento"
                             style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'var(--green-bg)', color: 'var(--green)', border: '1px solid rgba(16,185,129,0.3)', fontWeight: 600, flexShrink: 0 }}
                           >
                             Respondeu
                           </span>
+                        )}
+                        {l.proximoContato && !isLeadClosed(l) && (() => {
+                          const late = l.proximoContato < today;
+                          const isToday = l.proximoContato === today;
+                          const [, mm, dd] = l.proximoContato.split('-');
+                          const tone = late ? 'var(--red)' : isToday ? 'var(--amber)' : 'var(--text3)';
+                          return (
+                            <span
+                              title={late ? 'Retorno atrasado' : isToday ? 'Retorno agendado para hoje' : 'Retorno agendado'}
+                              style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, color: tone, border: `1px solid ${tone}`, fontWeight: 600, flexShrink: 0, whiteSpace: 'nowrap' }}
+                            >
+                              {late ? `Retorno atrasado (${dd}/${mm})` : isToday ? 'Retorno hoje' : `Retorno ${dd}/${mm}`}
+                            </span>
+                          );
+                        })()}
+                        {l.clienteId && (
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); openLeadCliente(l.id); }}
+                            title="Lead convertido — abrir cliente"
+                            style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'transparent', color: 'var(--green)', border: '1px solid rgba(16,185,129,0.3)', fontWeight: 600, flexShrink: 0, cursor: 'pointer' }}
+                          >
+                            Cliente
+                          </button>
                         )}
                         {l.botBarreira && (
                           <span
@@ -2080,12 +2188,13 @@ export default function LeadsPage() {
                     <LeadActionsMenu name={l.nome}>
                       <button type="button" role="menuitem"
                         className="row-btn"
-                        onClick={() => addLeadInteracao(l.id, { tipo: 'resposta_recebida', texto: 'Resposta recebida' })}
-                        title="Marcar resposta recebida"
-                        style={{ color: (l.interacoes || []).some(i => i.tipo === 'resposta_recebida') ? 'var(--green)' : undefined }}
+                        onClick={() => logLeadContact(l.id, { tipo: 'resposta_recebida', texto: 'Resposta recebida' })}
+                        disabled={leadNeedsReply(l)}
+                        title={leadNeedsReply(l) ? 'Resposta já registrada — falta você responder' : 'Marcar resposta recebida'}
+                        style={{ color: leadNeedsReply(l) ? 'var(--green)' : undefined, opacity: leadNeedsReply(l) ? 0.7 : undefined }}
                       >
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><polyline points="9 10 11 12 15 8"/></svg>
-                      <span>Marcar resposta recebida</span></button>
+                      <span>{leadNeedsReply(l) ? 'Resposta registrada' : 'Marcar resposta recebida'}</span></button>
                       <button type="button" role="menuitem"
                         className="row-btn"
                         onClick={() => toggleLeadBotBarreira(l.id)}
@@ -2094,9 +2203,9 @@ export default function LeadsPage() {
                       >
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8.01" y2="16"/><line x1="16" y1="16" x2="16.01" y2="16"/></svg>
                       <span>{l.botBarreira ? 'Remover Bot no WhatsApp' : 'Marcar Bot no WhatsApp'}</span></button>
-                      <button type="button" role="menuitem" className="row-btn" onClick={() => convertLeadToCliente(l.id)} title="Converter em Cliente" style={{ color: 'var(--green)' }}>
+                      <button type="button" role="menuitem" className="row-btn" onClick={() => convertLeadToCliente(l.id)} title={l.clienteId ? 'Abrir o cliente gerado por este lead' : 'Registrar fechamento e criar cliente'} style={{ color: 'var(--green)' }}>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5c-1.1 0-2 .9-2 2v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
-                      <span>Converter em Cliente</span></button>
+                      <span>{l.clienteId ? 'Ver cliente' : 'Converter em cliente'}</span></button>
                       <button type="button" role="menuitem" className="row-btn" onClick={() => copyLeadInfo(l)} title="Copiar dados">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                       <span>Copiar dados</span></button>
@@ -2130,33 +2239,21 @@ export default function LeadsPage() {
               )}
             </span>
 
-            {totalItems > 0 && (
-              <div className="leads-pagination-footer-size">
-                <span>Por página:</span>
-                <div className="leads-page-size-custom-box" style={{ height: 26, padding: '0 6px' }}>
-                  <input
-                    type="number"
-                    min="1"
-                    max="1000"
-                    className="leads-page-size-custom-input" aria-label="Leads por página"
-                    style={{ width: 34, fontSize: 11 }}
-                    value={pageSize}
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      if (raw === '') setPageSize('');
-                      else {
-                        const num = parseInt(raw, 10);
-                        setPageSize(isNaN(num) ? 30 : Math.max(1, Math.min(1000, num)));
-                      }
-                      setPage(1);
-                    }}
-                    onBlur={() => {
-                      if (!pageSize || Number(pageSize) < 1) setPageSize(30);
-                    }}
-                  />
-                  <span className="leads-page-size-custom-unit" style={{ fontSize: 10 }}>itens</span>
-                </div>
-              </div>
+            {allPageSelected && totalItems > paginated.length && !allFilteredSelected && (
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                onClick={() => selectIds('leads', list.map(x => x.id))}
+                title="Selecionar todos os leads que batem com os filtros atuais, em todas as páginas"
+              >
+                Selecionar todos os {totalItems.toLocaleString('pt-BR')} filtrados
+              </button>
+            )}
+            {allFilteredSelected && totalItems > paginated.length && (
+              <span className="leads-pagination-count">
+                <strong>{totalItems.toLocaleString('pt-BR')}</strong> selecionados ·{' '}
+                <button type="button" className="link-btn" onClick={clearBulk}>limpar seleção</button>
+              </span>
             )}
           </div>
 

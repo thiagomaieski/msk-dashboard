@@ -283,10 +283,10 @@ body.light .recorrencia-page .btn-primary {
 .recorrencia-table th:nth-child(5) { width: 88px; }
 .recorrencia-table th:nth-child(6) { width: 92px; }
 .recorrencia-table th:nth-child(7) { width: 70px; }
-.recorrencia-table th:nth-child(8) { width: 98px; }
-.recorrencia-table th:nth-child(9) { width: 88px; }
+.recorrencia-table th:nth-child(8) { width: 92px; }
+.recorrencia-table th:nth-child(9) { width: 72px; }
 .recorrencia-table th:nth-child(10) { width: 72px; }
-.recorrencia-table th:nth-child(11) { width: 196px; text-align: right; }
+.recorrencia-table th:nth-child(11) { width: 218px; text-align: right; }
 
 .recorrencia-table input[type="checkbox"] {
   cursor: pointer;
@@ -1041,10 +1041,10 @@ body.light .recorrencia-page .btn-primary {
   .recorrencia-table th:nth-child(5) { width: 80px; }
   .recorrencia-table th:nth-child(6) { width: 84px; }
   .recorrencia-table th:nth-child(7) { width: 64px; }
-  .recorrencia-table th:nth-child(8) { width: 88px; }
-  .recorrencia-table th:nth-child(9) { width: 84px; }
+  .recorrencia-table th:nth-child(8) { width: 82px; }
+  .recorrencia-table th:nth-child(9) { width: 68px; }
   .recorrencia-table th:nth-child(10) { width: 66px; }
-  .recorrencia-table th:nth-child(11) { width: 184px; padding-right: 8px !important; }
+  .recorrencia-table th:nth-child(11) { width: 206px; padding-right: 8px !important; }
 
   .recorrencia-doc-text {
     font-size: 9.8px;
@@ -1080,7 +1080,7 @@ body.light .recorrencia-page .btn-primary {
   }
 
   .recorrencia-table {
-    min-width: 980px;
+    min-width: 1240px;
   }
 }
 

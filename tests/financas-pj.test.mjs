@@ -5,15 +5,15 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { SourceTextModule, SyntheticModule } from 'node:vm';
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
-const page = await read('src/pages/FinancasPage.jsx');
-const component = page.slice(page.indexOf('export function FinancasNegocioPage() {') + 'export function FinancasNegocioPage() {'.length);
-const calculations = component.slice(0, component.indexOf('\n  return ('));
-const helpers = page.slice(page.indexOf('export function getReceitaTipo'), page.indexOf('function ReceitaTipoChip')).replaceAll('export ', '');
-const evaluate = new Function('useDash', 'useMemo', 'useState', 'Date', 'CURRENT_YEAR', 'MESES', helpers + calculations + '\nreturn { rec, recLiq, desp, saldo, usadoLimite, limitValue, pctLimite, alerteLimite, forecastInfo, receitas, despesas };');
-class FixtureDate extends Date { constructor(...args) { super(...(args.length ? args : ['2026-11-12T12:00:00-03:00'])); } }
+const { computePJMetrics, computeLimiteAnual, computeForecast } = await import('../src/utils/financeUtils.js');
+const NOW = new Date(2026, 10, 12, 12);
 function metrics(negocio, extra = {}) {
- const state = { data: { negocio, recorrencia: [], projetos: [], ...extra.data }, configData: extra.config || {} };
- return evaluate(selector => selector(state), callback => callback(), initial => [initial, () => {}], FixtureDate, 2026, ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez']);
+ const config = extra.config || {};
+ const data = { recorrencia: [], projetos: [], ...extra.data };
+ const m = computePJMetrics(negocio, { ano: '2026', mes: '10', aliquota: config.aliquotaImposto, today: '2026-11-12' });
+ const limite = computeLimiteAnual(negocio, '2026', config.limiteAnual);
+ const forecastInfo = computeForecast({ projetos: data.projetos, recorrencia: data.recorrencia, negocio, configData: config, horizon: 6, now: NOW });
+ return { ...m, usadoLimite: limite.usado, limitValue: limite.limite, pctLimite: limite.pct, alerteLimite: limite.alerta, forecastInfo };
 }
 const revenue = (valor, data = '2026-11-01', more = {}) => ({ id: String(valor), tipo: 'Receita', valor, data, ...more });
 test('gateway net precedes tax; operational balance retains gross basis', () => {
@@ -37,7 +37,7 @@ async function financeFixture() {
  const unexpected=()=>{throw Error('Unexpected Firebase operation');};
  const firebase=synthetic({db:{},auth:{currentUser:{uid:'pj-fixture'}},doc:(...args)=>({path:args,id:'fixture-'+(++id)}),collection:(...args)=>args.slice(1).join('/'),serverTimestamp:()=> 'fixture-time',setDoc:unexpected,addDoc:unexpected,updateDoc:unexpected,deleteDoc:unexpected,getDocs:unexpected,writeBatch:()=>({set:(ref,payload)=>writes.push({ref,payload}),commit:async()=>calls.push('commit')})});
  await firebase.link(()=>{throw Error('Unexpected import');});await firebase.evaluate();
- const utils=new SourceTextModule(await read('src/store/storeUtils.js'),{initializeImportMeta:meta=>{meta.env={};}}); await utils.link(()=>firebase);await utils.evaluate();
+ const utils=new SourceTextModule(await read('src/store/storeUtils.js'),{initializeImportMeta:meta=>{meta.env={};}}); const fu = new SourceTextModule(await readFile(new URL('../src/utils/financeUtils.js', import.meta.url), 'utf8')); await fu.link(() => { throw Error('financeUtils has no imports'); }); await fu.evaluate(); await utils.link(n => n === '../utils/financeUtils' ? fu : firebase);await utils.evaluate();
  const finance=new SourceTextModule(await read('src/store/slices/createFinanceSlice.js'),{importModuleDynamically:async()=>firebase});await finance.link(name=>name==='../../firebase'?firebase:utils);await finance.evaluate();
  let state={realData:{negocio:[]},toast:(...args)=>calls.push(args),closeModal:()=>calls.push('close'),_refreshData:()=>{}};
  const actions=finance.namespace.createFinanceSlice(update=>{state={...state,...update(state)};},()=>state);

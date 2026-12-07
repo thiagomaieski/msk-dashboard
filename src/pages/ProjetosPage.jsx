@@ -11,6 +11,7 @@ import './ProjetosPage.css';
 import CustomSelect from '../components/CustomSelect';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../components/ui/Table';
 import { FEATURES } from '../config/features';
+import { PROJETO_PAGAMENTOS, normalizeProjetoPagamento, localISO } from '../utils/financeUtils';
 
 const DEFAULT_TIPOS = ['Site', 'Landing page', 'Loja virtual', 'Sistema', 'Manutenção', 'Outro'];
 const DEFAULT_ORIGENS = ['Lead (prospecção)', 'Cliente antigo', 'Indicação', 'Outro'];
@@ -29,7 +30,7 @@ function getProjetoFechadoEm(p) {
     return p.criadoEm.split('T')[0];
   }
   if (p?.criadoEm?.seconds) {
-    return new Date(p.criadoEm.seconds * 1000).toISOString().split('T')[0];
+    return localISO(new Date(p.criadoEm.seconds * 1000));
   }
   return '';
 }
@@ -169,7 +170,7 @@ export default function ProjetosPage() {
         if (!hay.includes(q)) return false;
       }
       if (status && p.status !== status) return false;
-      if (pag && p.pagamento !== pag) return false;
+      if (pag && normalizeProjetoPagamento(p.pagamento) !== pag) return false;
       if (tipoFilter) {
         if (tipoFilter === '__empty__' && pTipo) return false;
         if (tipoFilter !== '__empty__' && pTipo !== tipoFilter) return false;
@@ -279,7 +280,7 @@ export default function ProjetosPage() {
           placeholder="Todos pagamentos"
           options={[
             { value: '', label: 'Todos pagamentos' },
-            ...['Pendente', 'Parcial (50%)', 'Pago'].map(s => ({ value: s, label: s }))
+            ...PROJETO_PAGAMENTOS.map(s => ({ value: s, label: s }))
           ]}
         />
         <CustomSelect

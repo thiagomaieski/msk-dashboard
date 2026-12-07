@@ -19,7 +19,8 @@ export function formatMinutes(mins) {
  * Ex: "2026-09"
  */
 export function getMesAtualKey() {
-  return new Date().toISOString().substring(0, 7);
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
 /**

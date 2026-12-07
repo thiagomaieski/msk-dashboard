@@ -74,7 +74,7 @@ const TOAST_STYLES = {
   },
 };
 
-function ToastItem({ msg, type = 'success', duration = 3400 }) {
+function ToastItem({ id, msg, type = 'success', duration = 3400, action }) {
   const ref = useRef(null);
   const style = TOAST_STYLES[type] || TOAST_STYLES.success;
 
@@ -92,6 +92,11 @@ function ToastItem({ msg, type = 'success', duration = 3400 }) {
           {ICONS[type] || ICONS.success}
         </div>
         <span className="toast-msg">{msg}</span>
+        {action && (
+          <button type="button" className="toast-action" onClick={() => { useDash.getState().dismissToast(id); action.onClick?.(); }}>
+            {action.label}
+          </button>
+        )}
       </div>
       
       <div className="toast-progress-track" style={{ background: style.track }}>
@@ -108,7 +113,7 @@ export default function Toast() {
   const toasts = useDash(s => s.toasts);
   return (
     <div id="toast" role="status" aria-live="polite" aria-atomic="false">
-      {toasts.map(t => <ToastItem key={t.id} msg={t.msg} type={t.type} duration={t.duration} />)}
+      {toasts.map(t => <ToastItem key={t.id} id={t.id} msg={t.msg} type={t.type} duration={t.duration} action={t.action} />)}
     </div>
   );
 }

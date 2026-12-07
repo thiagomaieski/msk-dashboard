@@ -4,6 +4,7 @@ import { createCRMSlice } from './slices/createCRMSlice';
 import { createFinanceSlice } from './slices/createFinanceSlice';
 import { createUISlice } from './slices/createUISlice';
 import { createUptimeSlice } from './slices/createUptimeSlice';
+import { createNotificationSlice } from './slices/createNotificationSlice';
 
 export const useStore = create((set, get) => ({
   ...createAuthSlice(set, get),
@@ -11,6 +12,7 @@ export const useStore = create((set, get) => ({
   ...createFinanceSlice(set, get),
   ...createUISlice(set, get),
   ...createUptimeSlice(set, get),
+  ...createNotificationSlice(set, get),
 }));
 
 export const useDash = useStore;

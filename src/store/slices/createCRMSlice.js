@@ -1,5 +1,5 @@
 import { db, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, getDocs, writeBatch } from '../../firebase';
-import { uDoc, uCol, fmtDateISO } from '../storeUtils';
+import { uDoc, uCol, fmtDateISO, getLocalDateISO } from '../storeUtils';
 import { parseLeadLinks } from '../../utils/prequalUtils';
 import { fetchPageSpeed, fetchScreenshot, fetchInstagramData } from '../../utils/prequalApi';
 import { fetchAiUsage, qualifyLeadWithAi } from '../../utils/aiApi';
@@ -39,16 +39,28 @@ export function getHistoricoStatus(lead) {
   }];
 }
 
-// ── Helper: get data de hoje em YYYY-MM-DD ────────────────────────────────────
+// ── Helper: data de hoje em YYYY-MM-DD no fuso local ──────────────────────────
+// (toISOString usa UTC e viraria o dia às 21h no horário de Brasília)
 function todayISO() {
-  return new Date().toISOString().split('T')[0];
+  return getLocalDateISO();
 }
 
-// ── Helper: calcula data futura em YYYY-MM-DD ─────────────────────────────────
+// ── Helper: calcula data futura em YYYY-MM-DD no fuso local ───────────────────
 function addDaysISO(days) {
   const d = new Date();
   d.setDate(d.getDate() + days);
-  return d.toISOString().split('T')[0];
+  return getLocalDateISO(d);
+}
+
+// ── Helper: lead de teste (modo demo) ─────────────────────────────────────────
+function isMockLead(lead, leadId) {
+  return String(leadId ?? lead?.id ?? '').startsWith('m-') || !!lead?.isMock;
+}
+
+// ── Helper: aplica patch a um lead no estado local (real ou demo) ─────────────
+function patchLeadLocal(set, leadId, patch, isMock) {
+  const key = isMock ? 'mockData' : 'realData';
+  set(s => ({ [key]: { ...s[key], leads: s[key].leads.map(l => l.id === leadId ? { ...l, ...patch } : l) } }));
 }
 
 export const createCRMSlice = (set, get) => ({
@@ -195,10 +207,14 @@ export const createCRMSlice = (set, get) => ({
       ? nowISO
       : (lead.dataAbordagem || null);
 
-    // proximoContato: só atualiza se offset fornecido explicitamente
-    const proximoContato = typeof proximoContatoOffsetDays === 'number'
-      ? addDaysISO(proximoContatoOffsetDays)
-      : (lead.proximoContato || null);
+    // proximoContato: offset explícito agenda o retorno; um contato registrado
+    // quita o retorno que já estava vencido (hoje ou antes).
+    let proximoContato = lead.proximoContato || null;
+    if (typeof proximoContatoOffsetDays === 'number') {
+      proximoContato = addDaysISO(proximoContatoOffsetDays);
+    } else if (proximoContato && proximoContato <= hoje) {
+      proximoContato = null;
+    }
 
     const updatedLead = {
       ...lead,
@@ -236,6 +252,42 @@ export const createCRMSlice = (set, get) => ({
     toast(tipo === 'abordagem_inicial' ? 'Abordagem registrada com sucesso' : 'Interação registrada com sucesso');
   },
 
+  // Remove uma interação persistida (identificada pelo próprio objeto salvo).
+  removeLeadInteracao: async (leadId, interacao) => {
+    const { data, toast, showConfirm } = get();
+    const lead = data.leads.find(l => l.id === leadId);
+    if (!lead || !interacao) return;
+    if (!await showConfirm('Remover esta interação?', `"${interacao.texto || 'Interação'}" sairá do histórico do lead.`)) return;
+    const same = (i) => i.criadoEm === interacao.criadoEm && i.data === interacao.data && i.tipo === interacao.tipo && i.texto === interacao.texto;
+    const idx = (lead.interacoes || []).findIndex(same);
+    if (idx < 0) return;
+    const interacoes = lead.interacoes.filter((_, i) => i !== idx);
+    const isMock = isMockLead(lead, leadId);
+    patchLeadLocal(set, leadId, { interacoes, modificadoEm: new Date().toISOString() }, isMock);
+    if (!isMock) {
+      updateDoc(uDoc('leads', leadId), { interacoes, modificadoEm: serverTimestamp() })
+        .catch(e => toast('Erro ao remover interação: ' + e.message, 'error'));
+    }
+    get()._refreshData();
+    toast('Interação removida.');
+  },
+
+  // Agenda (YYYY-MM-DD) ou limpa (null) o próximo retorno do lead.
+  setLeadProximoContato: async (leadId, dateISO) => {
+    const { data, toast } = get();
+    const lead = data.leads.find(l => l.id === leadId);
+    if (!lead) return;
+    const proximoContato = dateISO || null;
+    const isMock = isMockLead(lead, leadId);
+    patchLeadLocal(set, leadId, { proximoContato, modificadoEm: new Date().toISOString() }, isMock);
+    if (!isMock) {
+      updateDoc(uDoc('leads', leadId), { proximoContato, modificadoEm: serverTimestamp() })
+        .catch(e => toast('Erro ao agendar retorno: ' + e.message, 'error'));
+    }
+    get()._refreshData();
+    toast(proximoContato ? `Retorno agendado para ${proximoContato.split('-').reverse().join('/')}` : 'Retorno removido.');
+  },
+
   // ── Fase 1.2: Salva meta diária de abordagens ─────────────────────────────
   saveMetaDiariaAbordagens: async (valor) => {
     const { toast } = get();
@@ -263,6 +315,7 @@ export const createCRMSlice = (set, get) => ({
       prequalFilter: filtros.prequalFilter || '',
       quickFilter: filtros.quickFilter || '',
       search: filtros.search || '',
+      sort: filtros.sort || 'criadoDesc',
     };
     const next = [...current, novo];
     set(s => ({ configData: { ...s.configData, leadFilters: next } }));
@@ -281,8 +334,23 @@ export const createCRMSlice = (set, get) => ({
     toast('Filtro removido.');
   },
 
-  saveLead: async (fields, { restoreHistory = false } = {}) => {
-    const { data, deleteFile } = get();
+  saveLead: async (fields, { restoreHistory = false, keepOpen = false } = {}) => {
+    const { data, deleteFile, toast } = get();
+
+    // ── Todo lead Fechado vira cliente: a mudança para "Fechado" passa pelo
+    // assistente de fechamento, que grava o status junto com cliente/projeto.
+    let openClosingWizard = false;
+    if (fields.status === 'Fechado' && !restoreHistory) {
+      const existing = fields.id ? data.leads.find(l => l.id === fields.id) : null;
+      if (!existing) {
+        toast('Salve o lead com outro status e use "Converter em cliente" para fechar.', 'error');
+        return { ok: false };
+      }
+      if (existing.status !== 'Fechado') {
+        openClosingWizard = true;
+        fields = { ...fields, status: existing.status || 'Novo' };
+      }
+    }
 
     // Limpeza automática de screenshot ao mudar para "Perdido"
     if (fields.status === 'Perdido' && fields.id) {
@@ -316,7 +384,9 @@ export const createCRMSlice = (set, get) => ({
       }
     }
 
-    await get().saveGeneric('leads', { ...fields, modificadoEm: serverTimestamp() }, 'Lead');
+    await get().saveGeneric('leads', { ...fields, modificadoEm: serverTimestamp() }, 'Lead', { keepOpen: keepOpen && !openClosingWizard });
+    if (openClosingWizard) get().openModal('novoFechamento', fields.id);
+    return { ok: true, openedClosingWizard: openClosingWizard };
   },
 
   saveLeadNotes: async (leadId, notes) => {
@@ -335,15 +405,17 @@ export const createCRMSlice = (set, get) => ({
         realData: { ...s.realData, leads: s.realData.leads.map(l => l.id === leadId ? updatedLead : l) }
       }));
       await updateDoc(uDoc('leads', leadId), { observacoes: notes, modificadoEm: serverTimestamp() })
-        .catch(e => toast('Sync Error: ' + e.message, 'error'));
+        .catch(e => toast('Não foi possível salvar no servidor: ' + e.message, 'error'));
     }
     get()._refreshData();
-    toast('Qualificação salva!');
+    toast('Anotações salvas!');
   },
   
   saveCliente: async (fields) => {
     if (!fields.nome) return get().toast('Nome obrigatório', 'error');
-    await get().saveGeneric('clientes', { ...fields, modificadoEm: serverTimestamp() }, 'Cliente');
+    // cpfCnpj é o campo oficial; cnpjCpf (legado do fechamento) fica igual para não mostrar documento antigo.
+    const docFields = 'cpfCnpj' in fields ? { cnpjCpf: fields.cpfCnpj || '' } : {};
+    await get().saveGeneric('clientes', { ...fields, ...docFields, modificadoEm: serverTimestamp() }, 'Cliente');
   },
   
   saveProjeto: async (fields) => {
@@ -383,7 +455,23 @@ export const createCRMSlice = (set, get) => ({
     const { data, openModal } = get();
     const lead = data.leads.find(l => l.id === leadId);
     if (!lead) return;
+    // Lead já convertido: abre o cliente em vez de criar outro.
+    if (lead.clienteId && (data.clientes || []).some(c => c.id === lead.clienteId)) {
+      get().openLeadCliente(leadId);
+      return;
+    }
     openModal('novoFechamento', leadId);
+  },
+
+  // Abre o perfil do cliente gerado pelo lead.
+  openLeadCliente: (leadId) => {
+    const { data, closeModal, goTo, setNavIntent, toast } = get();
+    const lead = data.leads.find(l => l.id === leadId);
+    const cliente = lead?.clienteId ? (data.clientes || []).find(c => c.id === lead.clienteId) : null;
+    if (!cliente) return toast('Cliente vinculado não encontrado.', 'error');
+    closeModal();
+    setNavIntent({ page: 'clientes', clientePerfilId: cliente.id });
+    goTo('clientes');
   },
 
   salvarNovoFechamento: async (wizardData) => {
@@ -415,11 +503,19 @@ export const createCRMSlice = (set, get) => ({
       const batch = !demoMode ? writeBatch(db) : null;
 
       // 1. Cliente
+      let existingClienteLeadPatch = null;
       if (clienteMode === 'existing') {
         const found = (data.clientes || []).find(c => c.id === existingClienteId);
         if (!found) throw new Error('Selecione um cliente existente válido.');
         finalClienteId = found.id;
         finalClienteNome = found.nome;
+        // Mantém a origem do cliente apontando para o lead, se ainda não houver.
+        if (leadOrigemId && !found.leadOrigemId) {
+          existingClienteLeadPatch = { leadOrigemId };
+          if (batch && !found.isMock && !String(found.id).startsWith('m-')) {
+            batch.update(uDoc('clientes', found.id), { leadOrigemId, modificadoEm: st });
+          }
+        }
       } else {
         if (!cliente?.nome?.trim()) throw new Error('O nome do cliente é obrigatório.');
         finalClienteNome = cliente.nome.trim();
@@ -572,19 +668,34 @@ export const createCRMSlice = (set, get) => ({
         }
       }
 
-      // 5. Atualizar lead de origem (se houver)
-      let updatedLeadHistorico = null;
+      // 5. Atualizar lead de origem (se houver): status, vínculo e histórico
+      let leadClosingPatch = null;
       if (leadOrigemId) {
         const leadObj = (data.leads || []).find(l => l.id === leadOrigemId);
         if (leadObj) {
           const historicoBase = getHistoricoStatus(leadObj);
-          updatedLeadHistorico = [...historicoBase, buildHistoricoEntry(leadObj.status, 'Fechado')];
-          if (batch && !String(leadOrigemId).startsWith('m-')) {
-            batch.update(uDoc('leads', leadOrigemId), {
-              status: 'Fechado',
-              historicoStatus: updatedLeadHistorico,
-              modificadoEm: st,
-            });
+          const historicoStatus = leadObj.status === 'Fechado'
+            ? historicoBase
+            : [...historicoBase, buildHistoricoEntry(leadObj.status, 'Fechado')];
+          const interacoes = [...(leadObj.interacoes || []), {
+            data: nowISO,
+            texto: `Fechamento registrado — cliente ${finalClienteNome}`,
+            tipo: 'outro',
+            statusNoMomento: 'Fechado',
+            criadoEm: nowISO,
+          }];
+          leadClosingPatch = {
+            status: 'Fechado',
+            historicoStatus,
+            interacoes,
+            clienteId: finalClienteId,
+            projetoId: finalProjetoId || null,
+            convertidoEm: nowISO,
+            ultimoContato: getLocalDateISO(),
+            proximoContato: null,
+          };
+          if (batch && !isMockLead(leadObj, leadOrigemId)) {
+            batch.update(uDoc('leads', leadOrigemId), { ...leadClosingPatch, modificadoEm: st });
           }
         }
       }
@@ -599,12 +710,14 @@ export const createCRMSlice = (set, get) => ({
         return {
           [targetKey]: {
             ...target,
-            clientes: createdClienteLocal ? [createdClienteLocal, ...target.clientes] : target.clientes,
+            clientes: createdClienteLocal
+              ? [createdClienteLocal, ...target.clientes]
+              : (existingClienteLeadPatch ? target.clientes.map(c => c.id === finalClienteId ? { ...c, ...existingClienteLeadPatch } : c) : target.clientes),
             projetos: createdProjetoLocal ? [createdProjetoLocal, ...target.projetos] : target.projetos,
             recorrencia: createdRecorrenciaLocal ? [createdRecorrenciaLocal, ...target.recorrencia] : target.recorrencia,
             negocio: createdNegociosLocal.length ? [...createdNegociosLocal, ...target.negocio] : target.negocio,
-            leads: leadOrigemId
-              ? target.leads.map(l => l.id === leadOrigemId ? { ...l, status: 'Fechado', ...(updatedLeadHistorico ? { historicoStatus: updatedLeadHistorico } : {}), modificadoEm: nowISO } : l)
+            leads: leadClosingPatch
+              ? target.leads.map(l => l.id === leadOrigemId ? { ...l, ...leadClosingPatch, modificadoEm: nowISO } : l)
               : target.leads,
           }
         };
@@ -621,29 +734,9 @@ export const createCRMSlice = (set, get) => ({
     }
   },
 
+  // Compatibilidade: delega para a action unificada de registro de contato.
   addLeadInteracao: async (leadId, interacao) => {
-    const { data, toast } = get();
-    const lead = data.leads.find(l => l.id === leadId);
-    if (!lead) return;
-    const tipo = INTERACAO_TIPOS.includes(interacao.tipo) ? interacao.tipo : 'outro';
-    const nowISO = new Date().toISOString();
-    const interacoes = [...(lead.interacoes || []), {
-      data: nowISO,
-      texto: interacao.texto || '',
-      tipo,
-      statusNoMomento: lead.status || 'Novo',
-      criadoEm: nowISO,
-    }];
-    const dataAbordagem = tipo === 'abordagem_inicial' && !lead.dataAbordagem ? nowISO : (lead.dataAbordagem || null);
-    const isMock = leadId.toString().startsWith('m-');
-    if (isMock) {
-      set(s => ({ mockData: { ...s.mockData, leads: s.mockData.leads.map(l => l.id === leadId ? { ...l, interacoes, dataAbordagem, modificadoEm: nowISO } : l) } }));
-    } else {
-      set(s => ({ realData: { ...s.realData, leads: s.realData.leads.map(l => l.id === leadId ? { ...l, interacoes, dataAbordagem, modificadoEm: nowISO } : l) } }));
-      updateDoc(uDoc('leads', leadId), { interacoes, dataAbordagem, ultimoContato: todayISO(), modificadoEm: serverTimestamp() }).catch(e => get().toast('Erro ao salvar interação: ' + e.message, 'error'));
-    }
-    get()._refreshData();
-    toast('Interação registrada!');
+    await get().logLeadContact(leadId, { tipo: interacao?.tipo, texto: interacao?.texto });
   },
 
   toggleLeadBotBarreira: async (leadId) => {
@@ -685,6 +778,10 @@ export const createCRMSlice = (set, get) => ({
   bulkEditLeads: async (field, value) => {
     const { selectedItems, showConfirm, toast, clearBulk, data, deleteFile } = get();
     if (!selectedItems.length || !value) return;
+    if (field === 'status' && value === 'Fechado') {
+      toast('Fechamentos são feitos um a um, pelo "Converter em cliente".', 'error');
+      return;
+    }
     if (!await showConfirm(`Alterar ${field === 'status' ? 'status' : 'nicho'} para "${value}"?`, `Isso afetará ${selectedItems.length} lead(s) selecionado(s).`, false)) return;
     
     const ids = [...selectedItems];

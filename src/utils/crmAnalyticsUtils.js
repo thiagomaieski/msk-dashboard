@@ -33,6 +33,82 @@ export const LEAD_STATUSES = [
   'Perdido',
 ];
 
+// Tom visual único por status: Badge, abas da lista, chips mobile e gráficos.
+export const LEAD_STATUS_TONE = {
+  'Novo': 'blue',
+  'Abordado': 'amber',
+  'Follow-up': 'cyan',
+  'Em negociação': 'purple',
+  'Fechado': 'green',
+  'Perdido': 'red',
+};
+
+// Equivalentes hexadecimais para gráficos SVG (atributos não aceitam var()).
+export const LEAD_STATUS_HEX = {
+  'Novo': '#3b82f6',
+  'Abordado': '#f59e0b',
+  'Follow-up': '#06b6d4',
+  'Em negociação': '#a855f7',
+  'Fechado': '#22c55e',
+  'Perdido': '#ef4444',
+};
+
+export const leadStatusColor = (status) => `var(--${LEAD_STATUS_TONE[status || 'Novo'] || 'text3'})`;
+
+// Status encerrados não entram em filas, retornos nem pendências.
+export const isLeadClosed = (lead) => lead?.status === 'Fechado' || lead?.status === 'Perdido';
+
+// Status que só existem depois de um contato real.
+const CONTACTED_STATUSES = new Set(['Abordado', 'Follow-up', 'Em negociação', 'Fechado']);
+
+/**
+ * Definição única de "lead abordado" usada em lotes, conversão e Dashboard.
+ * Perdido sem nenhum registro de contato conta como descartado, não abordado.
+ */
+export function isLeadApproached(lead) {
+  if (!lead) return false;
+  if (CONTACTED_STATUSES.has(lead.status)) return true;
+  if (lead.dataAbordagem) return true;
+  return (lead.interacoes || []).some(i => i?.tipo === 'abordagem_inicial' || i?.tipo === 'follow_up');
+}
+
+function interactionTime(i) {
+  const d = parseDate(i?.data || i?.criadoEm);
+  return d ? d.getTime() : 0;
+}
+
+/** Última interação registrada (por data), ou null. */
+export function lastInteraction(lead) {
+  const list = lead?.interacoes || [];
+  if (!list.length) return null;
+  return list.reduce((latest, i) => (interactionTime(i) >= interactionTime(latest) ? i : latest), list[0]);
+}
+
+/** O lead respondeu e a última palavra é dele: a próxima ação é sua. */
+export function leadNeedsReply(lead) {
+  if (isLeadClosed(lead)) return false;
+  return lastInteraction(lead)?.tipo === 'resposta_recebida';
+}
+
+/** Retorno agendado para hoje ou já vencido. */
+export function isFollowUpDue(lead, today = outreachDay(new Date())) {
+  if (isLeadClosed(lead) || !lead?.proximoContato) return false;
+  return lead.proximoContato <= today;
+}
+
+/** Chave de telefone para detectar duplicados (ignora máscara e DDI 55). */
+export function phoneKey(phone) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (digits.startsWith('55') && digits.length >= 12) digits = digits.slice(2);
+  return digits.length >= 8 ? digits : '';
+}
+
+/** DDD do telefone, ignorando máscara e DDI 55. */
+export function phoneDDD(phone) {
+  const key = phoneKey(phone);
+  return key.length >= 10 ? key.slice(0, 2) : '';
+}
+
 export const QUAL_CHIPS = [
   { id: 'sem_ssl', label: 'Sem SSL' },
   { id: 'lento_mobile', label: 'Lento no mobile' },
@@ -70,7 +146,8 @@ function parseDate(d) {
 }
 
 function todayISO() {
-  return new Date().toISOString().split('T')[0];
+  // Dia civil local (o toISOString viraria o dia às 21h no Brasil).
+  return outreachDay(new Date());
 }
 
 function diffDays(a, b) {
@@ -291,7 +368,7 @@ export function computeDDDPerformance(leads) {
     if (phone.length < 10) continue;
     // Remove o 55 do DDI se presente
     const cleaned = phone.startsWith('55') && phone.length >= 12 ? phone.slice(2) : phone;
-    const ddd = cleaned.slice(0, 2);
+    const ddd = phoneDDD(cleaned);
     if (!/^\d{2}$/.test(ddd)) continue;
     if (!map[ddd]) map[ddd] = { ddd, total: 0, fechados: 0 };
     map[ddd].total++;
@@ -331,16 +408,12 @@ export function computePipelineValue(leads) {
 
 // ── 8. computePendingResponseLeads ────────────────────────────────────────────
 /**
- * Conta leads que responderam mas cujo status não avançou para Fechado/Perdido.
+ * Conta leads ativos cuja última interação é uma resposta deles (aguardam você).
  * @param {Array} leads
  * @returns {number}
  */
 export function computePendingResponseLeads(leads) {
-  return leads.filter(lead => {
-    const status = lead.status || 'Novo';
-    if (status === 'Fechado' || status === 'Perdido') return false;
-    return (lead.interacoes || []).some(i => i.tipo === 'resposta_recebida');
-  }).length;
+  return leads.filter(leadNeedsReply).length;
 }
 
 // ── 9. computeTaxaConversao ───────────────────────────────────────────────────
@@ -350,7 +423,7 @@ export function computePendingResponseLeads(leads) {
  * @returns {{ taxaConversao: number, fechados: number, abordados: number }}
  */
 export function computeTaxaConversao(leads) {
-  const abordados = leads.filter(l => l.dataAbordagem || (l.interacoes || []).some(i => i.tipo === 'abordagem_inicial')).length;
+  const abordados = leads.filter(isLeadApproached).length;
   const fechados = leads.filter(l => l.status === 'Fechado').length;
   return {
     taxaConversao: abordados > 0 ? Math.round((fechados / abordados) * 100) : 0,
@@ -594,11 +667,7 @@ export function computeLoteSummary(leads) {
     const row = map[key];
     row.total++;
 
-    const foiAbordado =
-      (lead.status && lead.status !== 'Novo') ||
-      !!lead.dataAbordagem ||
-      (lead.interacoes || []).some(i => i.tipo === 'abordagem_inicial');
-    if (foiAbordado) row.abordados++;
+    if (isLeadApproached(lead)) row.abordados++;
 
     const respondeu = (lead.interacoes || []).some(i => i.tipo === 'resposta_recebida');
     if (respondeu) row.respostas++;

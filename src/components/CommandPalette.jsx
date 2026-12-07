@@ -5,6 +5,7 @@ import { useIsPresent } from 'framer-motion';
 import { useState, useRef, useMemo } from 'react';
 import { useDash, fmtBRL } from '../store/useStore';
 import { FEATURES } from '../config/features';
+import { isPageOn, isModalOn } from '../config/modules';
 import { Kbd } from './ui/Kbd';
 import { useDialogFocus } from './ui/useDialogFocus';
 
@@ -13,7 +14,7 @@ const ALL_PAGES = [
   { id: 'leads', label: 'Leads & CRM', group: 'Negócio', icon: 'users' },
   { id: 'projetos', label: 'Projetos', group: 'Negócio', icon: 'folder' },
   { id: 'clientes', label: 'Clientes', group: 'Negócio', icon: 'briefcase' },
-  { id: 'recorrencia', label: 'Recorrência (MRR)', group: 'Negócio', icon: 'repeat' },
+  { id: 'recorrencia', label: 'Recorrência', group: 'Negócio', icon: 'repeat' },
   { id: 'financas-negocio', label: 'Finanças Negócio', group: 'Finanças', icon: 'dollar-sign' },
   { id: 'financas-pessoais', label: 'Finanças Pessoais', group: 'Finanças', icon: 'wallet' },
   { id: 'uptime', label: 'Monitor de Uptime', group: 'Sistema', icon: 'activity' },
@@ -224,6 +225,8 @@ function SearchDialog({ onClose, mobile = false }) {
     }
 
     return items.filter(item => {
+      if (item.type === 'page' && !isPageOn(configData?.modules, item.page)) return false;
+      if (item.type === 'action' && !isModalOn(configData?.modules, item.modal)) return false;
       if (!FEATURES.SAAS_ADMIN && (item.id === 'admin' || item.page === 'admin' || (item.type !== 'lead' && item.type !== 'cliente' && item.type !== 'projeto' && item.label?.toLowerCase().includes('admin')))) return false;
       if (!FEATURES.FEEDBACK && (item.modal === 'feedback' || item.id === 'act-feedback')) return false;
       if (!FEATURES.DEMO_MODE && (item.id?.includes('demo') || (item.type !== 'lead' && item.type !== 'cliente' && item.type !== 'projeto' && item.label?.toLowerCase().includes('demonstração')))) return false;
@@ -296,8 +299,7 @@ function SearchDialog({ onClose, mobile = false }) {
       goTo(item.page);
     } else if (item.type === 'lead') {
       goTo('leads');
-      useDash.getState().setEditingId('leads', item.leadId);
-      openModal('lead');
+      openModal('lead', item.leadId);
     } else if (item.type === 'projeto') {
       goTo('projetos');
       useDash.getState().setActiveProjectView(item.projId);
@@ -466,7 +468,7 @@ function SearchDialog({ onClose, mobile = false }) {
                   )}
 
                   <div style={{ fontSize: 11, color: 'var(--text3)', textTransform: 'capitalize' }}>
-                    {item.group || (item.type === 'action' ? 'Ação' : item.type)}
+                    {item.group || ({ action: 'Ação', lancamento: 'Lançamento', copy: 'Copiar' }[item.type] || item.type)}
                   </div>
 
                   {isSelected && (

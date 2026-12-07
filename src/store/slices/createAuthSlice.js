@@ -240,7 +240,7 @@ export const createAuthSlice = (set, get) => ({
     if (sessionUnsubscribe) sessionUnsubscribe();
     if (roleUnsubscribe) roleUnsubscribe();
     await fbSignOut(auth);
-    set({ currentUser: null, appReady: false, data: { ...EMPTY_DATA }, requiresSetup: false, sessionUnsubscribe: null, roleUnsubscribe: null });
+    set({ currentUser: null, appReady: false, data: { ...EMPTY_DATA }, requiresSetup: false, sessionUnsubscribe: null, roleUnsubscribe: null, sessionTracked: false, notifState: {}, notifStateLoaded: false });
     if (!silent) toast('Sessão encerrada.');
   },
 
@@ -367,6 +367,7 @@ export const createAuthSlice = (set, get) => ({
       lastActive: serverTimestamp(),
       isCurrent: true
     }, { merge: true });
+    set({ sessionTracked: true });
   },
 
   listenToSession: () => {
@@ -379,7 +380,9 @@ export const createAuthSlice = (set, get) => ({
     if (get().sessionUnsubscribe) get().sessionUnsubscribe();
 
     const unsub = onSnapshot(uDoc('sessions', sid), (doc) => {
-      if (!doc.exists()) {
+      // No primeiro acesso o documento da sessão ainda está sendo criado (trackSession espera a
+      // consulta de IP): "não existe" só significa revogação depois que a sessão foi gravada.
+      if (!doc.exists() && get().sessionTracked) {
         signOut(true);
         toast('Sessão revogada ou expirada.', 'error');
       }

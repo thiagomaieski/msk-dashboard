@@ -15,6 +15,7 @@ const STATUS_CONFIG = {
   'Pendente': { label: 'Pendente', color: 'var(--amber)' },
   'Pago': { label: 'Pago', color: 'var(--green)' },
   'Parcial (50%)': { label: 'Parcial (50%)', color: 'var(--blue)' },
+  '50% adiantado': { label: 'Parcial (50%)', color: 'var(--blue)' },
 
   // Projetos
   'Em andamento': { label: 'Em andamento', color: 'var(--blue)' },

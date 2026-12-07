@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useDash } from '../../store/useStore';
+import { useDash, getLocalDateISO } from '../../store/useStore';
+import { PROJETO_PAGAMENTOS, normalizeProjetoPagamento } from '../../utils/financeUtils';
 import CustomSelect from '../CustomSelect';
 import { NumberStepper } from '../shared';
 import { navToConfigTab } from './shared';
@@ -15,7 +16,7 @@ export default function ProjetoForm({ item }) {
 
   const navTo = (tab) => navToConfigTab(closeModal, setConfigTab, goTo, tab);
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalDateISO();
   const initialFechadoEm = item
     ? (item.fechadoEm || (typeof item.criadoEm === 'string' && item.criadoEm.includes('-') ? item.criadoEm.split('T')[0] : ''))
     : todayStr;
@@ -23,7 +24,7 @@ export default function ProjetoForm({ item }) {
   const [f, setF] = useState({
     cliente: item?.cliente || '', valor: item?.valor || '',
     descricao: item?.descricao || '', status: item?.status || 'Em andamento',
-    pagamento: item?.pagamento || 'Pendente', prazo: item?.prazo || '',
+    pagamento: normalizeProjetoPagamento(item?.pagamento), prazo: item?.prazo || '',
     dataInicio: item?.dataInicio || '',
     tipo: item?.tipo || item?.tipoProjeto || '',
     origem: item?.origem || '',
@@ -123,7 +124,7 @@ export default function ProjetoForm({ item }) {
         <div className="form-group">
           <label className="form-label">Status do Pagamento</label>
           <CustomSelect variant="form" ariaLabel="Status do Pagamento" value={f.pagamento} onChange={u('pagamento')}>
-            {['Pendente', 'Parcial (50%)', 'Pago'].map(p => <option key={p}>{p}</option>)}
+            {PROJETO_PAGAMENTOS.map(p => <option key={p}>{p}</option>)}
           </CustomSelect>
         </div>
         <div className="form-group">

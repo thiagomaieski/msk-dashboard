@@ -13,7 +13,7 @@ import { FEATURES } from '../config/features';
 import ClienteForm from './modals/ClienteForm';
 import ProjetoForm from './modals/ProjetoForm';
 import RecorrenciaForm from './modals/RecorrenciaForm';
-import FinancaForm, { PessoalForm, ParcelaForm } from './modals/FinancaForm';
+import FinancaForm, { PessoalForm } from './modals/FinancaForm';
 import PessoalInvestimentoForm from './modals/PessoalInvestimentoForm';
 import DespesaFixaForm from './modals/DespesaFixaForm';
 import LembreteForm, { VerNotaModal } from './modals/LembreteForm';
@@ -30,7 +30,7 @@ export default function Modal({ modalType: retainedType, modalTitle: retainedTit
   const data = useDash(s => s.data);
   const editingId = useDash(s => s.editingId);
   const isFinancePF = ['pessoalReceita', 'pessoalDespesa', 'pessoalInvestimento'].includes(modalType);
-  const isFinancePJ = ['negocioReceita', 'negocioDespesa', 'transacao', 'parcela'].includes(modalType)
+  const isFinancePJ = ['negocioReceita', 'negocioDespesa', 'transacao'].includes(modalType)
     || (modalType === 'importFinancas' && editingId.importType === 'negocio')
     || (modalType === 'despesaFixa' && (data.despesasFixas.find(x => x.id === editingId.despesasFixas)?.contexto || editingId.despesaFixaExtra?.contexto) === 'negocio');
   const displayTitle = modalType === 'pessoalInvestimento' ? 'Investimento pessoal' : modalTitle;
@@ -117,7 +117,6 @@ function ModalContent({ type }) {
   if (type === 'recorrencia') return <RecorrenciaForm key={editingId.recorrencia || 'new'} item={data.recorrencia.find(x => x.id === editingId.recorrencia)} />;
   if (type === 'negocioReceita' || type === 'transacao') return <FinancaForm item={data.negocio.find(x => x.id === editingId.negocio)} defaultTipo="Receita" />;
   if (type === 'negocioDespesa') return <FinancaForm item={data.negocio.find(x => x.id === editingId.negocio)} defaultTipo="Despesa" />;
-  if (type === 'parcela') return <ParcelaForm item={data.negocio.find(x => x.id === editingId.negocio)} />;
   if (type === 'pagarRecorrencia') return <PagarRecorrenciaForm key={`${editingId.recorrencia || 'new'}_${editingId.pagarCompetencia || ''}`} recorrenciaId={editingId.recorrencia} />;
   if (type === 'pessoalReceita') return <PessoalForm item={data.pessoal.find(x => x.id === editingId.pessoal)} defaultTipo="Receita" />;
   if (type === 'pessoalDespesa') return <PessoalForm item={data.pessoal.find(x => x.id === editingId.pessoal)} defaultTipo="Despesa" />;

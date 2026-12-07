@@ -5,7 +5,8 @@ import OverlayPresence from '../components/ui/OverlayPresence';
 import MotionLayer from '../components/ui/MotionLayer';
 import HeaderMetric from '../components/ui/HeaderMetric';
 import { useState, useMemo, useRef } from 'react';
-import { useDash, sortData, fmtBRL, getRecorrenciaVencimento, isRecorrenciaPaidInCompetencia } from '../store/useStore';
+import { useDash, sortData, fmtBRL, getRecorrenciaVencimento } from '../store/useStore';
+import { isRecorrenciaDueInCompetencia, findRecorrenciaPagamentos, computeMRR, diffDaysLocal, isRecorrenciaAtiva } from '../utils/financeUtils';
 import { Badge } from '../components/ui/Badge';
 import { useDialogFocus } from '../components/ui/useDialogFocus';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -58,29 +59,15 @@ export default function RecorrenciaPage() {
     return map;
   }, [data.recorrencia, data.clientes]);
 
-  const isInCompetenciaMonth = (r, compKey) => {
-    if (mostrarForaRenovacao) return true;
-    if (r.periodicidade !== 'Anual' && r.periodicidade !== 'Semestral') return true;
-    if (!r.renovacao) return true;
-    const parts = r.renovacao.split('-');
-    const renMonth = parseInt(parts[1], 10);
-    const selMonth = parseInt((compKey || '').split('-')[1], 10);
-    if (!renMonth || !selMonth) return true;
-    if (r.periodicidade === 'Anual') {
-      return renMonth === selMonth;
-    }
-    // Semestral: aparece no mês de renovação e a cada 6 meses
-    return (selMonth - renMonth + 12) % 6 === 0;
-  };
-
-  const { list, allIds, totalMensal, totalAnual, ativosCount, resumoMes } = useMemo(() => {
+  const { list, allIds, totalMensal, totalAnual, ativosCount, clientesCount, resumoMes } = useMemo(() => {
     const searchNorm = search.trim().toLowerCase();
 
     let filtered = (data.recorrencia || []).filter(r => {
-      if (!isInCompetenciaMonth(r, mesSelecionado)) return false;
+      // Contratos ativos aparecem só nas competências em que cobram (início, trimestral/semestral/anual).
+      if (!mostrarForaRenovacao && isRecorrenciaAtiva(r) && !isRecorrenciaDueInCompetencia(r, mesSelecionado)) return false;
       if (searchNorm) {
         const cli = clientByRec[r.id];
-        const docStr = (cli?.cnpjCpf || cli?.cpfCnpj || '').toLowerCase();
+        const docStr = (cli?.cpfCnpj || cli?.cnpjCpf || '').toLowerCase();
         const match =
           (r.cliente || '').toLowerCase().includes(searchNorm) ||
           (r.plano || '').toLowerCase().includes(searchNorm) ||
@@ -91,47 +78,30 @@ export default function RecorrenciaPage() {
     });
     filtered = sortData(filtered, sort);
 
-    const activeItems = (data.recorrencia || []).filter(r => r.status === 'Ativo');
-    const currMonth = new Date().getMonth();
+    const activeItems = (data.recorrencia || []).filter(isRecorrenciaAtiva);
+    // MRR: valor mensal equivalente (trimestral ÷ 3, semestral ÷ 6, anual ÷ 12) — mesma regra do Dashboard.
+    const mrr = computeMRR(activeItems);
+    const clientes = new Set(activeItems.map(r => r.clienteId || (r.cliente || '').trim().toLowerCase()).filter(Boolean));
 
-    const tM = activeItems.reduce((s, r) => {
-      const v = Number(r.valor || 0);
-      if (r.periodicidade === 'Anual' || r.periodicidade === 'Semestral') {
-        if (!r.renovacao) return s;
-        const renMonth = new Date(r.renovacao + 'T12:00:00').getMonth();
-        return s + (renMonth === currMonth ? v : 0);
-      }
-      return s + v;
-    }, 0);
-
-    const tA = activeItems.reduce((s, r) => {
-      const v = Number(r.valor || 0);
-      return s + (r.periodicidade === 'Anual' ? v : (r.periodicidade === 'Semestral' ? v * 2 : v * 12));
-    }, 0);
-
-    // Resumo do mês selecionado (sobre os contratos listados ou ativos do mês)
-    const baseResumo = filtered.length > 0 ? filtered : [];
+    // Resumo da competência: só contratos que cobram neste mês.
+    const baseResumo = filtered.filter(r => isRecorrenciaDueInCompetencia(r, mesSelecionado));
     let nfsEmitidas = 0;
     let pagas = 0;
     let aReceber = 0;
 
     for (const r of baseResumo) {
-      const compData = r.competencias?.[mesSelecionado];
-      if (compData?.nfEmitida) nfsEmitidas++;
-      const paid = isRecorrenciaPaidInCompetencia(r, mesSelecionado, data.negocio);
-      if (paid) {
-        pagas++;
-      } else if (r.status === 'Ativo') {
-        aReceber += Number(r.valor || 0);
-      }
+      if (r.competencias?.[mesSelecionado]?.nfEmitida) nfsEmitidas++;
+      if (findRecorrenciaPagamentos(r, mesSelecionado, data.negocio).length) pagas++;
+      else aReceber += Number(r.valor || 0);
     }
 
     return {
       list: filtered,
       allIds: filtered.map(x => x.id).join(','),
-      totalMensal: tM,
-      totalAnual: tA,
+      totalMensal: mrr,
+      totalAnual: mrr * 12,
       ativosCount: activeItems.length,
+      clientesCount: clientes.size,
       resumoMes: {
         total: baseResumo.length,
         nfsEmitidas,
@@ -141,9 +111,8 @@ export default function RecorrenciaPage() {
     };
   }, [data.recorrencia, data.negocio, clientByRec, search, status, sort, mesSelecionado, mostrarForaRenovacao]);
 
-  const today = new Date();
   const getProxVencimento = (r) => getRecorrenciaVencimento(r, data.negocio);
-  const diffDays = (d) => d ? Math.ceil((d.getTime() - today.getTime()) / 86400000) : null;
+  const diffDays = (d) => d ? diffDaysLocal(d) : null;
   const fmtVenc = (d) => d ? d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '-';
 
   const copyText = (val, label) => {
@@ -162,16 +131,16 @@ export default function RecorrenciaPage() {
     <div className="recorrencia-page">
       <div className="page-header recorrencia-header">
         <div className="recorrencia-title-group">
-          <WaveTitle className="page-title">Fechamento do Mês</WaveTitle>
+          <WaveTitle className="page-title">Recorrência</WaveTitle>
           <p className="recorrencia-description">
-            Contratos ativos, conciliação mensal de recebimentos e controle de NFS-e.
+            Contratos, recebimentos de cada mês e controle de NFS-e.
           </p>
         </div>
 
         <MotionSequence className="header-metrics" role="group" aria-label="Indicadores dos contratos">
-          <HeaderMetric icon="repeat" value={totalMensal} format={fmtBRL} label="Receita Mensal (MRR)" />
-          <HeaderMetric order={1} icon="users" value={ativosCount} label="Clientes Ativos" />
-          <HeaderMetric order={2} icon="briefcase" value={totalAnual} format={fmtBRL} label="Receita Anual Estimada (ARR)" />
+          <HeaderMetric icon="repeat" value={totalMensal} format={fmtBRL} label="MRR (por mês)" title="Valor mensal equivalente: trimestrais ÷ 3, semestrais ÷ 6, anuais ÷ 12" />
+          <HeaderMetric order={1} icon="users" value={ativosCount} label="Contratos ativos" title={`${clientesCount} cliente(s) distintos`} />
+          <HeaderMetric order={2} icon="briefcase" value={totalAnual} format={fmtBRL} label="ARR (MRR × 12)" />
         </MotionSequence>
         <div className="page-actions">
           <button className="btn btn-primary desktop-only" onClick={() => openModal('recorrencia')}>
@@ -228,7 +197,7 @@ export default function RecorrenciaPage() {
             </span>
             <span className="recorrencia-summary-chip">
               <strong style={{ color: resumoMes.pagas === resumoMes.total && resumoMes.total > 0 ? 'var(--green)' : 'var(--text)' }}>
-                <CountUp value={resumoMes.pagas} order={1} />
+                <CountUp value={resumoMes.pagas} order={1} /> de {resumoMes.total}
               </strong>{' '}
               pagas
             </span>
@@ -246,7 +215,7 @@ export default function RecorrenciaPage() {
               checked={mostrarForaRenovacao}
               onChange={e => setMostrarForaRenovacao(e.target.checked)}
             />
-            <span>Mostrar anuais/semestrais fora do mês de renovação</span>
+            <span>Mostrar contratos que não cobram neste mês</span>
           </label>
         </div>
 
@@ -310,7 +279,7 @@ export default function RecorrenciaPage() {
                     type="checkbox"
                     aria-label="Selecionar todos os contratos da competência"
                     onChange={() => selectAll('recorrencia', allIds)}
-                    checked={selectedItems.length === list.length && list.length > 0}
+                    checked={list.length > 0 && list.every(r => selectedItems.includes(r.id))}
                   />
                 </TableHead>
                 <TableHead>Cliente</TableHead>
@@ -347,9 +316,15 @@ export default function RecorrenciaPage() {
               ) : (
                 list.map(r => {
                   const cli = clientByRec[r.id];
-                  const rawDoc = cli?.cnpjCpf || cli?.cpfCnpj || '';
+                  const rawDoc = cli?.cpfCnpj || cli?.cnpjCpf || '';
                   const formattedDoc = rawDoc ? maskCpfCnpjInput(rawDoc) : '';
-                  const isPaid = isRecorrenciaPaidInCompetencia(r, mesSelecionado, data.negocio);
+                  const pagamentos = findRecorrenciaPagamentos(r, mesSelecionado, data.negocio);
+                  const isPaid = pagamentos.length > 0;
+                  const isDue = isRecorrenciaDueInCompetencia(r, mesSelecionado);
+                  // Cobrança atrasada de um mês anterior: o "Pagar" quita primeiro a competência mais antiga.
+                  const vencAberto = getProxVencimento(r);
+                  const compAtrasada = vencAberto ? `${vencAberto.getFullYear()}-${String(vencAberto.getMonth() + 1).padStart(2, '0')}` : null;
+                  const pagarComp = compAtrasada && compAtrasada < mesSelecionado ? compAtrasada : mesSelecionado;
                   const compNf = r.competencias?.[mesSelecionado] || { nfEmitida: false };
                   const isSelected = selectedItems.includes(r.id);
 
@@ -386,7 +361,8 @@ export default function RecorrenciaPage() {
                                 </span>
                               )}
                               {(() => {
-                                const targetDate = r.reajusteEm || ((r.periodicidade === 'Anual' || r.periodicidade === 'Semestral') ? r.renovacao : '');
+                                // Só o lembrete de reajuste; a próxima cobrança já aparece em "Próx. Vencimento".
+                                const targetDate = r.reajusteEm || '';
                                 if (!targetDate || r.status !== 'Ativo') return null;
                                 const dTarget = new Date(targetDate + 'T12:00:00');
                                 const days = diffDays(dTarget);
@@ -485,7 +461,7 @@ export default function RecorrenciaPage() {
                                 <span
                                   className={`recorrencia-venc-chip ${diff <= 0 ? 'is-overdue' : 'is-soon'}`}
                                 >
-                                  {diff <= 0 ? 'VENCEU' : `${diff}d`}
+                                  {diff < 0 ? `venceu há ${Math.abs(diff)}d` : diff === 0 ? 'hoje' : `${diff}d`}
                                 </span>
                               )}
                             </div>
@@ -494,12 +470,20 @@ export default function RecorrenciaPage() {
                       </TableCell>
                       <TableCell>
                         {isPaid ? (
-                          <span className="recorrencia-pay-pill is-paid">
+                          <button
+                            type="button"
+                            className="recorrencia-pay-pill is-paid"
+                            style={{ border: 'none', cursor: 'pointer', font: 'inherit' }}
+                            onClick={() => openModal('negocioReceita', pagamentos[0].id)}
+                            title="Abrir o recebimento (dá para corrigir ou desfazer o pagamento)"
+                          >
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ width: 11, height: 11 }}>
                               <path d="m20 6-11 11-5-5" />
                             </svg>
                             <span>Pago</span>
-                          </span>
+                          </button>
+                        ) : !isDue ? (
+                          <span className="recorrencia-muted" title="Este contrato não cobra nesta competência">Fora do ciclo</span>
                         ) : (
                           <span className="recorrencia-pay-pill is-pending">
                             Pendente
@@ -534,15 +518,15 @@ export default function RecorrenciaPage() {
                           >
                             Dados da NF
                           </button>
-                          {r.status === 'Ativo' && !isPaid && (
+                          {((isDue && !isPaid) || pagarComp !== mesSelecionado) && r.status === 'Ativo' && (
                             <button
                               type="button"
                               className="btn btn-sm btn-secondary recorrencia-action-pill is-pay"
-                              onClick={() => openModal('pagarRecorrencia', r.id, { competencia: mesSelecionado })}
-                              title="Registrar Pagamento"
+                              onClick={() => openModal('pagarRecorrencia', r.id, { competencia: pagarComp })}
+                              title={pagarComp !== mesSelecionado ? `Há cobrança em aberto de ${pagarComp.slice(5, 7)}/${pagarComp.slice(0, 4)}: registra primeiro esse mês` : 'Registrar Pagamento'}
                             >
                               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 11, height: 11 }}><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
-                              Pagar
+                              {pagarComp !== mesSelecionado ? `Pagar ${pagarComp.slice(5, 7)}/${pagarComp.slice(2, 4)}` : 'Pagar'}
                             </button>
                           )}
                           <button className="row-btn recorrencia-icon-btn" onClick={() => openModal('recorrencia', r.id)} title="Editar">
@@ -566,7 +550,7 @@ export default function RecorrenciaPage() {
       <OverlayPresence identity={activePopoverRec?.id}>
       {activePopoverRec && (() => {
         const cli = clientByRec[activePopoverRec.id];
-        const rawDoc = (cli?.cnpjCpf || cli?.cpfCnpj || '').replace(/\D/g, '');
+        const rawDoc = (cli?.cpfCnpj || cli?.cnpjCpf || '').replace(/\D/g, '');
         const formattedDoc = rawDoc ? maskCpfCnpjInput(rawDoc) : '—';
         const nomeTomador = cli?.razaoSocial || activePopoverRec.cliente || '—';
         const codigoServico = activePopoverRec.codigoServicoNf || configData?.codigoServicoNfPadrao || '—';

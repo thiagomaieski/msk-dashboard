@@ -1,5 +1,5 @@
 import { db, doc, setDoc, getDoc, updateDoc, deleteDoc, serverTimestamp, getDocs, collection, query, orderBy, writeBatch, addDoc } from '../../firebase';
-import { uCol, uDoc, fmtDateISO, fmtDate, fmtBRL, detectCSVDelimiter, parseCSVRows, cleanCSVValue, buildCSVHeaderMap, getCSVCell, normalizeImportedStatus, TRASH_COLS, ALL_COLS, EMPTY_DATA, getRecorrenciaVencimento } from '../storeUtils';
+import { uCol, uDoc, fmtDateISO, detectCSVDelimiter, parseCSVRows, cleanCSVValue, buildCSVHeaderMap, getCSVCell, normalizeImportedStatus, TRASH_COLS, ALL_COLS, EMPTY_DATA, getLocalDateISO } from '../storeUtils';
 import { syncAlertsWithHostinger } from '../../utils/syncAlerts';
 import { MOCK_DATA } from '../mockData';
 import { getPageFromUrl, syncUrlWithPage } from '../../utils/routes';
@@ -13,7 +13,7 @@ export const createUISlice = (set, get) => ({
   realData: { ...EMPTY_DATA },
   mockData: { ...EMPTY_DATA },
   demoMode: false,
-  configData: { nichos: [], categoriasPessoal: [], categoriasNegocioDespesa: [], categoriasReceita: [], cartaoNome: '', cartaoVenc: '', cartoes: [], modules: {}, notifEnabled: true, notifLeadTime: 24, lancarDespesasAuto: false, metaFaturamento: 0, tipoEmpresa: 'MEI', limiteAnual: 81000, pdfLogo: '', nomeEmpresa: '', cnpj: '', responsavel: '', emailEmpresa: '', telefoneEmpresa: '', cidade: '', estado: '', site: '' },
+  configData: { nichos: [], categoriasPessoal: [], categoriasNegocioDespesa: [], categoriasReceita: [], cartaoNome: '', cartaoVenc: '', cartoes: [], modules: {}, notifEnabled: true, notifAntecedenciaDias: 3, lancarDespesasAuto: false, metaFaturamento: 0, tipoEmpresa: 'MEI', limiteAnual: 81000, pdfLogo: '', nomeEmpresa: '', cnpj: '', responsavel: '', emailEmpresa: '', telefoneEmpresa: '', cidade: '', estado: '', site: '' },
   isSyncingAutomations: false,
   maintenanceMode: false,
   editingId: { leads: null, projetos: null, recorrencia: null, negocio: null, pessoal: null, clientes: null, lembretes: null, despesasFixas: null, atividadeManutencaoId: null },
@@ -27,7 +27,6 @@ export const createUISlice = (set, get) => ({
   sidebarCollapsed: localStorage.getItem('msk_sidebar_collapsed') === 'true',
   zoomControl: localStorage.getItem('zoom') || '100',
   notifications: [],
-  _firedReminders: new Set(),
   
   modalOpen: false,
   pagamentoRecorrenciaSubmitting: false,
@@ -66,6 +65,8 @@ export const createUISlice = (set, get) => ({
     
     const results = await Promise.all(fetchPromises);
     results.forEach(({ colName, docs }) => { newData[colName] = docs; });
+    // Clientes antigos guardavam o documento só em "cnpjCpf"; todas as telas leem "cpfCnpj".
+    newData.clientes = newData.clientes.map(c => (c.cpfCnpj || !c.cnpjCpf ? c : { ...c, cpfCnpj: c.cnpjCpf }));
 
     set({ realData: newData });
 
@@ -81,7 +82,7 @@ export const createUISlice = (set, get) => ({
       configData.categoriasReceita = ['Receita Recorrente', 'Trabalho Fixo', 'Freelancer', 'Comissão', 'Bonificação', 'Presente'];
       configData.modules = { leads: true, projetos: true, recorrencia: true, negocio: true, pessoal: true };
       configData.notifEnabled = true;
-      configData.notifLeadTime = 24;
+      configData.notifAntecedenciaDias = 3;
       await setDoc(uDoc('settings', 'main'), configData);
     }
 
@@ -107,6 +108,8 @@ export const createUISlice = (set, get) => ({
       get()._refreshData();
     }
 
+    await get().loadNotifState();
+    get().migrateLegacyNotifs().catch(() => {});
     get().runFinancialAutomations(newData, configData).catch(() => {});
     get().autoPurgeTrash();
     get().trackSession();
@@ -220,15 +223,17 @@ export const createUISlice = (set, get) => ({
   },
   setConfigTab: (tab) => set({ configActiveTab: tab }),
 
-  toast: (msg, type = 'success', duration = 3400) => {
-    const id = Date.now();
-    set(s => ({ toasts: [...s.toasts, { id, msg, type, duration }] }));
+  toast: (msg, type = 'success', duration = 3400, action = null) => {
+    const id = Date.now() + Math.random();
+    set(s => ({ toasts: [...s.toasts, { id, msg, type, duration, action }] }));
     setTimeout(() => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })), duration);
+    return id;
   },
+  dismissToast: (id) => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })),
 
-  showConfirm: (msg, sub = '', danger = true, confirmLabel = '', requiredText = '') => {
+  showConfirm: (msg, sub = '', danger = true, confirmLabel = '', requiredText = '', details = null) => {
     return new Promise(resolve => {
-      set({ confirm: { msg, sub, danger, confirmLabel, requiredText, resolve } });
+      set({ confirm: { msg, sub, danger, confirmLabel, requiredText, details, resolve } });
     });
   },
   closeConfirm: (result) => {
@@ -244,28 +249,27 @@ export const createUISlice = (set, get) => ({
       negocioReceita: 'negocio', negocioDespesa: 'negocio',
       pessoalReceita: 'pessoal', pessoalDespesa: 'pessoal', pessoalInvestimento: 'pessoal',
       cliente: 'clientes', lembrete: 'lembretes', despesaFixa: 'despesasFixas',
-      verNota: 'lembretes', parcela: 'negocio', interacao: 'leads',
+      verNota: 'lembretes', interacao: 'leads',
       pagarRecorrencia: 'recorrencia',
       atividadeManutencao: 'recorrencia',
     };
     const titles = {
       lead: id ? 'Editar Lead' : 'Novo Lead',
       projeto: id ? 'Editar Projeto' : 'Novo Projeto',
-      recorrencia: id ? 'Editar Cliente' : 'Novo Cliente de Recorrência',
-      negocioReceita: id ? 'Editar Receita Negócio' : 'Nova Receita Negócio',
-      negocioDespesa: id ? 'Editar Despesa Negócio' : 'Nova Despesa Negócio',
+      recorrencia: id ? 'Editar Contrato Recorrente' : 'Novo Contrato Recorrente',
+      negocioReceita: id ? 'Editar Receita do Negócio' : 'Nova Receita do Negócio',
+      negocioDespesa: id ? 'Editar Despesa do Negócio' : 'Nova Despesa do Negócio',
       pessoalReceita: id ? 'Editar Receita Pessoal' : 'Nova Receita Pessoal',
       pessoalDespesa: id ? 'Editar Despesa Pessoal' : 'Nova Despesa Pessoal',
       pessoalInvestimento: id ? 'Editar Investimento Pessoal' : 'Novo Investimento Pessoal',
       cliente: id ? 'Editar Cliente' : 'Novo Cliente',
       lembrete: id ? 'Editar Lembrete' : 'Novo Lembrete',
-      despesaFixa: id ? 'Editar Despesa F.' : 'Nova Despesa Fixa',
+      despesaFixa: id ? 'Editar Despesa Fixa' : 'Nova Despesa Fixa',
       csvInfo: 'Importar Leads via CSV',
       csvProgress: 'Importando CSV...',
       verNota: 'Observações da Tarefa',
       changePassword: 'Alterar Senha de Acesso',
       feedback: 'Feedback & Suporte',
-      parcela: 'Nova Receita Parcelada',
       interacao: 'Registrar Interação com Lead',
       pagarRecorrencia: 'Registrar Pagamento',
       gerarOrcamento: 'Gerar Orçamento / Proposta',
@@ -311,13 +315,32 @@ export const createUISlice = (set, get) => ({
       return { selectedItems: sel, currentBulkCol: colName };
     });
   },
+  // Alterna a seleção dos ids da página atual sem afetar as outras páginas:
+  // se todos já estão marcados, desmarca só eles; senão, acrescenta os que faltam.
   selectAll: (colName, ids) => {
     set(s => {
       if (!ids) return { selectedItems: [], currentBulkCol: null };
-      const all = ids.split(',');
-      const sel = s.selectedItems.length === all.length ? [] : all;
-      return { selectedItems: sel, currentBulkCol: colName };
+      const pageIds = ids.split(',').filter(Boolean);
+      const current = s.currentBulkCol === colName ? s.selectedItems : [];
+      const allSelected = pageIds.length > 0 && pageIds.every(id => current.includes(id));
+      const sel = allSelected
+        ? current.filter(id => !pageIds.includes(id))
+        : Array.from(new Set([...current, ...pageIds]));
+      return { selectedItems: sel, currentBulkCol: sel.length ? colName : null };
     });
+  },
+  // Substitui a seleção por uma lista de ids (ex.: "selecionar todos os filtrados").
+  selectIds: (colName, ids) => set({ selectedItems: [...ids], currentBulkCol: ids.length ? colName : null }),
+
+  // Intenção de navegação entre módulos (ex.: Dashboard → leads filtrados,
+  // lead → perfil do cliente). A página de destino consome e limpa.
+  navIntent: null,
+  setNavIntent: (intent) => set({ navIntent: intent }),
+  consumeNavIntent: (page) => {
+    const intent = get().navIntent;
+    if (!intent || intent.page !== page) return null;
+    set({ navIntent: null });
+    return intent;
   },
   clearBulk: () => set({ selectedItems: [], currentBulkCol: null }),
 
@@ -353,8 +376,17 @@ export const createUISlice = (set, get) => ({
     }
   },
 
-  saveGeneric: async (colName, payload, label) => {
-    const { editingId, toast, closeModal, demoMode } = get();
+  saveGeneric: async (colName, payload, label, { keepOpen = false } = {}) => {
+    const { editingId, toast, demoMode } = get();
+    // Concordância dos avisos: "Receita adicionada", "Lead adicionado".
+    const fem = /^(Receita|Despesa|Entrada|Parcela)/i.test(label || '');
+    const done = (m, f) => `${label} ${fem ? f : m}`;
+    const syncError = e => toast('Não foi possível salvar no servidor: ' + (e?.message || e) + '. Confira o item e tente de novo.', 'error');
+    // keepOpen: o formulário continua aberto após salvar (ex.: drawer do lead).
+    const closeModal = keepOpen ? () => {} : get().closeModal;
+    const keepEditing = (newId) => {
+      if (keepOpen) set(s => ({ editingId: { ...s.editingId, [colName]: newId } }));
+    };
     
     // Destrutura id do payload para evitar sobrescrever ids temporários nas listas locais
     const { id: payloadId, ...payloadWithoutId } = payload;
@@ -376,10 +408,11 @@ export const createUISlice = (set, get) => ({
         local.isMock = true;
         const tempId = 'm-' + Date.now();
         set(s => ({ mockData: { ...s.mockData, [colName]: [{ ...local, id: tempId }, ...s.mockData[colName]] } }));
+        keepEditing(tempId);
       }
       get()._refreshData();
       closeModal();
-      toast(`${label} atualizado (Modo Teste)`);
+      toast(done('atualizado', 'atualizada') + ' (Modo Teste)');
       return;
     }
 
@@ -387,21 +420,31 @@ export const createUISlice = (set, get) => ({
       set(s => ({ realData: { ...s.realData, [colName]: s.realData[colName].map(x => x.id === id ? { ...x, ...local } : x) } }));
       get()._refreshData();
       closeModal();
-      updateDoc(uDoc(colName, id), finalPayload).catch(e => toast('Sync Error: ' + e.message, 'error'));
-      if (colName === 'lembretes' && payload.concluido) get()._cleanupNotif(id);
+      toast(keepOpen ? done('salvo', 'salva') : done('atualizado', 'atualizada'));
+      updateDoc(uDoc(colName, id), finalPayload).catch(syncError);
     } else {
       local.criadoEm = new Date().toISOString();
       finalPayload.criadoEm = serverTimestamp();
       const tempId = 'temp_' + Date.now();
       set(s => ({ realData: { ...s.realData, [colName]: [{ ...local, id: tempId }, ...s.realData[colName]] } }));
+      keepEditing(tempId);
       get()._refreshData();
       closeModal();
-      toast(`${label} adicionado`);
+      toast(done('adicionado', 'adicionada'));
       addDoc(uCol(colName), finalPayload).then(r => {
-        set(s => ({ realData: { ...s.realData, [colName]: s.realData[colName].map(x => x.id === tempId ? { ...x, id: r.id } : x) } }));
+        set(s => ({
+          realData: { ...s.realData, [colName]: s.realData[colName].map(x => x.id === tempId ? { ...x, id: r.id } : x) },
+          // Formulário ainda aberto no item temporário passa a apontar para o id real.
+          editingId: s.editingId[colName] === tempId ? { ...s.editingId, [colName]: r.id } : s.editingId,
+        }));
         get()._refreshData();
         syncAlertsWithHostinger(get);
-      }).catch(e => toast('Sync Error: ' + e.message, 'error'));
+      }).catch(e => {
+        // Não deixa na tela um item que não foi gravado.
+        set(s => ({ realData: { ...s.realData, [colName]: s.realData[colName].filter(x => x.id !== tempId) } }));
+        get()._refreshData();
+        syncError(e);
+      });
     }
   },
 
@@ -421,16 +464,19 @@ export const createUISlice = (set, get) => ({
     get()._refreshData();
     syncAlertsWithHostinger(get);
     get().toast('Movido para a lixeira (restaurável por 15 dias)');
-    updateDoc(uDoc(colName, id), { deletadoEm: now }).catch(e => get().toast('Sync Error: ' + e.message, 'error'));
-    if (colName === 'lembretes') get()._cleanupNotif(id);
+    updateDoc(uDoc(colName, id), { deletadoEm: now }).catch(e => get().toast('Não foi possível salvar no servidor: ' + e.message, 'error'));
   },
 
   duplicateItem: async (colName, item) => {
     const { toast, _refreshData } = get();
-    const { id, criadoEm, modificadoEm, parcelamento, deletadoEm, nfNumero, ...rest } = item;
-    const desc = rest.descricao || '';
+    // Campos de controle e vínculos não são copiados: a cópia seria contada como pagamento/lançamento da origem.
+    const OMIT = new Set(['id', 'criadoEm', 'modificadoEm', 'parcelamento', 'deletadoEm', 'nfNumero', 'isMock',
+      'recorrenciaId', 'competencia', 'referenciaMes', 'origemAutomatica', 'despesaFixaId', 'renovacaoAnterior', 'renovacaoNova']);
+    const rest = Object.fromEntries(Object.entries(item).filter(([key]) => !OMIT.has(key)));
+    const desc = String(rest.descricao || '').replace(/\s*\(\d+\/\d+\)\s*$/, '');
     const payload = {
       ...rest,
+      ...(colName === 'negocio' || colName === 'pessoal' ? { pago: false } : {}),
       descricao: desc + ' (Cópia)',
       criadoEm: serverTimestamp(),
       modificadoEm: serverTimestamp()
@@ -456,7 +502,6 @@ export const createUISlice = (set, get) => ({
     } else {
       set(s => ({ realData: { ...s.realData, lembretes: s.realData.lembretes.filter(x => x.id !== id) } }));
       deleteDoc(uDoc('lembretes', id)).catch(e => get().toast('Erro ao deletar lembrete: ' + e.message, 'error'));
-      get()._cleanupNotif(id);
     }
     get()._refreshData();
     syncAlertsWithHostinger(get);
@@ -469,7 +514,6 @@ export const createUISlice = (set, get) => ({
     } else {
       set(s => ({ realData: { ...s.realData, lembretes: s.realData.lembretes.map(l => l.id === id ? { ...l, concluido: !atual } : l) } }));
       updateDoc(uDoc('lembretes', id), { concluido: !atual }).catch(e => get().toast('Erro ao atualizar lembrete: ' + e.message, 'error'));
-      if (!atual) get()._cleanupNotif(id);
       syncAlertsWithHostinger(get);
     }
     get()._refreshData();
@@ -540,7 +584,7 @@ export const createUISlice = (set, get) => ({
     
     const dlAnchorElem = document.createElement('a');
     dlAnchorElem.setAttribute("href", url);
-    dlAnchorElem.setAttribute("download", `bkp_dash_${new Date().toISOString().split('T')[0]}.json`);
+    dlAnchorElem.setAttribute("download", `bkp_dash_${getLocalDateISO()}.json`);
     dlAnchorElem.click();
     
     URL.revokeObjectURL(url);
@@ -636,7 +680,7 @@ export const createUISlice = (set, get) => ({
       set(s => ({ mockData: { ...s.mockData, projetos: s.mockData.projetos.map(p => p.id === activeProjectView ? { ...p, tarefas } : p) } }));
     } else {
       set(s => ({ realData: { ...s.realData, projetos: s.realData.projetos.map(p => p.id === activeProjectView ? { ...p, tarefas } : p) } }));
-      updateDoc(uDoc('projetos', activeProjectView), { tarefas }).catch(e => toast('Sync Error: ' + e.message, 'error'));
+      updateDoc(uDoc('projetos', activeProjectView), { tarefas }).catch(e => toast('Não foi possível salvar no servidor: ' + e.message, 'error'));
     }
     get()._refreshData();
   },
@@ -648,7 +692,7 @@ export const createUISlice = (set, get) => ({
       set(s => ({ mockData: { ...s.mockData, projetos: s.mockData.projetos.map(p => p.id === id ? { ...p, [field]: value } : p) } }));
     } else {
       set(s => ({ realData: { ...s.realData, projetos: s.realData.projetos.map(p => p.id === id ? { ...p, [field]: value } : p) } }));
-      updateDoc(uDoc('projetos', id), { [field]: value }).catch(e => toast('Sync Error: ' + e.message, 'error'));
+      updateDoc(uDoc('projetos', id), { [field]: value }).catch(e => toast('Não foi possível salvar no servidor: ' + e.message, 'error'));
     }
     get()._refreshData();
   },
@@ -782,165 +826,6 @@ export const createUISlice = (set, get) => ({
     return { imported, errors };
   },
 
-  requestNotifPermission: async () => {
-    if (!('Notification' in window)) return 'unsupported';
-    if (Notification.permission === 'granted') return 'granted';
-    return await Notification.requestPermission();
-  },
-
-  _sendBrowserNotif: (title, body, icon = '/favicon.ico') => {
-    if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return;
-    try { new Notification(title, { body, icon }); } catch(e) {}
-  },
-
-  checkNotifications: () => {
-    const { data, configData, addNotification } = get();
-    if (!configData.notifEnabled) return;
-    const fired = get()._firedReminders;
-    if (fired.size === 0 && data.notificacoes.length > 0) {
-      data.notificacoes.forEach(n => { if (n.reminderId) fired.add(n.reminderId); });
-    }
-    const now = new Date();
-    const todayStr = fmtDateISO(now);
-    const tomorrow = new Date(now); tomorrow.setDate(tomorrow.getDate() + 1);
-    const tomorrowStr = fmtDateISO(tomorrow);
-    
-    data.lembretes.forEach(r => {
-      if (r.concluido || !r.prazo) return;
-      const val = parseInt(r.avisoValor) || 24;
-      const unitMs = { 'm': 60000, 'h': 3600000, 'd': 86400000 }[r.avisoUnidade || 'h'] || 3600000;
-      const diff = new Date(r.horario ? `${r.prazo}T${r.horario}` : r.prazo).getTime() - now.getTime();
-      if (diff < val * unitMs && diff > -2 * 60 * 60 * 1000) {
-        const rid = `rem-${r.id}`;
-        if (!fired.has(rid)) {
-          fired.add(rid);
-          addNotification({ title: `Tarefa Próxima: ${r.titulo}`, message: `Vence em breve: ${fmtDate(r.prazo)}${r.horario ? ' às ' + r.horario : ''}`, priority: r.prioridade, reminderId: rid, action: { page: 'dashboard' } });
-          get()._sendBrowserNotif(`Tarefa: ${r.titulo}`, `Vence em breve: ${fmtDate(r.prazo)}`);
-        }
-      }
-    });
-
-    data.negocio.forEach(item => {
-      if (item.tipo === 'Receita' && item.nf === 'pendente' && item.origemAutomatica === 'recorrencia') {
-        if (item.data === todayStr) {
-          const rid = `nf-hoje-${item.id}`;
-          if (!fired.has(rid)) {
-            fired.add(rid);
-            addNotification({ title: "Emitir NF Hoje", message: `Recorrência pendente: ${item.descricao}`, priority: 'Alta', reminderId: rid, action: { page: 'financas' } });
-            get()._sendBrowserNotif('Emitir NF Hoje', `Recorrência pendente: ${item.descricao}`);
-          }
-        } else if (item.data === tomorrowStr) {
-          const rid = `nf-amanha-${item.id}`;
-          if (!fired.has(rid)) {
-            fired.add(rid);
-            addNotification({ title: "Emitir NF Amanhã", message: `Recorrência pendente: ${item.descricao}`, priority: 'Média', reminderId: rid, action: { page: 'financas' } });
-          }
-        }
-      }
-      if (item.tipo === 'Despesa' && !item.pago && !item.cartao && item.data) {
-        const diffDesp = Math.ceil((new Date(item.data + 'T12:00:00').getTime() - now.getTime()) / 86400000);
-        const isDasOrFixed = item.origemAutomatica === 'despesaFixa' || (item.descricao || '').toUpperCase().includes('DAS');
-        if (isDasOrFixed && diffDesp >= 0 && diffDesp <= 5) {
-          const rid = `desp-fixa-venc-${item.id}-${diffDesp === 0 ? 'hoje' : 'prox'}`;
-          if (!fired.has(rid)) {
-            fired.add(rid);
-            addNotification({
-              title: diffDesp === 0 ? `Vence Hoje: ${item.descricao}` : `${item.descricao} vence em ${diffDesp} dia(s)`,
-              message: `Valor: ${fmtBRL(item.valor)}. Dê baixa em Finanças Negócio.`,
-              priority: diffDesp <= 1 ? 'Alta' : 'Média',
-              reminderId: rid,
-              action: { page: 'financas' },
-            });
-          }
-        }
-      }
-    });
-
-    // Lembrete em janeiro para atualizar o valor anual do DAS
-    if (now.getMonth() === 0) {
-      const currYearStr = String(now.getFullYear());
-      (data.despesasFixas || []).forEach(df => {
-        if ((df.descricao || '').toUpperCase().includes('DAS') && String(df.valorReajustaEm || '') !== currYearStr) {
-          const rid = `das-reajuste-${df.id}-${currYearStr}`;
-          if (!fired.has(rid)) {
-            fired.add(rid);
-            addNotification({
-              title: `Atualizar valor do DAS (${currYearStr})`,
-              message: `O salário mínimo mudou em janeiro. Confira e atualize o valor da guia DAS em Finanças Negócio.`,
-              priority: 'Média',
-              reminderId: rid,
-              action: { page: 'financas' },
-            });
-          }
-        }
-      });
-    }
-
-    data.projetos.forEach(proj => {
-      if (proj.status === 'Concluído' || proj.status === 'Cancelado' || proj.status === 'Aguardando Aprovação' || !proj.prazo) return;
-      const diffDays = Math.ceil((new Date(proj.prazo + 'T12:00:00').getTime() - now.getTime()) / 86400000);
-      if (diffDays < 0) {
-        const rid = `proj-atrasado-${proj.id}`;
-        if (!fired.has(rid)) {
-          fired.add(rid);
-          addNotification({ title: `Projeto Atrasado: ${proj.descricao || proj.cliente}`, message: `Prazo venceu há ${Math.abs(diffDays)} dia(s).`, priority: 'Alta', reminderId: rid, action: { page: 'projetos', id: proj.id } });
-          get()._sendBrowserNotif(`Projeto Atrasado!`, `"${proj.descricao || proj.cliente}" venceu há ${Math.abs(diffDays)} dia(s).`);
-        }
-      } else if (diffDays === 0) {
-        const rid = `proj-prazo-hoje-${proj.id}`;
-        if (!fired.has(rid)) {
-          fired.add(rid);
-          addNotification({ title: `Prazo Final Hoje: ${proj.descricao || proj.cliente}`, message: `Entregue ou atualize o status.`, priority: 'Alta', reminderId: rid, action: { page: 'projetos', id: proj.id } });
-          get()._sendBrowserNotif('Prazo Final Hoje!', `"${proj.descricao || proj.cliente}" precisa ser entregue hoje.`);
-        }
-      } else if (diffDays <= 3) {
-        const rid = `proj-prazo-prox-${proj.id}-${diffDays}`;
-        if (!fired.has(rid)) {
-          fired.add(rid);
-          addNotification({ title: `Prazo em ${diffDays} dia(s): ${proj.descricao || proj.cliente}`, message: `Verifique o andamento e prepare a entrega do projeto.`, priority: 'Média', reminderId: rid, action: { page: 'projetos', id: proj.id } });
-        }
-      }
-    });
-
-    data.recorrencia.forEach(rec => {
-      if (rec.status !== 'Ativo') return;
-      const targetDate = getRecorrenciaVencimento(rec, data.negocio);
-      if (!targetDate) return;
-      const diffRec = Math.ceil((targetDate.getTime() - now.getTime()) / 86400000);
-      if (diffRec >= 0 && diffRec <= 7) {
-        const rid = `rec-venc-${rec.id}-${fmtDateISO(targetDate)}`;
-        if (!fired.has(rid)) {
-          fired.add(rid);
-          addNotification({ title: diffRec === 0 ? `Recorrência Vence Hoje: ${rec.cliente}` : `Recorrência em ${diffRec} dia(s): ${rec.cliente}`, message: `${rec.plano || 'Plano'} — ${fmtBRL(rec.valor)}. Registre o pagamento.`, priority: diffRec <= 1 ? 'Alta' : 'Média', reminderId: rid, action: { page: 'recorrencia' } });
-          if (diffRec === 0) get()._sendBrowserNotif(`Recorrência Vence Hoje: ${rec.cliente}`, `${rec.plano || 'Plano'} — ${fmtBRL(rec.valor)}`);
-        }
-      }
-    });
-
-    if (now.getDay() === 1) { 
-      const leadsQualificados = data.leads.filter(l => l.status === 'Novo' && l.observacoes?.trim()).length;
-      if (leadsQualificados > 0) {
-        const rid = `leads-weekly-${todayStr.substring(0, 10)}`;
-        if (!fired.has(rid)) {
-          fired.add(rid);
-          addNotification({ title: `${leadsQualificados} Lead(s) Qualificado(s) Esperando`, message: `Comece a semana abordando os leads.`, priority: 'Baixa', reminderId: rid, action: { page: 'leads' } });
-        }
-      }
-    }
-  },
-
-  _cleanupNotif: async (reminderId) => {
-    const data = get().data;
-    const notifs = data.notificacoes.filter(n => n.reminderId === reminderId);
-    if (notifs.length === 0) return;
-    for (const n of notifs) if (!n.id.toString().startsWith('m-')) await deleteDoc(uDoc('notificacoes', n.id)).catch(e => get().toast('Erro ao limpar notificação: ' + e.message, 'error'));
-    set(s => ({
-      realData: { ...s.realData, notificacoes: s.realData.notificacoes.filter(n => n.reminderId !== reminderId) },
-      mockData: { ...s.mockData, notificacoes: s.mockData.notificacoes.filter(n => n.reminderId !== reminderId) }
-    }));
-    get()._refreshData();
-  },
-
   addNotification: async (payload) => {
     const { toast } = get();
     const local = { ...payload, criadoEm: new Date().toISOString(), lida: false };
@@ -950,31 +835,6 @@ export const createUISlice = (set, get) => ({
     get()._refreshData();
     const priorityMap = { 'Alta': 'error', 'Média': 'warning', 'Baixa': 'info' };
     toast(payload.title, priorityMap[payload.priority] || 'info', 8000);
-  },
-
-  markAsRead: async (id) => {
-    set(s => ({ realData: { ...s.realData, notificacoes: s.realData.notificacoes.map(n => n.id === id ? { ...n, lida: true } : n) } }));
-    get()._refreshData();
-    updateDoc(uDoc('notificacoes', id), { lida: true });
-  },
-
-  markAllAsRead: async () => {
-    const { data } = get();
-    const unread = data.notificacoes.filter(n => !n.lida);
-    if (!unread.length) return;
-    set(s => ({ realData: { ...s.realData, notificacoes: s.realData.notificacoes.map(n => ({ ...n, lida: true })) } }));
-    get()._refreshData();
-    for (const n of unread) updateDoc(uDoc('notificacoes', n.id), { lida: true });
-  },
-
-  clearAllNotifications: async () => {
-    const { data, showConfirm } = get();
-    if (!data.notificacoes.length) return;
-    if (!await showConfirm('Limpar todas as notificações?', 'Isso removerá todo o histórico de alertas.')) return;
-    set(s => ({ realData: { ...s.realData, notificacoes: [] } }));
-    get()._refreshData();
-    const snap = await getDocs(uCol('notificacoes'));
-    snap.docs.forEach(d => deleteDoc(uDoc('notificacoes', d.id)));
   },
 
   saveBusinessConfig: async (fields) => {

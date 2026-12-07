@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useDash, getRecorrenciaVencimento } from '../store/useStore';
+import { useDash, isRecorrenciaVencendo } from '../store/useStore';
 import { getHrefForPage } from '../utils/routes';
 import { FEATURES } from '../config/features';
 import { Icon } from './ui';
@@ -48,13 +48,7 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
   const logo = isLight ? logoLight : logoDark;
 
   // Badges para ações pendentes úteis (Recorrência vencendo, Uptime offline)
-  const recorrenciasVencendo = (data.recorrencia || []).filter(r => {
-    if (r.status !== 'Ativo') return false;
-    const prox = getRecorrenciaVencimento(r, data.negocio || []);
-    if (!prox) return false;
-    const diff = Math.ceil((prox.getTime() - new Date().getTime()) / 86400000);
-    return diff <= 5;
-  }).length;
+  const recorrenciasVencendo = (data.recorrencia || []).filter(r => isRecorrenciaVencendo(r, data.negocio || [])).length;
 
   const uptimeOffline = (uptimeMonitors || []).filter(m => m.status === 'offline').length;
   const lixeiraCount = (data?.lixeira || []).length;
@@ -178,7 +172,7 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
         },
         {
           id: 'recorrencia',
-          label: 'Recorrência (MRR)',
+          label: 'Recorrência',
           badge: recorrenciasVencendo > 0 ? recorrenciasVencendo : null,
           badgeVariant: 'warning',
           icon: (

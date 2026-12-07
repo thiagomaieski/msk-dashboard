@@ -2,7 +2,8 @@ const now = new Date();
 const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
 const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
-const formatDate = (date) => date.toISOString().split('T')[0];
+// Data civil local (toISOString usaria UTC e viraria o dia à noite no Brasil).
+const formatDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 export const MOCK_DATA = {
   leads: [

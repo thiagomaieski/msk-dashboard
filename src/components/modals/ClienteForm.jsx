@@ -146,7 +146,7 @@ export default function ClienteForm({ item }) {
     nome: item?.nome || '',
     razaoSocial: item?.razaoSocial || '',
     nomeFantasia: item?.nomeFantasia || '',
-    cpfCnpj: item?.cpfCnpj || '',
+    cpfCnpj: item?.cpfCnpj || item?.cnpjCpf || '',
     email: item?.email || '',
     telefone: item?.telefone || '',
     conheceu: item?.conheceu || 'Instagram',
@@ -166,7 +166,8 @@ export default function ClienteForm({ item }) {
   const [pendingCnpjData, setPendingCnpjData] = useState(null);
 
   const u = (k) => (e) => setF(p => ({ ...p, [k]: e.target.value }));
-  const CONH = ['Instagram', 'Meta ADS', 'Google', 'Google Maps', 'Facebook', 'Formação WEBP', 'Indicação', 'Outro'];
+  // 'Prospecção Ativa' é o valor gravado pelo fechamento vindo de um lead.
+  const CONH = Array.from(new Set(['Prospecção Ativa', 'Instagram', 'Meta ADS', 'Google', 'Google Maps', 'Facebook', 'Formação WEBP', 'Indicação', 'Outro', ...(f.conheceu ? [f.conheceu] : [])]));
 
   const digits = (f.cpfCnpj || '').replace(/\D/g, '');
   const isCpfLen = digits.length === 11;

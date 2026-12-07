@@ -6,6 +6,7 @@ import Badge from '../ui/Badge';
 import { formatMinutes, getMesAtualKey, formatMesAnoLabel, navegarMes, getAtividadesDomes, calcularConsumoMes } from '../../utils/timeUtils';
 import { generateManutencaoPDF } from '../PDFGenerator';
 import { navToConfigTab } from './shared';
+import { PERIODICIDADES, PERIOD_MONTHS } from '../../utils/financeUtils';
 import './RecorrenciaForm.css';
 
 export default function RecorrenciaForm({ item }) {
@@ -19,7 +20,6 @@ export default function RecorrenciaForm({ item }) {
 
   const navTo = (tab) => navToConfigTab(closeModal, setConfigTab, goTo, tab);
 
-  const today = new Date().toISOString().split('T')[0];
   const mesAtual = getMesAtualKey();
   const [mesSelecionado, setMesSelecionado] = useState(mesAtual);
   const [generatingPdf, setGeneratingPdf] = useState(false);
@@ -37,7 +37,7 @@ export default function RecorrenciaForm({ item }) {
     descricaoNf: item?.descricaoNf || '',
   });
   const u = (k) => (e) => setF(p => ({ ...p, [k]: e.target.value }));
-  const isFixedDate = f.periodicidade === 'Anual' || f.periodicidade === 'Semestral';
+  const isFixedDate = (PERIOD_MONTHS[f.periodicidade] || 1) > 1;
   const noCli = !data.clientes.length && (
     <div className="recorrencia-form-nocli">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 16, height: 16, flexShrink: 0 }}>
@@ -142,9 +142,7 @@ export default function RecorrenciaForm({ item }) {
           <div className="form-group">
             <label className="form-label">Periodicidade</label>
             <CustomSelect variant="form" ariaLabel="Periodicidade" value={f.periodicidade} onChange={u('periodicidade')}>
-              <option>Mensal</option>
-              <option>Semestral</option>
-              <option>Anual</option>
+              {PERIODICIDADES.map(p => <option key={p}>{p}</option>)}
             </CustomSelect>
           </div>
           <div className="form-group">
@@ -179,7 +177,7 @@ export default function RecorrenciaForm({ item }) {
           )}
           {isFixedDate && (
             <div className="form-group">
-              <label className="form-label" htmlFor="recorrencia-renovacao">Data de Renovação</label>
+              <label className="form-label" htmlFor="recorrencia-renovacao">Próxima cobrança <span className="recorrencia-form-req" aria-hidden="true">*</span></label>
               <input
                 id="recorrencia-renovacao"
                 className="form-input"
@@ -187,6 +185,9 @@ export default function RecorrenciaForm({ item }) {
                 value={f.renovacao}
                 onChange={u('renovacao')}
               />
+              <span style={{ fontSize: 11, color: 'var(--text3)' }}>
+                Depois de cada pagamento a próxima cobrança avança {PERIOD_MONTHS[f.periodicidade]} meses automaticamente.
+              </span>
             </div>
           )}
           <div className="form-group">
@@ -201,8 +202,8 @@ export default function RecorrenciaForm({ item }) {
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="recorrencia-reajusteEm">
-              Próximo Reajuste / Renovação
-              <span className="recorrencia-form-opt">(opcional)</span>
+              Reajuste de valor
+              <span className="recorrencia-form-opt">(opcional, só lembrete)</span>
             </label>
             <input
               id="recorrencia-reajusteEm"
@@ -273,9 +274,11 @@ export default function RecorrenciaForm({ item }) {
             if (!f.cliente || !f.plano) return useDash.getState().toast('Cliente e Plano/Descrição são obrigatórios.', 'error');
             const limiteHorasNum = f.limiteHoras !== '' && f.limiteHoras !== null ? parseFloat(f.limiteHoras) || null : null;
             const matchedCli = data.clientes.find(c => c.nome === f.cliente);
+            // Trocou o cliente: o vínculo acompanha o nome escolhido.
+            const clienteId = matchedCli?.id || (f.cliente === item?.cliente ? item?.clienteId : '') || '';
             saveRecorrencia({
               ...f,
-              clienteId: item?.clienteId || matchedCli?.id || '',
+              clienteId,
               valor: parseFloat(f.valor) || 0,
               limiteHoras: limiteHorasNum,
               vencimento: !isFixedDate ? (parseInt(f.vencimento) || 1) : null,

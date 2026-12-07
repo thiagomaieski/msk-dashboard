@@ -1,5 +1,6 @@
 import html2pdf from 'html2pdf.js';
 import { fmtBRL, fmtDate } from '../store/useStore';
+import { localISO } from '../utils/financeUtils';
 import { formatMinutes } from '../utils/timeUtils';
 
 const blobToDataUrl = (blob) => {
@@ -173,7 +174,7 @@ export const generateOrcamentoPDF = async (dados, configData) => {
   
   html2pdf().set({
     margin: 10,
-    filename: `Proposta_${dados.cliente || 'Cliente'}_${new Date().toISOString().split('T')[0]}.pdf`,
+    filename: `Proposta_${dados.cliente || 'Cliente'}_${localISO()}.pdf`,
     image: { type: 'jpeg', quality: 0.98 },
     html2canvas: { scale: 2, useCORS: true },
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }

@@ -4,7 +4,7 @@ import ChartBar from '../components/ui/ChartBar';
 import CountUp from '../components/ui/CountUp';
 import WaveTitle from '../components/ui/WaveTitle';
 import { useOutreachDay } from '../hooks/useOutreachDay';
-import { computeTodayAbordagens, dailyOutreachGoal } from '../utils/crmAnalyticsUtils';
+import { computeTodayAbordagens, dailyOutreachGoal, isLeadApproached, isFollowUpDue, LEAD_STATUS_HEX } from '../utils/crmAnalyticsUtils';
 import { useMemo, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -17,16 +17,22 @@ import {
   fmtDate,
   getRecorrenciaVencimento,
   fmtDateISO,
+  getLocalDateISO,
   getRecorrenciaHistoryMonth,
-  isRecorrenciaEligibleInCompetencia,
   isRecorrenciaPaidInCompetencia,
+  isRecorrenciaVencendo,
 } from '../store/useStore';
+import {
+  computeMRR, recorrenciaMRR, isRecorrenciaDueInCompetencia, isLancamentoPago,
+  computeGarantidoMes, computeTicketMedio, metaMensalFaturamento,
+} from '../utils/financeUtils';
 import { Badge, CopyCell } from '../components/shared';
 import LembretesCalendar from '../components/LembretesCalendar';
 import Button from '../components/ui/Button';
 import BusinessTodayPanel from '../components/BusinessTodayPanel';
 import './DashboardPage.css';
 import { FEATURES } from '../config/features';
+import { isModuleOn } from '../config/modules';
 
 import { chartMotion, sectionEntry, easeOut } from '../components/ui/motion';
 
@@ -35,14 +41,20 @@ const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'S
 const MESES_COMPLETOS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
 const STATUS_LEAD_ORDER = ['Novo', 'Abordado', 'Follow-up', 'Em negociação', 'Fechado', 'Perdido'];
-const STATUS_COLORS = {
-  'Novo': '#38bdf8',
-  'Abordado': '#3b82f6',
-  'Follow-up': '#f59e0b',
-  'Em negociação': '#a855f7',
-  'Fechado': '#22c55e',
-  'Perdido': '#ef4444',
-};
+const STATUS_COLORS = LEAD_STATUS_HEX;
+
+// Data de criação do lead: aceita ISO string, Timestamp do Firestore ou id numérico legado.
+function leadCreatedAt(lead) {
+  const c = lead?.criadoEm;
+  if (c) {
+    if (typeof c.toDate === 'function') return c.toDate();
+    if (typeof c.seconds === 'number') return new Date(c.seconds * 1000);
+    const d = new Date(c);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  const n = Number(lead?.id);
+  return Number.isFinite(n) && n > 1e12 ? new Date(n) : null;
+}
 const PROJETO_STATUS_COLORS = {
   'Em andamento': '#3b82f6',
   'Concluído': '#22c55e',
@@ -308,6 +320,8 @@ export default function DashboardPage() {
   const toggleLembrete = useDash(s => s.toggleLembrete);
   const deleteLembrete = useDash(s => s.deleteLembrete);
   const goTo = useDash(s => s.goTo);
+  const setNavIntent = useDash(s => s.setNavIntent);
+  const openLeadsNovos = () => { setNavIntent({ page: 'leads', filters: { status: 'Novo' } }); goTo('leads'); };
 
   const nowBRT = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
   const hour = nowBRT.getHours();
@@ -343,17 +357,17 @@ export default function DashboardPage() {
   const anoPrev = mesAtual === 0 ? anoAtual - 1 : anoAtual;
 
   // ─── Domain-Specific Memoization ─────────────────────────────────────────────
-  const isNegocioOn = !!modules?.negocio;
-  const isPessoalOn = !!modules?.pessoal;
-  const isLeadsOn   = !!modules?.leads;
-  const isProjetosOn = !!modules?.projetos;
-  const isRecorrenciaOn = !!modules?.recorrencia;
+  const isNegocioOn = isModuleOn(modules, 'negocio');
+  const isPessoalOn = isModuleOn(modules, 'pessoal');
+  const isLeadsOn   = isModuleOn(modules, 'leads');
+  const isProjetosOn = isModuleOn(modules, 'projetos');
+  const isRecorrenciaOn = isModuleOn(modules, 'recorrencia');
 
   const financeStats = useMemo(() => {
     const getMonthTotal = (arr, tipo, mes, ano) =>
       arr
-        .filter(m => m.tipo === tipo && parseInt(m.data?.split('-')[1]) === mes + 1 && parseInt(m.data?.split('-')[0]) === ano)
-        .reduce((s, m) => s + (m.valor || 0), 0);
+        .filter(m => m.tipo === tipo && !m.investimento && parseInt(m.data?.split('-')[1]) === mes + 1 && parseInt(m.data?.split('-')[0]) === ano)
+        .reduce((s, m) => s + (Number(m.valor) || 0), 0);
 
     let recMesAtual = 0;
     let recMesPrev  = 0;
@@ -368,22 +382,15 @@ export default function DashboardPage() {
     const despMesAtual = getMonthTotal(pessoal, 'Despesa', mesAtual, anoAtual);
     const despMesPrev  = getMonthTotal(pessoal, 'Despesa', mesPrev, anoPrev);
 
-    const monthKey = `${anoAtual}-${String(mesAtual + 1).padStart(2, '0')}`;
-    const mrr = recorrencia.reduce((acc, r) => {
-      if (r.status !== 'Ativo') return acc;
-      if (r.periodicidade === 'Anual' || r.periodicidade === 'Semestral') {
-        const renovacaoMonth = r.renovacao?.substring(0, 7);
-        if (renovacaoMonth !== monthKey) return acc;
-      }
-      return acc + (r.valor || 0);
-    }, 0);
+    // MRR = valor mensal equivalente dos contratos ativos (mesma regra da página Recorrência).
+    const mrr = computeMRR(recorrencia);
 
     const trendRec  = recMesPrev  > 0 ? ((recMesAtual  - recMesPrev)  / recMesPrev)  * 100 : 0;
     const trendDesp = despMesPrev > 0 ? ((despMesAtual - despMesPrev) / despMesPrev) * 100 : 0;
 
     const personalExpByCatMap = {};
     pessoal
-      .filter(m => m.tipo === 'Despesa' && parseInt(m.data?.split('-')[1]) === mesAtual + 1 && parseInt(m.data?.split('-')[0]) === anoAtual)
+      .filter(m => m.tipo === 'Despesa' && !m.investimento && parseInt(m.data?.split('-')[1]) === mesAtual + 1 && parseInt(m.data?.split('-')[0]) === anoAtual)
       .forEach(m => {
         const cat = m.categoria || 'Outros';
         personalExpByCatMap[cat] = (personalExpByCatMap[cat] || 0) + (m.valor || 0);
@@ -392,18 +399,13 @@ export default function DashboardPage() {
       .map(([name, value], i) => ({ name, value, fill: `hsl(${(i * 137) % 360}, 70%, 65%)` }))
       .sort((a, b) => b.value - a.value);
 
+    // Mesma regra do badge do menu: vencida ou vencendo em até 5 dias.
     const recorrenciasVencendo = recorrencia
-      .map(r => ({
-        ...r,
-        proximoVencimento: getRecorrenciaVencimento(r, negocio)
-      }))
-      .filter(r => {
-        if (r.status !== 'Ativo' || !r.proximoVencimento) return false;
-        const days = (r.proximoVencimento - new Date()) / (1000 * 60 * 60 * 24);
-        return days <= 5 && days >= -31;
-      });
+      .filter(r => isRecorrenciaVencendo(r, negocio))
+      .map(r => ({ ...r, proximoVencimento: getRecorrenciaVencimento(r, negocio) }));
 
-    const metaFaturamento = parseFloat(configData.metaFaturamento) || 0;
+    // Mesma meta da previsão em Finanças: a definida em Configurações ou limite anual ÷ 12.
+    const metaFaturamento = metaMensalFaturamento(configData);
     const isMetaActive = metaFaturamento > 0;
     const metaPct = isMetaActive ? Math.min((recMesAtual / metaFaturamento) * 100, 100) : 0;
 
@@ -416,36 +418,49 @@ export default function DashboardPage() {
       if (isNegocioOn) r = getMonthTotal(negocio, 'Receita', m, y);
       else if (isPessoalOn) r = getMonthTotal(pessoal, 'Receita', m, y);
 
-      const mrrMes = recorrencia.filter(rc => getRecorrenciaHistoryMonth(rc) === `${y}-${String(m + 1).padStart(2, '0')}`).reduce((acc, rc) => acc + (rc.valor || 0), 0);
+      // MRR dos contratos ativos que já tinham começado no mês (sem data de início fica de fora e é sinalizado).
+      const mrrMes = recorrencia.filter(rc => { const h = getRecorrenciaHistoryMonth(rc); return !!h && h <= `${y}-${String(m + 1).padStart(2, '0')}`; }).reduce((acc, rc) => acc + recorrenciaMRR(rc), 0);
 
       return { name: MESES_CURTOS[m], Receita: r, Despesas: getMonthTotal(pessoal, 'Despesa', m, y), MRR: mrrMes };
     });
 
     return { recMesAtual, recMesPrev, despMesAtual, despMesPrev, mrr, trendRec, trendDesp, personalExpByCat, recorrenciasVencendo, metaFaturamento, isMetaActive, metaPct, last6Months, mrrSemData };
-  }, [negocio, pessoal, recorrencia, isNegocioOn, isPessoalOn, mesAtual, anoAtual, mesPrev, anoPrev, configData.metaFaturamento]);
+  }, [negocio, pessoal, recorrencia, isNegocioOn, isPessoalOn, mesAtual, anoAtual, mesPrev, anoPrev, configData]);
 
   const crmStats = useMemo(() => {
-    const leadsNovos = leads.filter(l => l.status === 'Novo').length;
+    const isNovo = (l) => (l.status || 'Novo') === 'Novo';
+    const leadsNovos = leads.filter(isNovo).length;
     const leadsFechados = leads.filter(l => l.status === 'Fechado').length;
     const leadsTotal = leads.length;
-    const leadsTrabalhados = leads.filter(l => l.status !== 'Novo').length;
-    const conversionRate = leadsTrabalhados > 0 ? (leadsFechados / leadsTrabalhados) * 100 : 0;
+    // Conversão = fechados / leads efetivamente abordados (mesma regra da página de Leads).
+    const leadsAbordados = leads.filter(isLeadApproached).length;
+    const conversionRate = leadsAbordados > 0 ? (leadsFechados / leadsAbordados) * 100 : 0;
+    const retornosPendentes = leads.filter(l => isFollowUpDue(l)).length;
 
     const leadsByStatus = STATUS_LEAD_ORDER
-      .map(status => ({ name: status, value: leads.filter(l => l.status === status).length, fill: STATUS_COLORS[status] }))
+      .map(status => ({ name: status, value: leads.filter(l => (l.status || 'Novo') === status).length, fill: STATUS_COLORS[status] }))
       .filter(s => s.value > 0);
 
-    const leadsParaAbordar  = leads.filter(l => l.status === 'Novo').slice(0, 5);
+    const leadsParaAbordar = leads
+      .filter(isNovo)
+      .map(l => ({ l, t: leadCreatedAt(l)?.getTime() || 0 }))
+      .sort((a, b) => a.t - b.t)
+      .slice(0, 5)
+      .map(x => x.l);
 
     const last6Months = Array.from({ length: 6 }, (_, i) => {
       const d = new Date(anoAtual, mesAtual - (5 - i), 1);
       const m = d.getMonth();
       const y = d.getFullYear();
-      const leadsMes = leads.filter(l => new Date(parseInt(l.id)).getMonth() === m && new Date(parseInt(l.id)).getFullYear() === y).length;
+      const leadsMes = leads.filter(l => { const d = leadCreatedAt(l); return d && d.getMonth() === m && d.getFullYear() === y; }).length;
       return { Leads: leadsMes };
     });
 
-    return { leadsNovos, leadsTotal, conversionRate, leadsByStatus, leadsParaAbordar, last6Months };
+    const criadosMes = last6Months[5].Leads;
+    const criadosMesPrev = last6Months[4].Leads;
+    const leadsTrend = criadosMesPrev > 0 ? Math.round(((criadosMes - criadosMesPrev) / criadosMesPrev) * 100) : undefined;
+
+    return { leadsNovos, leadsTotal, conversionRate, leadsByStatus, leadsParaAbordar, last6Months, retornosPendentes, leadsTrend };
   }, [leads, mesAtual, anoAtual]);
 
   const projectStats = useMemo(() => {
@@ -521,7 +536,7 @@ export default function DashboardPage() {
     const metaAbordagens = dailyOutreachGoal(configData);
     const abordagensHoje = computeTodayAbordagens(leads, outreachToday);
 
-    const eligibleRecs = (recorrencia || []).filter(r => isRecorrenciaEligibleInCompetencia(r, monthKey));
+    const eligibleRecs = (recorrencia || []).filter(r => isRecorrenciaDueInCompetencia(r, monthKey));
     const mensalidadesPendentes = eligibleRecs.filter(r => !isRecorrenciaPaidInCompetencia(r, monthKey, negocio || [])).length;
     const nfsPendentes = eligibleRecs.filter(r => {
       return !r.competencias?.[monthKey]?.nfEmitida;
@@ -533,34 +548,27 @@ export default function DashboardPage() {
       (n.data || '').slice(0, 7) === monthKey &&
       ((dasFixa && n.despesaFixaId === dasFixa.id) || (n.descricao || '').toUpperCase().includes('DAS'))
     );
-    const dasPago = dasLancamento ? !!dasLancamento.pago : false;
+    const dasPago = dasLancamento ? isLancamentoPago(dasLancamento) : false;
     const dasPendente = !!(dasFixa || dasLancamento) && !dasPago;
     const despNegocioPendentes = (negocio || []).filter(n =>
-      n.tipo === 'Despesa' && !n.cartao && !n.pago && (n.data || '').slice(0, 7) === monthKey
+      n.tipo === 'Despesa' && !n.cartao && !isLancamentoPago(n) && (n.data || '').slice(0, 7) === monthKey
     ).length;
 
     const monitors = uptimeMonitors || [];
     const offlineSites = monitors.filter(m => !m.paused && m.status === 'offline').length;
     const onlineSites = monitors.filter(m => !m.paused && m.status === 'online').length;
 
-    const limitValue = parseFloat(configData.limiteAnual) || 81000;
-    const metaMensal = parseFloat(configData.metaFaturamento) || Math.round((limitValue / 12) * 100) / 100;
-    const recGarantidoMes = eligibleRecs.reduce((s, r) => s + (Number(r.valor) || 0), 0);
-    const parcelasMes = (negocio || [])
-      .filter(n => n.tipo === 'Receita' && (n.data || '').slice(0, 7) === monthKey && !n.recorrenciaId && n.categoria !== 'Recorrência')
-      .reduce((s, n) => s + (Number(n.valor) || 0), 0);
-    const garantidoMes = recGarantidoMes + parcelasMes;
+    // Mesmas regras da previsão em Finanças do Negócio.
+    const metaMensal = metaMensalFaturamento(configData);
+    const { garantido: garantidoMes } = computeGarantidoMes({ recorrencia, negocio, monthKey });
     const faltaFecharMes = Math.max(0, metaMensal - garantidoMes);
-
-    const validProjs = (projetos || []).filter(p => p.status !== 'Cancelado' && (Number(p.valor) || 0) > 0);
-    const ticketMedio = validProjs.length > 0
-      ? validProjs.reduce((s, p) => s + (Number(p.valor) || 0), 0) / validProjs.length
-      : 0;
+    const { ticketMedio } = computeTicketMedio(projetos);
     const projFaltantesMes = ticketMedio > 0 && faltaFecharMes > 0 ? Math.ceil(faltaFecharMes / ticketMedio) : 0;
 
     return {
       abordagensHoje,
       metaAbordagens,
+      retornosPendentes: (leads || []).filter(l => isFollowUpDue(l, outreachToday)).length,
       mensalidadesPendentes,
       nfsPendentes,
       eligibleRecCount: eligibleRecs.length,
@@ -736,11 +744,11 @@ export default function DashboardPage() {
             icon={<IconLeads />}
             label="Novos Leads"
             value={stats.leadsNovos}
-            trend={stats.leadsNovos > 0 ? 8 : 0}
-            trendLabel="este mês"
+            trend={stats.leadsTrend}
+            trendLabel="cadastros vs mês ant."
             sparkData={stats.sparkLeads}
             accentColor="var(--blue)"
-            onClick={() => goTo('leads')}
+            onClick={openLeadsNovos}
           />
         )}
         {stats.isProjetosOn && (
@@ -786,8 +794,8 @@ export default function DashboardPage() {
               >
                 <div className="segmented-metric-header">
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)' }}>Meta de Faturamento — {mesLabel}</div>
-                    <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Progresso acumulado e projeção do período</div>
+                    <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)' }}>Faturamento lançado — {MESES_CURTOS[mesAtual]}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>Receitas lançadas no mês (recebidas e a receber) frente à meta</div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <span style={{ fontSize: 13, color: 'var(--text2)' }}>
@@ -904,7 +912,7 @@ export default function DashboardPage() {
                     <div className="dash-glass-card-title">Leads para Abordar</div>
                     <div className="dash-glass-card-sub">{stats.leadsNovos} novo{stats.leadsNovos !== 1 ? 's' : ''} aguardando</div>
                   </div>
-                  <button className="btn btn-sm btn-secondary" onClick={() => goTo('leads')}>ver todos</button>
+                  <button className="btn btn-sm btn-secondary" onClick={openLeadsNovos}>ver todos</button>
                 </div>
                 <div className="dash-glass-card-body">
                   {!stats.leadsParaAbordar.length ? (
@@ -913,6 +921,12 @@ export default function DashboardPage() {
                     <motion.div
                       key={l.id}
                       className="dash-lead-item"
+                      role="button"
+                      tabIndex={0}
+                      style={{ cursor: 'pointer' }}
+                      title="Abrir lead"
+                      onClick={() => { goTo('leads'); openModal('lead', l.id); }}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goTo('leads'); openModal('lead', l.id); } }}
                       initial={{ opacity: 0, x: 8 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: Math.min(i, 3) * 0.035, duration: 0.35 }}
@@ -924,7 +938,7 @@ export default function DashboardPage() {
                         <div className="dash-lead-name">{l.nome}</div>
                         <div className="dash-lead-nicho">{l.nicho || 'Sem nicho'}</div>
                       </div>
-                      <div className="dash-lead-phone">
+                      <div className="dash-lead-phone" onClick={(e) => e.stopPropagation()}>
                         <CopyCell text={l.telefone} />
                       </div>
                     </motion.div>
@@ -944,8 +958,8 @@ export default function DashboardPage() {
                     </button>
                   ))}
                   {stats.recorrenciasVencendo.map(r => (
-                    <button type="button" key={r.id} className="dash-alert" onClick={() => { goTo('recorrencia'); openModal('recorrencia', r.id); }}>
-                      <span>Recorrência vencendo</span><strong>{r.cliente}</strong><small>Vence {fmtDate(fmtDateISO(r.proximoVencimento))}</small>
+                    <button type="button" key={r.id} className="dash-alert" title="Registrar o pagamento desta cobrança" onClick={() => { goTo('recorrencia'); openModal('pagarRecorrencia', r.id, { competencia: fmtDateISO(r.proximoVencimento).slice(0, 7) }); }}>
+                      <span>{r.proximoVencimento < new Date(new Date().setHours(0, 0, 0, 0)) ? 'Recorrência atrasada' : 'Recorrência vencendo'}</span><strong>{r.cliente}</strong><small>Vence {fmtDate(fmtDateISO(r.proximoVencimento))}</small>
                     </button>
                   ))}
                 </MotionSequence>
@@ -1000,10 +1014,10 @@ export default function DashboardPage() {
                     deadline = taskTime ? new Date(`${taskDate}T${taskTime}`) : new Date(`${taskDate}T23:59:59`);
                   }
                   const isOverdue = deadline && now > deadline && !r.concluido;
-                  const todayStr = now.toISOString().split('T')[0];
+                  const todayStr = getLocalDateISO(now);
                   const tomorrow = new Date(now);
                   tomorrow.setDate(tomorrow.getDate() + 1);
-                  const tomorrowStr = tomorrow.toISOString().split('T')[0];
+                  const tomorrowStr = getLocalDateISO(tomorrow);
                   const isSoon = !isOverdue && !r.concluido && (taskDate === todayStr || taskDate === tomorrowStr);
                   const deadlineColor = isOverdue ? 'var(--red)' : isSoon ? 'var(--amber)' : 'var(--text3)';
 

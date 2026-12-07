@@ -6,7 +6,7 @@ export const fmtDate = (d) => { if (!d) return '-'; const [y, m, dd] = d.split('
 export const g = (id) => document.getElementById(id)?.value?.trim() || '';
 export const fmtDateISO = (d = new Date()) => {
   const dt = typeof d === 'string' ? new Date(d + 'T12:00:00') : new Date(d);
-  return dt.toISOString().split('T')[0];
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 };
 export const getCurrentMonthKey = (now = new Date()) => {
   return `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`;
@@ -198,129 +198,9 @@ export const buildMonthlyDate = (day, date = new Date()) => `${date.getFullYear(
 // Civil date defaults only. Keep timestamp serialization and competence rules separate.
 export const getLocalDateISO = (date = new Date()) => buildMonthlyDate(date.getDate(), date);
 
-export function getRecorrenciaHistoryMonth(record) {
-  const start = record?.dataInicio;
-  if (typeof start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(start)) {
-    const date = new Date(start + 'T12:00:00');
-    if (Number.isFinite(date.getTime()) && getLocalDateISO(date) === start) return start.slice(0, 7);
-  }
-  // Creation is persisted as serverTimestamp and held locally as ISO.
-  const created = record?.criadoEm;
-  let date = null;
-  if (created instanceof Date) date = created;
-  else if (typeof created === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(created)) date = new Date(created);
-  else if (created && Number.isFinite(created.seconds)) date = new Date(created.seconds * 1000);
-  if (!date || !Number.isFinite(date.getTime())) return null;
-  const parts = new Intl.DateTimeFormat('en', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).formatToParts(date);
-  return `${parts.find(p => p.type === 'year').value}-${parts.find(p => p.type === 'month').value}`;
-}
-
-export function isRecorrenciaEligibleInCompetencia(r, competenciaKey) {
-  if (!r || !competenciaKey) return false;
-  if (r.status && r.status !== 'Ativo') return false;
-  const per = r.periodicidade || 'Mensal';
-  if (per === 'Anual' || per === 'Semestral') {
-    const renMonth = (r.renovacao || '').slice(0, 7);
-    if (!renMonth) return true;
-    return renMonth === competenciaKey;
-  }
-  return true;
-}
-
-export function isRecorrenciaPaidInCompetencia(r, competenciaKey, negocioList) {
-  if (!r || !competenciaKey) return false;
-  const list = negocioList || [];
-  return list.some(n => {
-    if (n.tipo && n.tipo !== 'Receita') return false;
-    const comp = n.competencia || n.referenciaMes || '';
-    if (n.recorrenciaId === r.id) {
-      if (comp) return comp === competenciaKey;
-      return String(n.data || '').startsWith(competenciaKey);
-    }
-    // Fallback para receitas antigas sem recorrenciaId
-    if (!n.recorrenciaId && String(n.data || '').startsWith(competenciaKey)) {
-      const isRecRevenue = n.origemAutomatica === 'recorrencia' || n.categoria === 'Receita Recorrente';
-      if (!isRecRevenue) return false;
-      if (r.clienteId && n.clienteId && r.clienteId === n.clienteId) return true;
-      if (r.cliente && (n.entidade || '').trim().toLowerCase() === r.cliente.trim().toLowerCase()) return true;
-    }
-    return false;
-  });
-}
-
-export function getRecorrenciaVencimento(r, negocioList) {
-  const today = new Date();
-  if (r.status !== 'Ativo') return null;
-  
-  if ((r.periodicidade === 'Anual' || r.periodicidade === 'Semestral') && r.renovacao) {
-    const renDate = new Date(r.renovacao + 'T12:00:00');
-    const renMonthKey = `${renDate.getFullYear()}-${String(renDate.getMonth() + 1).padStart(2, '0')}`;
-    const isPaid = isRecorrenciaPaidInCompetencia(r, renMonthKey, negocioList);
-    if (isPaid) {
-      const nextDate = new Date(renDate);
-      if (r.periodicidade === 'Semestral') {
-        nextDate.setMonth(nextDate.getMonth() + 6);
-      } else {
-        nextDate.setFullYear(nextDate.getFullYear() + 1);
-      }
-      return nextDate;
-    }
-    return renDate;
-  }
-  
-  if (r.periodicidade === 'Mensal' && r.vencimento) {
-    const day = parseInt(r.vencimento, 10) || 1;
-    const paidMonths = (negocioList || [])
-      .filter(n => n.recorrenciaId === r.id && (n.competencia || n.referenciaMes))
-      .map(n => n.competencia || n.referenciaMes);
-
-    let checkDate;
-    if (r.dataInicio) {
-      checkDate = new Date(r.dataInicio + 'T12:00:00');
-    } else if (r.criadoEm) {
-      const ts = typeof r.criadoEm === 'string'
-        ? new Date(r.criadoEm)
-        : (r.criadoEm.seconds ? new Date(r.criadoEm.seconds * 1000) : new Date());
-      checkDate = ts;
-    } else {
-      const payments = (negocioList || []).filter(n => n.recorrenciaId === r.id && (n.competencia || n.referenciaMes));
-      if (payments.length > 0) {
-        payments.sort((a, b) => (a.competencia || a.referenciaMes).localeCompare(b.competencia || b.referenciaMes));
-        checkDate = new Date((payments[0].competencia || payments[0].referenciaMes) + '-01T12:00:00');
-      } else {
-        checkDate = new Date(today.getFullYear(), today.getMonth(), 1);
-      }
-    }
-    
-    // Safety clamp: never go back further than 2 months ago unless dataInicio is explicitly set
-    const maxBackLimit = new Date(today.getFullYear(), today.getMonth() - 2, 1);
-    if (checkDate < maxBackLimit && !r.dataInicio) {
-      checkDate = maxBackLimit;
-    }
-
-    const endYear = today.getFullYear();
-    const endMonth = today.getMonth();
-    
-    let year = checkDate.getFullYear();
-    let month = checkDate.getMonth();
-    
-    while (year < endYear || (year === endYear && month <= endMonth)) {
-      const monthStr = String(month + 1).padStart(2, '0');
-      const monthKey = `${year}-${monthStr}`;
-      
-      if (!paidMonths.includes(monthKey) && !isRecorrenciaPaidInCompetencia(r, monthKey, negocioList)) {
-        return new Date(year, month, day);
-      }
-      
-      month++;
-      if (month > 11) {
-        month = 0;
-        year++;
-      }
-    }
-    
-    return new Date(year, month, day);
-  }
-  
-  return null;
-}
+// Regras de recorrência e finanças vivem em utils/financeUtils (puras e testáveis).
+export {
+  getRecorrenciaHistoryMonth, isRecorrenciaEligibleInCompetencia, isRecorrenciaDueInCompetencia,
+  isRecorrenciaPaidInCompetencia, findRecorrenciaPagamentos, getRecorrenciaVencimento, isRecorrenciaVencendo,
+  addMonthsClamped, periodMonths, nextRenovacaoAfterPayment, isLancamentoPago, localISO,
+} from '../utils/financeUtils';

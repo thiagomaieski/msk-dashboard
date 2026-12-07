@@ -2,6 +2,7 @@ import { useEffect, useState, Component } from 'react';
 import { useDash } from './store/useStore';
 import { initRouteSync } from './utils/routes';
 import { FEATURES } from './config/features';
+import { isPageOn } from './config/modules';
 
 import OverlayPresence from './components/ui/OverlayPresence';
 import { MotionConfig } from 'framer-motion';
@@ -92,6 +93,13 @@ function AppInner() {
   const activeProjectView = useDash(s => s.activeProjectView);
   const checkNotifications = useDash(s => s.checkNotifications);
   const sidebarCollapsed = useDash(s => s.sidebarCollapsed);
+  const modules = useDash(s => s.configData?.modules);
+  const pageOn = isPageOn(modules, activePage);
+
+  // Módulo desligado em Configurações: a página (link antigo, favorito) volta para o Dashboard.
+  useEffect(() => {
+    if (appReady && !pageOn) useDash.getState().goTo('dashboard');
+  }, [appReady, pageOn]);
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1025px)');

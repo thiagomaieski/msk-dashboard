@@ -7,6 +7,7 @@ import { Badge } from '../components/shared';
 import { useDialogFocus } from '../components/ui/useDialogFocus';
 import { FEATURES } from '../config/features';
 import './ProjectView.css';
+import { normalizeProjetoPagamento, isLancamentoPago, localISO } from '../utils/financeUtils';
 
 export default function ProjectView({ activeProjectView }) {
   const data = useDash(s => s.data);
@@ -118,11 +119,11 @@ function PVDetalhes({ p, cliente, onEdit, onClose, updateField }) {
   const data = useDash(s => s.data);
   const recsProjeto = data.negocio.filter(n => n.tipo === 'Receita' && n.projetoId === p.id);
   const sc = { 'Em andamento': 'var(--blue)', 'Aguardando cliente': 'var(--amber)', 'Aguardando Aprovação': 'var(--purple)', 'Concluído': 'var(--green)', 'Pausado': 'var(--text3)', 'Cancelado': 'var(--red)' }[p.status] || 'var(--text3)';
-  const pc = { 'Pago': 'var(--green)', 'Parcial (50%)': 'var(--amber)', 'Pendente': 'var(--amber)' }[p.pagamento] || 'var(--text3)';
+  const pc = { 'Pago': 'var(--green)', 'Parcial (50%)': 'var(--amber)', 'Pendente': 'var(--amber)' }[normalizeProjetoPagamento(p.pagamento)] || 'var(--text3)';
 
   const tipoLabel = p.tipo || p.tipoProjeto || 'Não informado';
   const origemLabel = p.origem || 'Não informado';
-  const fechadoEmStr = p.fechadoEm || (typeof p.criadoEm === 'string' && p.criadoEm.includes('-') ? p.criadoEm.split('T')[0] : (p.criadoEm?.seconds ? new Date(p.criadoEm.seconds * 1000).toISOString().split('T')[0] : ''));
+  const fechadoEmStr = p.fechadoEm || (typeof p.criadoEm === 'string' && p.criadoEm.includes('-') ? p.criadoEm.split('T')[0] : (p.criadoEm?.seconds ? localISO(new Date(p.criadoEm.seconds * 1000)) : ''));
   const siteHref = p.siteUrl ? (/^https?:\/\//i.test(p.siteUrl) ? p.siteUrl : `https://${p.siteUrl}`) : '';
   const siteClean = p.siteUrl ? p.siteUrl.replace(/^https?:\/\//i, '').replace(/\/$/, '') : '';
 
@@ -131,9 +132,14 @@ function PVDetalhes({ p, cliente, onEdit, onClose, updateField }) {
   const isAtrasado = tsPrazo && tsPrazo < now.getTime() && !['Concluído', 'Cancelado', 'Aguardando Aprovação'].includes(p.status);
   const diasAtraso = isAtrasado ? Math.ceil((now.getTime() - tsPrazo) / (1000 * 3600 * 24)) : 0;
 
-  const totalVinculado = recsProjeto.reduce((a, b) => a + (b.valor || 0), 0);
+  const totalVinculado = recsProjeto.reduce((a, b) => a + (Number(b.valor) || 0), 0);
+  // O progresso conta só o que foi confirmado como recebido; o resto lançado aparece como "a receber".
+  const totalRecebido = recsProjeto.filter(r => isLancamentoPago(r)).reduce((a, b) => a + (Number(b.valor) || 0), 0);
+  const totalAReceber = totalVinculado - totalRecebido;
   const valorProjetoNum = Number(p.valor) || 0;
-  const pctFinanceiro = valorProjetoNum > 0 ? Math.min(100, Math.round((totalVinculado / valorProjetoNum) * 100)) : 0;
+  const semLancamento = Math.max(0, valorProjetoNum - totalVinculado);
+  const pctFinanceiro = valorProjetoNum > 0 ? Math.min(100, Math.round((totalRecebido / valorProjetoNum) * 100)) : 0;
+  const pctLancado = valorProjetoNum > 0 ? Math.min(100, Math.round((totalVinculado / valorProjetoNum) * 100)) : 0;
 
   const ts = p.tarefas || [];
   const feito = ts.filter(t => t.col === 'feito').length;
@@ -168,7 +174,7 @@ function PVDetalhes({ p, cliente, onEdit, onClose, updateField }) {
               </span>
               <span className="pv-pill" style={{ color: pc }}>
                 <span className="pv-pill-dot" />
-                {p.pagamento || '—'}
+                {normalizeProjetoPagamento(p.pagamento)}
               </span>
               {isAtrasado && (
                 <span className="pv-pill pv-pill-overdue" title={`Prazo vencido em ${fmtDate(p.prazo)}`}>
@@ -293,14 +299,22 @@ function PVDetalhes({ p, cliente, onEdit, onClose, updateField }) {
       <div className="pv-progress-grid" aria-label="Indicadores de progresso">
         <div className="pv-progress-card">
           <div className="pv-progress-head">
-            <span className="pv-progress-title">Recebimento vinculado ao projeto</span>
+            <span className="pv-progress-title">Recebido do projeto</span>
             <span className="pv-progress-pct">
-              {fmtBRL(totalVinculado)} / {fmtBRL(p.valor)} ({pctFinanceiro}%)
+              {fmtBRL(totalRecebido)} / {fmtBRL(p.valor)} ({pctFinanceiro}%)
             </span>
           </div>
-          <div className="pv-progress-track">
-            <div className="pv-progress-fill" style={{ width: `${pctFinanceiro}%` }} />
+          <div className="pv-progress-track" style={{ position: 'relative' }}>
+            <div className="pv-progress-fill" style={{ position: 'absolute', inset: 0, width: `${pctLancado}%`, opacity: 0.3 }} />
+            <div className="pv-progress-fill" style={{ position: 'relative', width: `${pctFinanceiro}%` }} />
           </div>
+          {(totalAReceber > 0 || semLancamento > 0) && (
+            <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 6 }}>
+              {totalAReceber > 0 && <>{fmtBRL(totalAReceber)} lançado e a receber</>}
+              {totalAReceber > 0 && semLancamento > 0 && ' · '}
+              {semLancamento > 0 && <>{fmtBRL(semLancamento)} ainda sem receita lançada</>}
+            </div>
+          )}
         </div>
 
         {FEATURES.PROJECT_TASKS && totalTarefas > 0 && (
@@ -335,7 +349,10 @@ function PVDetalhes({ p, cliente, onEdit, onClose, updateField }) {
                     <span className="pv-revenue-desc">{r.descricao || 'Receita'}</span>
                     <span className="pv-revenue-date">{fmtDate(r.data)}</span>
                   </div>
-                  <span className="pv-revenue-val">{fmtBRL(r.valor)}</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <Badge variant={isLancamentoPago(r) ? 'success' : 'warning'} size="sm">{isLancamentoPago(r) ? 'Recebido' : 'A receber'}</Badge>
+                    <span className="pv-revenue-val">{fmtBRL(r.valor)}</span>
+                  </span>
                 </div>
               ))}
               <div className="pv-revenue-total">

@@ -29,7 +29,10 @@ export default function LembretesCalendar({ view }) {
     .sort((a, b) => a.day.localeCompare(b.day) || (a.item.horario || '99:99').localeCompare(b.item.horario || '99:99'));
   const period = dated.filter(({ day }) => day >= startKey && day <= endKey);
   const activeDay = selected >= startKey && selected <= endKey ? selected : '';
-  const visible = activeDay ? period.filter(({ day }) => day === activeDay) : period;
+  // Pendências atrasadas de períodos anteriores aparecem no topo quando a visão inclui hoje.
+  const showsToday = todayKey >= startKey && todayKey <= endKey;
+  const overdue = !activeDay && showsToday ? dated.filter(({ item, day }) => !item.concluido && day < startKey) : [];
+  const visible = activeDay ? period.filter(({ day }) => day === activeDay) : [...overdue, ...period];
   const timeNow = today.toTimeString().slice(0, 5);
   const upcoming = dated.filter(({ item, day }) => !item.concluido &&
     (day > todayKey || (day === todayKey && (!item.horario || item.horario >= timeNow))));
@@ -77,7 +80,7 @@ export default function LembretesCalendar({ view }) {
               onChange={() => toggleLembrete(item.id, item.concluido)} />
             <div className="dash-agenda-task">
               <button type="button" className={item.concluido ? 'done' : ''} onClick={() => openModal('lembrete', item.id)}>{item.titulo}</button>
-              <small>{[fmtDate(day), item.horario, item.categoria, item.prioridade].filter(Boolean).join(' · ')}</small>
+              <small>{!item.concluido && day < todayKey && <strong style={{ color: 'var(--red)', fontWeight: 600 }}>Atrasado · </strong>}{[fmtDate(day), item.horario, item.categoria, item.prioridade].filter(Boolean).join(' · ')}</small>
             </div>
             {item.descricao && <button type="button" onClick={() => openModal('verNota', item.id)}>Nota</button>}
             <button type="button" aria-label={`Editar ${item.titulo}`} onClick={() => openModal('lembrete', item.id)}><Icon name="edit" size={14} /></button>

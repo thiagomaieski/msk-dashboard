@@ -3471,7 +3471,9 @@ input:checked+.switch-slider:before {
   position: fixed;
   bottom: 24px;
   left: 50%;
-  transform: translateX(-50%) translateY(100px);
+  /* Escondida de verdade: fora da tela, invisível e fora da ordem do Tab. */
+  transform: translateX(-50%) translateY(calc(100% + 48px));
+  visibility: hidden;
   background: var(--bg2);
   border: 1px solid var(--border2);
   border-radius: var(--radius-lg);
@@ -3482,12 +3484,14 @@ input:checked+.switch-slider:before {
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
   z-index: 9999;
   backdrop-filter: blur(12px);
-  transition: transform .4s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform .4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear .4s;
   min-width: 400px;
 }
 
 .save-bar.active {
   transform: translateX(-50%) translateY(0);
+  visibility: visible;
+  transition: transform .4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s;
 }
 
 .save-bar-text {
@@ -5066,7 +5070,7 @@ body.light .status-badge-mini {
     bottom: 76px; /* above mobile nav */
     left: 12px;
     right: 12px;
-    transform: translateY(200px);
+    transform: translateY(calc(100% + 100px));
     min-width: unset;
     width: auto;
     flex-wrap: wrap;
@@ -9074,3 +9078,21 @@ input[type="search"]:focus-visible {
 
 .table-actions-trigger { width: 32px; height: 32px; border-radius: 50%; background: var(--surface-control); border: 1px solid var(--border); color: var(--text2); cursor: pointer; letter-spacing: 2px; }
 .table-actions-trigger:hover, .table-actions-trigger[aria-expanded=true] { background: var(--surface-hover); border-color: var(--border-strong); color: var(--text); }
+
+/* Toast com ação (Desfazer, Ver, Registrar pagamento…) */
+.toast-action {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border: 1px solid var(--border2);
+  border-radius: 999px;
+  background: var(--surface-control, var(--bg3));
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.toast-action:hover { background: var(--surface-hover, var(--bg4)); }
+.toast-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

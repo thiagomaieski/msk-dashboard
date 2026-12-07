@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useDash } from '../../store/useStore';
 import { NumberStepper } from '../shared';
+import CustomSelect from '../CustomSelect';
 import { navToConfigTab } from './shared';
 
 export default function DespesaFixaForm({ item }) {
@@ -26,6 +27,7 @@ export default function DespesaFixaForm({ item }) {
     categoria: item?.categoria || extra?.categoria || (initialContexto === 'negocio' ? catsNegocio[0] : catsPessoal[0]) || '',
     cartao: item?.cartao || false,
     valorReajustaEm: item?.valorReajustaEm || extra?.valorReajustaEm || '',
+    ativo: item?.ativo !== false,
   });
 
   const activeCats = f.contexto === 'negocio' ? catsNegocio : catsPessoal;
@@ -83,9 +85,9 @@ export default function DespesaFixaForm({ item }) {
 
       <div className="form-group">
         <label className="form-label">Categoria ({f.contexto === 'negocio' ? 'Negócio' : 'Pessoal'})</label>
-        <select className="form-select" value={f.categoria} onChange={u('categoria')}>
-          {activeCats.map(c => <option key={c}>{c}</option>)}
-        </select>
+        <CustomSelect variant="form" ariaLabel="Categoria" value={f.categoria} onChange={u('categoria')}>
+          {[...new Set([...activeCats, f.categoria].filter(Boolean))].map(c => <option key={c}>{c}</option>)}
+        </CustomSelect>
         <div
           style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, transition: 'color 0.2s' }}
           onMouseEnter={e => e.currentTarget.style.color = 'var(--accent)'}
@@ -123,6 +125,11 @@ export default function DespesaFixaForm({ item }) {
         </label>
       </div>
 
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', background: 'var(--surface-control)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: 13, cursor: 'pointer' }}>
+        <input type="checkbox" checked={f.ativo} onChange={e => setF(p => ({ ...p, ativo: e.target.checked }))} />
+        <span>Lançar todo mês <span style={{ color: 'var(--text3)', fontSize: 11 }}>(desmarque para pausar sem perder o cadastro)</span></span>
+      </label>
+
       <div className="form-actions">
         <button className="btn btn-secondary" onClick={closeModal}>Cancelar</button>
         <button
@@ -135,6 +142,7 @@ export default function DespesaFixaForm({ item }) {
               valor: parseFloat(f.valor) || 0,
               dia: f.dia,
               cartao: f.cartao,
+              ativo: f.ativo,
               ultimoLancamento: item?.ultimoLancamento || '',
               valorReajustaEm: isDas ? (String(f.valorReajustaEm || currYearStr)) : (f.valorReajustaEm || ''),
             });

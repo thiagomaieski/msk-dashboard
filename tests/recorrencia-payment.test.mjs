@@ -49,7 +49,7 @@ async function fixture({ revenues = [], records = [rec], persist, timestamp = ()
     getDoc: unexpected, query: unexpected, orderBy: unexpected,
   });
   const utils = new SourceTextModule(utilsSource, { initializeImportMeta: meta => { meta.env = {}; } });
-  await utils.link(() => firebase);
+  const fu = new SourceTextModule(await readFile(new URL('../src/utils/financeUtils.js', import.meta.url), 'utf8')); await fu.link(() => { throw Error('financeUtils has no imports'); }); await fu.evaluate(); await utils.link(n => n === '../utils/financeUtils' ? fu : firebase);
   await utils.evaluate();
   const finance = new SourceTextModule(financeSource);
   await finance.link(name => {
@@ -193,7 +193,7 @@ test('pending payment creates exactly one canonical revenue; consecutive call is
   assert.equal(f.closes, 1);
   assert.equal(f.writes[0].path, 'users/fixture-only/negocio');
   assert.deepEqual(JSON.parse(JSON.stringify(f.writes[0].payload)), {
-    tipo: 'Receita', descricao: 'Support', valor: 100, valorLiquido: 95, taxaGateway: '5.00',
+    tipo: 'Receita', descricao: 'Support', valor: 100, valorLiquido: 95, taxaGateway: 5, pago: true,
     data: '2026-11-11', categoria: 'Receita Recorrente', entidade: rec.cliente, clienteId: rec.clienteId,
     nf: 'pendente', formaPagamento: 'PIX', observacoes: '', origemAutomatica: 'recorrencia',
     recorrenciaId: rec.id, competencia: '2026-11', referenciaMes: '2026-11',

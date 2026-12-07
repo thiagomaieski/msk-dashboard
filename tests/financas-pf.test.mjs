@@ -1,11 +1,8 @@
 ﻿import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-const source = await readFile(new URL('../src/pages/FinancasPage.jsx', import.meta.url), 'utf8');
-const body = source.split('export function FinancasPessoaisPage() {')[1].split('\n  return (')[0];
-const evaluate = new Function('useDash','useMemo','useState','Date','CURRENT_YEAR','MESES',body+'\nreturn {filtered,receitas,despesas,rec,desp,saldo,cartao,totalInvestido};');
-class FixtureDate extends Date { constructor(...args) { super(...(args.length ? args : ['2026-11-13T12:00:00-03:00'])); } }
-function metrics(pessoal, overrides={}) { let index=0; const state={data:{pessoal},configData:{}}; return evaluate(s=>s(state),f=>f(),initial=>[Object.hasOwn(overrides,index)?overrides[index++]: (index++,initial),()=>{}],FixtureDate,2026,[]); }
+const { computePFMetrics } = await import('../src/utils/financeUtils.js');
+function metrics(pessoal, overrides={}) { return computePFMetrics(pessoal, { ano: '2026', mes: '10', tipoDesp: overrides[6] || '', today: '2026-11-13' }); }
 const row=(id,tipo,valor,data='2026-11-01',extra={})=>({id,tipo,valor,data,...extra});
 test('PF excludes investments from consumption and deducts them once from balance',()=>{
  const m=metrics([row('r','Receita',1000),row('d','Despesa',200),row('i','Despesa',300,undefined,{investimento:true})]);

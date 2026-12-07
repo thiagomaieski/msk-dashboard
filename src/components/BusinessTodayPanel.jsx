@@ -3,16 +3,19 @@ import CountUp from './ui/CountUp';
 import Icon from './ui/Icon';
 import { fmtBRL } from '../store/useStore';
 import { getHrefForPage } from '../utils/routes';
+import { useDash } from '../store/useStore';
+import { isPageOn } from '../config/modules';
 
 function quantity(n, singular, plural) {
   return `${n} ${n === 1 ? singular : plural}`;
 }
 
-function ModuleLink({ page, goTo, className, children }) {
+function ModuleLink({ page, goTo, className, children, intent }) {
   return (
     <a className={className} href={getHrefForPage(page)} onClick={event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
+      if (intent) useDash.getState().setNavIntent(intent);
       goTo(page);
     }}>
       {children}
@@ -21,6 +24,7 @@ function ModuleLink({ page, goTo, className, children }) {
 }
 
 export default function BusinessTodayPanel({ stats, month, goTo }) {
+  const modules = useDash(s => s.configData?.modules);
   const remainingLeads = Math.max(0, stats.metaAbordagens - stats.abordagensHoje);
   const pendingClosing = stats.nfsPendentes + stats.mensalidadesPendentes;
   const forecastReached = stats.faltaFecharMes <= 0;
@@ -28,11 +32,16 @@ export default function BusinessTodayPanel({ stats, month, goTo }) {
   const rows = [
     {
       page: 'leads', icon: 'target', label: 'Abordagens de hoje',
-      detail: remainingLeads === 1 ? 'Falta 1 para a meta' : remainingLeads ? `Faltam ${remainingLeads} para a meta` : 'Meta diária atingida',
+      detail: [
+        remainingLeads === 1 ? 'Falta 1 para a meta' : remainingLeads ? `Faltam ${remainingLeads} para a meta` : 'Meta diária atingida',
+        stats.retornosPendentes > 0 && quantity(stats.retornosPendentes, 'retorno pendente', 'retornos pendentes'),
+      ].filter(Boolean).join(' · '),
+      // Com retornos vencidos, o atalho abre a lista de Leads já filtrada por eles.
+      intent: stats.retornosPendentes > 0 ? { page: 'leads', filters: { quickFilter: 'retornos' } } : undefined,
       status: `${stats.abordagensHoje} de ${stats.metaAbordagens}`, tone: remainingLeads ? 'neutral' : 'success',
     },
     {
-      page: 'recorrencia', icon: 'repeat', label: 'Fechamento do mês',
+      page: 'recorrencia', icon: 'repeat', label: 'Recorrências do mês',
       detail: pendingClosing
         ? [stats.nfsPendentes && quantity(stats.nfsPendentes, 'nota a emitir', 'notas a emitir'),
           stats.mensalidadesPendentes && quantity(stats.mensalidadesPendentes, 'mensalidade a receber', 'mensalidades a receber')].filter(Boolean).join(' · ')
@@ -74,8 +83,8 @@ export default function BusinessTodayPanel({ stats, month, goTo }) {
         </span>
       </ModuleLink>
       <MotionSequence className="business-routines">
-        {rows.map(row => (
-          <ModuleLink key={row.page} page={row.page} goTo={goTo} className="dashboard-operation business-routine">
+        {rows.filter(row => isPageOn(modules, row.page)).map(row => (
+          <ModuleLink key={row.page} page={row.page} goTo={goTo} intent={row.intent} className="dashboard-operation business-routine">
             <span className="business-routine-icon"><Icon name={row.icon} size={17} /></span>
             <span className="business-routine-copy"><strong>{row.label}</strong><small>{row.detail}</small></span>
             <span className={`business-status business-status-${row.tone}`}>{row.status}</span>

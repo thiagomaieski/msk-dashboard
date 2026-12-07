@@ -24,7 +24,7 @@ async function fixture() {
     query: unexpected, orderBy: unexpected, writeBatch: unexpected,
   });
   const utils = new SourceTextModule(await read('src/store/storeUtils.js'), { initializeImportMeta: m => { m.env = {}; } });
-  await utils.link(() => firebase); await utils.evaluate();
+  const fu = new SourceTextModule(await readFile(new URL('../src/utils/financeUtils.js', import.meta.url), 'utf8')); await fu.link(() => { throw Error('financeUtils has no imports'); }); await fu.evaluate(); await utils.link(n => n === '../utils/financeUtils' ? fu : firebase); await utils.evaluate();
   const ui = new SourceTextModule('const localStorage = {getItem: () => null};\n' + await read('src/store/slices/createUISlice.js'));
   const imports = { '../../firebase': firebase, '../storeUtils': utils,
     '../../utils/syncAlerts': synthetic({ syncAlertsWithHostinger: unexpected }),
@@ -76,8 +76,12 @@ test('MRR uses reliable dates with alphanumeric Firestore IDs and explicit undat
   for (const r of [{id:'aZ9xyz'},{id:'1760000000000'},{dataInicio:'2026-02-30'},{criadoEm:'invalid'},{criadoEm:{seconds:NaN}}]) assert.equal(month(r), null);
   const source = await read('src/pages/DashboardPage.jsx');
   const expression = source.match(/const mrrMes = (.*);/)[1];
-  const calculate = new Function('recorrencia','getRecorrenciaHistoryMonth','m','y','return '+expression);
-  assert.equal(calculate([{id:'alpha',valor:100,dataInicio:'2026-11-01'},{id:'beta',valor:200,criadoEm:'2026-11-02T12:00:00Z'},{id:'unknown',valor:999}],month,10,2026),300);
+  const { recorrenciaMRR } = await import('../src/utils/financeUtils.js');
+  const calculate = new Function('recorrencia','getRecorrenciaHistoryMonth','recorrenciaMRR','m','y','return '+expression);
+  const recs = [{id:'alpha',valor:100,dataInicio:'2026-11-01'},{id:'beta',valor:200,criadoEm:'2026-11-02T12:00:00Z'},{id:'unknown',valor:999},{id:'annual',valor:1200,periodicidade:'Anual',dataInicio:'2026-10-05'},{id:'later',valor:50,dataInicio:'2026-12-01'}];
+  // MRR acumulado dos contratos já iniciados no mês (anual ÷ 12); sem data fica fora (contado à parte).
+  assert.equal(calculate(recs,month,recorrenciaMRR,10,2026),400);
+  assert.equal(calculate(recs,month,recorrenciaMRR,9,2026),100);
 });
 
 test('investment edit loads selected record, updates original once and resets ID for new entry', async () => {
@@ -112,5 +116,5 @@ test('Brazil UTC-3 civil date remains on prior day near UTC midnight and preserv
     assert.ok(!source.includes("toISOString().split('T')[0]"));
   }
   const support = await read('src/components/modals/SupportForms.jsx');
-  assert.ok(support.includes("editingId?.pagarCompetencia || new Date().toISOString().substring(0, 7)"));
+  assert.ok(support.includes("editingId?.pagarCompetencia || getLocalDateISO().slice(0, 7)"));
 });

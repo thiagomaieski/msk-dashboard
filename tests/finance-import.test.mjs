@@ -104,7 +104,7 @@ async function modalFixture({persist=async()=>{}}={}) {
   const source=await readFile(new URL('../src/components/ImportFinancasModal.jsx',import.meta.url),'utf8');
   const code=(await transformWithOxc(source,'ImportFinancasModal.jsx',{jsx:{runtime:'automatic'}})).code;
   const mod=new SourceTextModule(`class FileReader { readAsArrayBuffer(file) { this.onload({target:{result:file.bytes}}); } }\n`+code);
-  const imports={'react':synthetic(hooks),'react/jsx-runtime':synthetic(jsxRuntime),'xlsx':synthetic(XLSX),'../utils/financeImport':synthetic(parsing),'../store/useStore':synthetic({useDash:()=>store,fmtBRL:String,fmtDate:String})};
+  const imports={'react':synthetic(hooks),'react/jsx-runtime':synthetic(jsxRuntime),'xlsx':synthetic(XLSX),'../utils/financeImport':synthetic(parsing),'../store/useStore':synthetic({useDash:sel=>sel({...store,data:{negocio:[],pessoal:[]}}),fmtBRL:String,fmtDate:String}),'../utils/financeUtils':synthetic({...await import('../src/utils/financeUtils.js')})};
   await mod.link(name=>{if(!imports[name])throw Error(name);return imports[name];});await mod.evaluate();
   const render=()=>{cursor=0;return mod.namespace.default({type:'negocio'});};
   function find(tree,predicate){if(!tree||typeof tree!=='object')return;if(predicate(tree))return tree;for(const child of [tree.props?.children].flat(Infinity)){const found=find(child,predicate);if(found)return found;}}

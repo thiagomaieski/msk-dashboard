@@ -69,8 +69,7 @@
 .modal-finance-pj .modal-header { padding: 18px 24px; }
 .modal-finance-pj .modal-body { padding: 20px 24px; }
 .finance-pj-form { min-width: 0; }
-.finance-pj-form-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
-.finance-pj-form-fields > div:nth-child(2), .finance-pj-form-fields > div:nth-child(4), .finance-pj-form-fields > div:has(> .form-group), .finance-pj-form-fields > div:last-child { grid-column: 1 / -1; }
+.finance-pj-form-fields { display: flex; flex-direction: column; gap: 16px; }
 .finance-pj-form .form-group { min-width: 0; margin-bottom: 0; }
 .finance-pj-form .form-label { display: block; margin-bottom: 6px; font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--text2); }
 .finance-pj-form .form-input, .finance-pj-form .form-select { border-radius: var(--radius-control); min-height: var(--field-height); }

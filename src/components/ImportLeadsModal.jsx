@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import { useDash } from '../store/useStore';
 import { normalizeImportedStatus } from '../store/storeUtils';
-import { LEAD_STATUSES } from '../utils/crmAnalyticsUtils';
+import { LEAD_STATUSES, phoneKey } from '../utils/crmAnalyticsUtils';
 import { cleanMojibake } from '../utils/textUtils';
 
 export default function ImportLeadsModal() {
@@ -211,10 +211,31 @@ export default function ImportLeadsModal() {
   const processedPreview = useMemo(() => dataRows.slice(0, 10).map(normalizeRow), [dataRows, mapping, defaultNicho, defaultStatus, defaultCidade, lote, headers]);
   const validRows = useMemo(() => dataRows.map(normalizeRow).filter(it => it.nome), [dataRows, mapping, defaultNicho, defaultStatus, defaultCidade, lote, headers]);
 
+  // Duplicados por telefone (sem máscara/DDI): já na base ou repetidos no arquivo.
+  const [skipDuplicates, setSkipDuplicates] = useState(true);
+  const { uniqueRows, dupInBase, dupInFile } = useMemo(() => {
+    const known = new Set((data?.leads || []).map(l => phoneKey(l.telefone)).filter(Boolean));
+    const seen = new Set();
+    let inBase = 0;
+    let inFile = 0;
+    const unique = validRows.filter(row => {
+      const key = phoneKey(row.telefone);
+      if (!key) return true;
+      if (known.has(key)) { inBase++; return false; }
+      if (seen.has(key)) { inFile++; return false; }
+      seen.add(key);
+      return true;
+    });
+    return { uniqueRows: unique, dupInBase: inBase, dupInFile: inFile };
+  }, [validRows, data?.leads]);
+  const duplicateCount = dupInBase + dupInFile;
+  const rowsToImport = skipDuplicates ? uniqueRows : validRows;
+
   const processImport = async () => {
     if (!mapping.nome) return toast('Mapeie pelo menos o campo Nome / Empresa', 'error');
+    if (!rowsToImport.length) return toast('Nenhum lead novo para importar.', 'error');
     setIsImporting(true);
-    await bulkAddLeads(validRows);
+    await bulkAddLeads(rowsToImport);
     setIsImporting(false);
     closeModal();
   };
@@ -416,11 +437,21 @@ export default function ImportLeadsModal() {
               </table>
             </div>
 
+            {duplicateCount > 0 && (
+              <label style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 8, background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.4)', fontSize: 12, cursor: 'pointer' }}>
+                <input type="checkbox" checked={skipDuplicates} onChange={e => setSkipDuplicates(e.target.checked)} />
+                <span>
+                  Ignorar {duplicateCount} lead(s) com telefone repetido
+                  {' '}({[dupInBase && `${dupInBase} já na base`, dupInFile && `${dupInFile} repetido(s) no arquivo`].filter(Boolean).join(', ')})
+                </span>
+              </label>
+            )}
+
             <div className="form-actions" style={{ marginTop: 24, padding: 0 }}>
               <button className="btn btn-secondary" onClick={() => setStep(1)} style={{ padding: '12px 24px' }}>Mudar Arquivo</button>
               <div style={{ flex: 1 }} />
-              <button className="btn btn-lg btn-primary" onClick={processImport} disabled={isImporting || !validRows.length} style={{ padding: '12px 40px' }}>
-                {isImporting ? 'Importando...' : `Importar ${validRows.length} Lead(s)`}
+              <button className="btn btn-lg btn-primary" onClick={processImport} disabled={isImporting || !rowsToImport.length} style={{ padding: '12px 40px' }}>
+                {isImporting ? 'Importando...' : `Importar ${rowsToImport.length} Lead(s)`}
               </button>
             </div>
           </div>

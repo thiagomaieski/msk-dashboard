@@ -8,17 +8,19 @@ import HeaderMetric from '../components/ui/HeaderMetric';
 import { Badge } from '../components/ui/Badge';
 import { useState, useMemo } from 'react';
 import { useDash, fmtBRL, fmtDate } from '../store/useStore';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie } from 'recharts';
+import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie } from 'recharts';
 import { generateReciboPDF } from '../components/PDFGenerator';
 import { NumberStepper } from '../components/shared';
 import CustomSelect from '../components/CustomSelect';
 import { Card } from '../components/ui/Card';
+import {
+  localISO, monthKeyOf, isLancamentoPago, getReceitaTipo, availableYears, computePJMetrics, computePFMetrics,
+  computeLimiteAnual, computeForecast, metaInvestimentoDoPeriodo, toNumber,
+} from '../utils/financeUtils';
 import './FinancasNegocioPage.css';
 import './FinancasPessoaisPage.css';
 
-const CURRENT_YEAR = new Date().getFullYear();
-const YEARS = [CURRENT_YEAR, CURRENT_YEAR - 1, CURRENT_YEAR - 2];
-const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const PIE_COLORS = [
   'var(--series-blue)', 'var(--series-lime)', 'var(--series-coral)', 'var(--amber)', 'var(--purple)', 'var(--cyan)',
   'color-mix(in srgb, var(--blue), var(--purple))',
@@ -30,17 +32,19 @@ const PIE_COLORS = [
   'var(--text3)',
 ];
 
-export function getReceitaTipo(m) {
-  if (!m || m.tipo !== 'Receita') return null;
-  if (m.recorrenciaId || m.origemAutomatica === 'recorrencia') return 'Recorrência';
-  if (m.projetoId) return 'Projeto';
-  return 'Avulso';
-}
+const ICONS = {
+  card: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 11, height: 11, verticalAlign: 'middle', marginRight: 3 }}><rect x="1" y="4" width="22" height="16" rx="2" /><line x1="1" y1="10" x2="23" y2="10" /></svg>,
+  invest: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 11, height: 11, verticalAlign: 'middle', marginRight: 3, color: 'var(--amber)' }}><polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /><polyline points="17 6 23 6 23 12" /></svg>,
+  edit: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z" /></svg>,
+  trash: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" /></svg>,
+  copy: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>,
+  pdf: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="12" y1="18" x2="12" y2="12" /><polyline points="9 15 12 18 15 15" /></svg>,
+  chevron: (open) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}><polyline points="9 18 15 12 9 6" /></svg>,
+  plus: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12 }}><path d="M12 5v14M5 12h14" /></svg>,
+};
 
-export function isReceitaRecebida(m, todayISO = new Date().toISOString().split('T')[0]) {
-  if (m.pago !== undefined && m.pago !== null) return !!m.pago;
-  return String(m.data || '') <= todayISO;
-}
+const stripInstallmentSuffix = (desc = '') => String(desc).replace(/\s*\(\d+\/\d+\)\s*$/, '').trim();
+const pill = (bg, color) => ({ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color, background: bg, padding: '3px 10px', borderRadius: 999 });
 
 function ReceitaTipoChip({ tipo }) {
   if (!tipo) return null;
@@ -48,28 +52,16 @@ function ReceitaTipoChip({ tipo }) {
   return <Badge variant={variant} size="sm">{tipo}</Badge>;
 }
 
-// ─── Pill de status de pagamento ───
-function PayStatusPill({ id, pago, colPrefix, isRec = false }) {
-  const togglePessoalPago = useDash(s => s.togglePessoalPago);
-  const toggleNegocioPago = useDash(s => s.toggleNegocioPago);
-  const [loading, setLoading] = useState(false);
-
-  const handleClick = async (e) => {
-    e.stopPropagation();
-    setLoading(true);
-    if (colPrefix === 'negocio') {
-      await toggleNegocioPago(id, pago);
-    } else {
-      await togglePessoalPago(id, pago);
-    }
-    setLoading(false);
-  };
-
+// ─── Status pago/recebido (sempre explícito; clique alterna) ───
+function PayStatusPill({ item, col }) {
+  const setLancamentoPago = useDash(s => s.setLancamentoPago);
+  const isRec = item.tipo === 'Receita';
+  const pago = isLancamentoPago(item, localISO());
   return (
     <button
-      onClick={handleClick}
-      disabled={loading}
-      title={pago ? (isRec ? 'Clique para marcar como A receber' : 'Clique para marcar como Pendente') : (isRec ? 'Clique para marcar como Recebido' : 'Clique para marcar como Pago')}
+      type="button"
+      onClick={(e) => { e.stopPropagation(); setLancamentoPago(col, item.id, !pago); }}
+      title={pago ? `Clique para marcar como ${isRec ? 'a receber' : 'pendente'}` : `Clique para marcar como ${isRec ? 'recebido' : 'pago'}`}
       className="finance-payment-toggle"
     >
       <Badge variant={pago ? 'success' : 'warning'} size="sm">
@@ -78,151 +70,120 @@ function PayStatusPill({ id, pago, colPrefix, isRec = false }) {
     </button>
   );
 }
+/** Despesas no cartão e investimentos não têm status de pagamento próprio. */
+const hasPayStatus = (m) => m.tipo === 'Receita' || (!m.cartao && !m.investimento);
 
-function stripInstallmentSuffix(desc = '') {
-  return String(desc).replace(/\s*\(\d+\/\d+\)\s*$/, '').trim();
+function RowActions({ item, col, onEdit, onDelete, configData }) {
+  return (
+    <>
+      <button type="button" className="row-btn" onClick={() => useDash.getState().duplicateItem(col, item)} title="Duplicar">{ICONS.copy}</button>
+      {item.tipo === 'Receita' && col === 'negocio' && (
+        <button type="button" className="row-btn" style={{ color: 'var(--blue)' }} onClick={() => generateReciboPDF(item, configData)} title="Gerar recibo PDF">{ICONS.pdf}</button>
+      )}
+      <button type="button" className="row-btn" onClick={() => onEdit(item)} title="Editar">{ICONS.edit}</button>
+      <button type="button" className="row-btn del" onClick={() => onDelete(item)} title="Excluir">{ICONS.trash}</button>
+    </>
+  );
 }
 
-function FinanceColList({ list, isRec, onEdit, onDelete, selectedItems, toggleSelect, colPrefix, showNf = false, showPayStatus = false }) {
-  const bulkDeleteParcelamento = useDash(s => s.bulkDeleteParcelamento);
-  const allColItems = useDash(s => s.data[colPrefix] || []);
-  const [expandedGroups, setExpandedGroups] = useState({});
-
-  if (!list.length) return <div className="finance-col-empty">Nenhuma {isRec ? 'receita' : 'despesa'}</div>;
-  const todayISO = new Date().toISOString().split('T')[0];
-  const CARD_ICON = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 11, height: 11, verticalAlign: 'middle', marginRight: 3 }} title="Cartão de crédito"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>;
-  const INVEST_ICON = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 11, height: 11, verticalAlign: 'middle', marginRight: 3, color: 'var(--amber)' }} title="Investimento"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>;
-
-  const seenGroups = new Set();
-
-  return list.map(m => {
-    const parc = m.parcelamento;
-    const grupoId = parc?.grupoId;
-
-    if (grupoId) {
-      if (seenGroups.has(grupoId)) return null;
-      seenGroups.add(grupoId);
-
-      const groupItems = allColItems
-        .filter(x => x.parcelamento?.grupoId === grupoId)
+/** Agrupa parcelas: devolve itens soltos e um item por grupo (com todas as parcelas do grupo). */
+function useGroupedRows(list, col) {
+  const allItems = useDash(s => s.data[col] || []);
+  return useMemo(() => {
+    const seen = new Set();
+    const rows = [];
+    for (const m of list) {
+      const grupoId = m.parcelamento?.grupoId;
+      if (!grupoId) { rows.push({ kind: 'item', item: m }); continue; }
+      if (seen.has(grupoId)) continue;
+      seen.add(grupoId);
+      const parcelas = allItems.filter(x => x.parcelamento?.grupoId === grupoId)
         .sort((a, b) => (a.parcelamento?.parcela || 0) - (b.parcelamento?.parcela || 0));
-      const itemsToRender = groupItems.length ? groupItems : [m];
-      const totalParcelas = parc.total || itemsToRender.length;
-      const isItemPaid = (x) => isRec ? isReceitaRecebida(x, todayISO) : !!x.pago;
-      const pagasCount = itemsToRender.filter(isItemPaid).length;
-      const faltamValor = itemsToRender.filter(x => !isItemPaid(x)).reduce((s, x) => s + (Number(x.valor) || 0), 0);
-      const valorTotalGrupo = parc.valorTotal || itemsToRender.reduce((s, x) => s + (Number(x.valor) || 0), 0);
-      const baseDesc = stripInstallmentSuffix(m.descricao || 'Parcelamento');
-      const groupTitle = m.entidade ? `${m.entidade} — ${baseDesc}` : baseDesc;
-      const isExpanded = !!expandedGroups[grupoId];
-      const recTipo = isRec && colPrefix === 'negocio' ? getReceitaTipo(m) : null;
+      rows.push({ kind: 'group', item: m, grupoId, parcelas: parcelas.length ? parcelas : [m] });
+    }
+    return rows;
+  }, [list, allItems]);
+}
 
+function groupSummary(row, today) {
+  const { item: m, parcelas } = row;
+  const total = m.parcelamento?.total || parcelas.length;
+  // Parcela de cartão não tem status próprio: conta como quitada quando já caiu na fatura (data ≤ hoje).
+  const isCard = m.tipo === 'Despesa' && !!m.cartao;
+  const done = x => (isCard ? String(x.data || '') <= today : isLancamentoPago(x, today));
+  const pagas = parcelas.filter(done).length;
+  const faltam = parcelas.filter(x => !done(x)).reduce((s, x) => s + toNumber(x.valor), 0);
+  const valorTotal = m.parcelamento?.valorTotal || parcelas.reduce((s, x) => s + toNumber(x.valor), 0);
+  const isRec = m.tipo === 'Receita';
+  return { total, pagas, faltam, valorTotal, label: isCard ? 'na fatura' : isRec ? 'recebidas' : 'pagas' };
+}
+
+// ─── Lista em colunas (cards) ───
+function FinanceColList({ list, col, onEdit, onDelete, showNf = false }) {
+  const selectedItems = useDash(s => s.selectedItems);
+  const toggleSelect = useDash(s => s.toggleSelect);
+  const bulkDeleteParcelamento = useDash(s => s.bulkDeleteParcelamento);
+  const configData = useDash(s => s.configData);
+  const [expanded, setExpanded] = useState({});
+  const rows = useGroupedRows(list, col);
+  const today = localISO();
+
+  if (!list.length) return <div className="finance-col-empty">Nenhum lançamento no período</div>;
+
+  return rows.map(row => {
+    const m = row.item;
+    const isRec = m.tipo === 'Receita';
+    const recTipo = isRec && col === 'negocio' ? getReceitaTipo(m) : null;
+
+    if (row.kind === 'group') {
+      const g = groupSummary(row, today);
+      const isOpen = !!expanded[row.grupoId];
+      const toggle = () => setExpanded(p => ({ ...p, [row.grupoId]: !p[row.grupoId] }));
       return (
-        <div key={`group_${grupoId}`} className="finance-card card-in" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div key={`group_${row.grupoId}`} className="finance-card card-in" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-            <button
-              type="button"
-              className="row-btn"
-              onClick={() => setExpandedGroups(p => ({ ...p, [grupoId]: !p[grupoId] }))}
-              title={isExpanded ? 'Recolher parcelas' : 'Expandir parcelas'}
-              style={{ marginTop: 2, width: 22, height: 22, flexShrink: 0 }}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12, transform: isExpanded ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}>
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-            </button>
+            <button type="button" className="row-btn" onClick={toggle} title={isOpen ? 'Recolher parcelas' : 'Ver parcelas'} style={{ marginTop: 2, width: 22, height: 22, flexShrink: 0 }}>{ICONS.chevron(isOpen)}</button>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="finance-card-top">
-                <div
-                  className="finance-card-desc"
-                  style={{ cursor: 'pointer', fontWeight: 600 }}
-                  onClick={() => setExpandedGroups(p => ({ ...p, [grupoId]: !p[grupoId] }))}
-                >
-                  {groupTitle}
+                <div className="finance-card-desc" style={{ cursor: 'pointer', fontWeight: 600 }} onClick={toggle}>
+                  {m.entidade ? `${m.entidade} — ` : ''}{stripInstallmentSuffix(m.descricao || 'Parcelamento')}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   {recTipo && <ReceitaTipoChip tipo={recTipo} />}
-                  <span style={{ fontSize: 11, background: 'var(--surface-control)', color: 'var(--text2)', padding: '2px 8px', borderRadius: 999, fontWeight: 500, whiteSpace: 'nowrap' }}>
-                    {pagasCount}/{totalParcelas} pagas
-                  </span>
-                  <div className="finance-card-val" style={{ color: isRec ? 'var(--green)' : 'var(--red)' }}>
-                    {fmtBRL(m.valor)}
-                  </div>
+                  <span style={{ fontSize: 11, background: 'var(--surface-control)', color: 'var(--text2)', padding: '2px 8px', borderRadius: 999, fontWeight: 500, whiteSpace: 'nowrap' }}>{g.pagas}/{g.total} {g.label}</span>
+                  <div className="finance-card-val" style={{ color: isRec ? 'var(--green)' : 'var(--red)' }}>{fmtBRL(m.valor)}</div>
                 </div>
               </div>
               <div className="finance-card-meta" style={{ marginTop: 4 }}>
-                <span style={{ fontWeight: 500, color: faltamValor > 0 ? 'var(--amber)' : 'var(--green)' }}>
-                  {faltamValor > 0 ? `Faltam ${fmtBRL(faltamValor)}` : 'Todas quitadas'}
-                </span>
-                <span>&bull;</span>
-                <span>Total: {fmtBRL(valorTotalGrupo)}</span>
-                <span>&bull;</span>
-                <span>Parcela no período: {parc.parcela}/{totalParcelas} ({fmtDate(m.data)})</span>
+                <span style={{ fontWeight: 500, color: g.faltam > 0 ? 'var(--amber)' : 'var(--green)' }}>{g.faltam > 0 ? `Faltam ${fmtBRL(g.faltam)}` : 'Quitado'}</span>
+                <span>&bull;</span><span>Total {fmtBRL(g.valorTotal)}</span>
+                <span>&bull;</span><span>Parcela {m.parcelamento.parcela}/{g.total} em {fmtDate(m.data)}</span>
               </div>
               <div className="finance-card-actions" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-                <PayStatusPill id={m.id} pago={isItemPaid(m)} colPrefix={colPrefix} isRec={isRec} />
-                <button
-                  type="button"
-                  className="btn btn-sm btn-secondary"
-                  style={{ fontSize: 11, minHeight: 28, padding: '2px 10px' }}
-                  onClick={() => setExpandedGroups(p => ({ ...p, [grupoId]: !p[grupoId] }))}
-                >
-                  {isExpanded ? 'Ocultar parcelas' : `Ver ${itemsToRender.length} parcelas`}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm finance-delete-group"
-                  onClick={() => bulkDeleteParcelamento(grupoId)}
-                  title={`Excluir todas as ${totalParcelas} parcelas deste grupo`}
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 12, height: 12, flexShrink: 0 }}><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
-                  <span>Excluir grupo</span>
+                {hasPayStatus(m) && <PayStatusPill item={m} col={col} />}
+                <button type="button" className="btn btn-sm btn-secondary" style={{ fontSize: 11, minHeight: 28, padding: '2px 10px' }} onClick={toggle}>{isOpen ? 'Ocultar parcelas' : `Ver ${row.parcelas.length} parcelas`}</button>
+                <button type="button" className="btn btn-sm finance-delete-group" onClick={() => bulkDeleteParcelamento(row.grupoId, col)} title="Excluir todas as parcelas deste grupo">
+                  {ICONS.trash}<span>Excluir grupo</span>
                 </button>
               </div>
             </div>
           </div>
-
-          {isExpanded && (
+          {isOpen && (
             <div style={{ marginTop: 8, paddingTop: 10, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {itemsToRender.map(inst => {
-                const instPaid = isItemPaid(inst);
+              {row.parcelas.map(inst => {
                 const isCurrent = inst.id === m.id;
                 return (
-                  <div
-                    key={inst.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: 8,
-                      padding: '8px 12px',
-                      borderRadius: 12,
-                      background: isCurrent ? 'var(--surface-hover)' : 'var(--surface-control)',
-                      border: 'none',
-                      fontSize: 12,
-                    }}
-                  >
+                  <div key={inst.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '8px 12px', borderRadius: 12, background: isCurrent ? 'var(--surface-hover)' : 'var(--surface-control)', fontSize: 12 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 600, color: isCurrent ? 'var(--accent)' : 'var(--text2)', background: isCurrent ? 'var(--accent-bg)' : 'transparent', padding: isCurrent ? '1px 7px' : 0, borderRadius: 999 }}>
-                        {inst.parcelamento?.parcela}/{totalParcelas}
-                      </span>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 600, color: isCurrent ? 'var(--accent)' : 'var(--text2)' }}>{inst.parcelamento?.parcela}/{g.total}</span>
                       <span style={{ color: 'var(--text2)' }}>{fmtDate(inst.data)}</span>
                       <span style={{ fontWeight: 600, color: isRec ? 'var(--green)' : 'var(--text)' }}>{fmtBRL(inst.valor)}</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <PayStatusPill id={inst.id} pago={instPaid} colPrefix={colPrefix} isRec={isRec} />
-                      {isRec && (
-                        <button className="row-btn" style={{ color: 'var(--blue)' }} onClick={() => generateReciboPDF(inst, useDash.getState().configData)} title="Gerar Recibo PDF">
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
-                        </button>
-                      )}
-                      <button className="row-btn" onClick={() => onEdit(inst.id)} title="Editar parcela">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg>
-                      </button>
-                      <button className="row-btn del" onClick={() => onDelete(inst.id, inst.descricao)} title="Excluir parcela">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
-                      </button>
+                      {hasPayStatus(inst) && <PayStatusPill item={inst} col={col} />}
+                      {isRec && col === 'negocio' && <button type="button" className="row-btn" style={{ color: 'var(--blue)' }} onClick={() => generateReciboPDF(inst, configData)} title="Gerar recibo PDF">{ICONS.pdf}</button>}
+                      <button type="button" className="row-btn" onClick={() => onEdit(inst)} title="Editar parcela">{ICONS.edit}</button>
+                      <button type="button" className="row-btn del" onClick={() => onDelete(inst)} title="Excluir só esta parcela">{ICONS.trash}</button>
                     </div>
                   </div>
                 );
@@ -233,69 +194,38 @@ function FinanceColList({ list, isRec, onEdit, onDelete, selectedItems, toggleSe
       );
     }
 
-    const displayTitle = m.entidade ? `${m.entidade} — ${m.descricao || ''}` : (m.descricao || '-');
-    const isCartao = !!m.cartao;
-    const showPill = showPayStatus && !isRec && !isCartao && !m.investimento;
-    const showRecPill = isRec && colPrefix === 'negocio';
-    const recPago = isRec ? isReceitaRecebida(m, todayISO) : !!m.pago;
-    const recTipo = isRec && colPrefix === 'negocio' ? getReceitaTipo(m) : null;
+    const pago = isLancamentoPago(m, today);
+    const faded = pago && !isRec && hasPayStatus(m);
     return (
-      <div key={m.id} className={`finance-card card-in${m.pago && showPill ? ' finance-card--paid' : ''}`} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-        <input type="checkbox" style={{ marginTop: 4 }} checked={selectedItems.includes(m.id)} onChange={() => toggleSelect(colPrefix, m.id)} />
+      <div key={m.id} className={`finance-card card-in${faded ? ' finance-card--paid' : ''}`} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+        <input type="checkbox" aria-label={`Selecionar ${m.descricao || 'lançamento'}`} style={{ marginTop: 4 }} checked={selectedItems.includes(m.id)} onChange={() => toggleSelect(col, m.id)} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="finance-card-top">
-            <div
-              className="finance-card-desc"
-              style={{ cursor: 'pointer', opacity: m.pago && showPill ? 0.5 : 1 }}
-              onClick={() => onEdit(m.id)}
-              title="Clique para editar"
-            >
-              {m.cartao && !isRec ? CARD_ICON : m.investimento ? INVEST_ICON : null}{displayTitle}
+            <div className="finance-card-desc" style={{ cursor: 'pointer', opacity: faded ? 0.55 : 1 }} onClick={() => onEdit(m)} title="Clique para editar">
+              {m.cartao && !isRec ? ICONS.card : m.investimento ? ICONS.invest : null}
+              {m.entidade ? `${m.entidade} — ${m.descricao || ''}` : (m.descricao || '-')}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               {recTipo && <ReceitaTipoChip tipo={recTipo} />}
-              {parc && (
-                <span style={{ fontSize: 10, background: 'var(--accent-bg)', color: 'var(--accent)', padding: '2px 7px', borderRadius: 99, fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>
-                  {parc.parcela}/{parc.total}
-                </span>
-              )}
-              <div className="finance-card-val" style={{ color: isRec ? 'var(--green)' : m.investimento ? 'var(--amber)' : 'var(--red)', opacity: m.pago && showPill ? 0.5 : 1 }}>
+              <div className="finance-card-val" style={{ color: isRec ? 'var(--green)' : m.investimento ? 'var(--amber)' : 'var(--red)', opacity: faded ? 0.55 : 1 }}>
                 {fmtBRL(m.valor)}
-                {isRec && m.taxaGateway > 0 && <div style={{ fontSize: 9, color: 'var(--text3)', marginTop: 2 }}>{fmtBRL(m.valorLiquido)} Liq</div>}
+                {isRec && toNumber(m.taxaGateway) > 0 && <div style={{ fontSize: 9, color: 'var(--text3)', marginTop: 2 }}>{fmtBRL(m.valorLiquido)} líq.</div>}
               </div>
             </div>
           </div>
           <div className="finance-card-meta">
             <span>{fmtDate(m.data)}</span>
-            {showNf && m.nf && (
-              <>
-                <span>&bull;</span>
-                <span style={{ color: m.nf === 'pendente' ? 'var(--amber)' : 'inherit', fontWeight: m.nf === 'pendente' ? 600 : 400 }}>
-                  {m.nf === 'sim' ? 'Com NF' : m.nf === 'pendente' ? 'NF Pendente' : 'Sem NF'}
-                </span>
-              </>
+            {showNf && isRec && m.nf && (
+              <><span>&bull;</span><span style={{ color: m.nf === 'pendente' ? 'var(--amber)' : 'inherit', fontWeight: m.nf === 'pendente' ? 600 : 400 }}>{m.nf === 'sim' ? 'NF emitida' : m.nf === 'pendente' ? 'NF pendente' : 'Sem NF'}</span></>
             )}
             {m.categoria && <Badge variant="neutral" size="sm" dot={false}>{m.categoria}</Badge>}
-            {m.cartao && !isRec && <><span>&bull;</span><span style={{ color: 'var(--blue)', fontSize: 11, fontWeight: 500 }}>Cartão</span></>}
-            {m.investimento && <><span>&bull;</span><span style={{ color: 'var(--amber)', fontSize: 11, fontWeight: 600 }}>Investimento</span></>}
+            {m.origemAutomatica === 'despesaFixa' && <span style={{ fontSize: 11, color: 'var(--text3)' }}>Fixa</span>}
+            {m.cartao && !isRec && <span style={{ color: 'var(--blue)', fontSize: 11, fontWeight: 500 }}>Cartão</span>}
+            {m.investimento && <span style={{ color: 'var(--amber)', fontSize: 11, fontWeight: 600 }}>Investimento</span>}
           </div>
           <div className="finance-card-actions" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            {showPill && <PayStatusPill id={m.id} pago={!!m.pago} colPrefix={colPrefix} />}
-            {showRecPill && <PayStatusPill id={m.id} pago={recPago} colPrefix={colPrefix} isRec={true} />}
-            <button className="row-btn" onClick={() => useDash.getState().duplicateItem(colPrefix, m)} title="Duplicar Lançamento">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-            </button>
-            {isRec && (
-              <button className="row-btn" style={{ color: 'var(--blue)' }} onClick={() => generateReciboPDF(m, useDash.getState().configData)} title="Gerar Recibo PDF">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
-              </button>
-            )}
-            <button className="row-btn" onClick={() => onEdit(m.id)} title="Editar">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg>
-            </button>
-            <button className="row-btn del" onClick={() => onDelete(m.id, m.descricao)} title="Excluir">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
-            </button>
+            {hasPayStatus(m) && <PayStatusPill item={m} col={col} />}
+            <RowActions item={m} col={col} onEdit={onEdit} onDelete={onDelete} configData={configData} />
           </div>
         </div>
       </div>
@@ -303,1308 +233,661 @@ function FinanceColList({ list, isRec, onEdit, onDelete, selectedItems, toggleSe
   });
 }
 
+// ─── Extrato (tabela) ───
+function ExtratoTable({ list, col, onEdit, onDelete, showNf }) {
+  const selectedItems = useDash(s => s.selectedItems);
+  const toggleSelect = useDash(s => s.toggleSelect);
+  const selectAll = useDash(s => s.selectAll);
+  const bulkDeleteParcelamento = useDash(s => s.bulkDeleteParcelamento);
+  const configData = useDash(s => s.configData);
+  const [expanded, setExpanded] = useState({});
+  const rows = useGroupedRows(list, col);
+  const today = localISO();
+  const colSpan = showNf ? 8 : 7;
+  const pageIds = list.map(x => x.id);
+  const allSelected = pageIds.length > 0 && pageIds.every(id => selectedItems.includes(id));
 
+  const tipoCell = (m) => (
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+      <span style={{ fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 4, background: m.tipo === 'Receita' ? 'var(--green-bg)' : m.investimento ? 'var(--amber-bg)' : 'var(--red-bg)', color: m.tipo === 'Receita' ? 'var(--green)' : m.investimento ? 'var(--amber)' : 'var(--red)' }}>
+        {m.investimento ? 'Investimento' : m.tipo}
+      </span>
+      {col === 'negocio' && m.tipo === 'Receita' && <ReceitaTipoChip tipo={getReceitaTipo(m)} />}
+    </div>
+  );
+  const valorCell = (m) => (
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+      <span style={{ fontWeight: 600, color: m.tipo === 'Receita' ? 'var(--green)' : m.investimento ? 'var(--amber)' : 'var(--text)' }}>
+        {m.tipo === 'Despesa' && !m.investimento ? '-' : ''}{fmtBRL(m.valor)}
+      </span>
+      {hasPayStatus(m) && <PayStatusPill item={m} col={col} />}
+    </div>
+  );
+  const nfCell = (m) => m.tipo === 'Receita' && m.nf
+    ? <span style={{ fontSize: 11, color: m.nf === 'pendente' ? 'var(--amber)' : 'var(--text2)' }}>{m.nf === 'sim' ? 'Emitida' : m.nf === 'pendente' ? 'Pendente' : 'Sem NF'}</span>
+    : '-';
+  const meioCell = (m) => <span style={{ fontSize: 12 }}>{m.investimento ? 'Investimento' : m.cartao ? 'Cartão' : (m.formaPagamento || '—')}</span>;
+
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style={{ width: 30 }}><input type="checkbox" aria-label="Selecionar todos do período" checked={allSelected} onChange={() => selectAll(col, pageIds.join(','))} /></th>
+            <th>Data</th><th>Tipo</th><th>Descrição</th><th>Categoria</th><th>Valor</th>{showNf && <th>NF</th>}<th>Pagamento</th><th></th>
+          </tr>
+        </thead>
+        <MotionSequence as="tbody">
+          {!rows.length ? (
+            <tr><td colSpan={colSpan + 1}><div className="finance-col-empty">Nenhum lançamento no período</div></td></tr>
+          ) : rows.flatMap(row => {
+            const m = row.item;
+            if (row.kind === 'item') {
+              return [(
+                <tr key={m.id} className="row-in">
+                  <td><input type="checkbox" aria-label={`Selecionar ${m.descricao || 'lançamento'}`} checked={selectedItems.includes(m.id)} onChange={() => toggleSelect(col, m.id)} /></td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(m.data)}</td>
+                  <td>{tipoCell(m)}</td>
+                  <td style={{ cursor: 'pointer' }} onClick={() => onEdit(m)}>
+                    <div style={{ fontWeight: 500 }}>{m.descricao || '-'}</div>
+                    {m.entidade && <div style={{ fontSize: 11, color: 'var(--text3)' }}>{m.entidade}</div>}
+                  </td>
+                  <td>{m.categoria ? <Badge variant="neutral" size="sm" dot={false}>{m.categoria}</Badge> : '-'}</td>
+                  <td>{valorCell(m)}</td>
+                  {showNf && <td>{nfCell(m)}</td>}
+                  <td>{meioCell(m)}</td>
+                  <td><div className="row-actions"><RowActions item={m} col={col} onEdit={onEdit} onDelete={onDelete} configData={configData} /></div></td>
+                </tr>
+              )];
+            }
+            const g = groupSummary(row, today);
+            const isOpen = !!expanded[row.grupoId];
+            const toggle = () => setExpanded(p => ({ ...p, [row.grupoId]: !p[row.grupoId] }));
+            const out = [(
+              <tr key={`grp_${row.grupoId}`} className="row-in" style={{ background: isOpen ? 'var(--bg3)' : undefined }}>
+                <td><button type="button" className="row-btn" onClick={toggle} title={isOpen ? 'Recolher parcelas' : 'Ver parcelas'} style={{ width: 22, height: 22 }}>{ICONS.chevron(isOpen)}</button></td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(m.data)}</td>
+                <td>{tipoCell(m)}</td>
+                <td style={{ cursor: 'pointer' }} onClick={toggle}>
+                  <div style={{ fontWeight: 600 }}>
+                    {stripInstallmentSuffix(m.descricao || 'Parcelamento')}{' '}
+                    <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700, marginLeft: 4 }}>• {g.pagas}/{g.total} {g.label} • {g.faltam > 0 ? `faltam ${fmtBRL(g.faltam)}` : 'quitado'}</span>
+                  </div>
+                  {m.entidade && <div style={{ fontSize: 11, color: 'var(--text3)' }}>{m.entidade}</div>}
+                </td>
+                <td>{m.categoria ? <Badge variant="neutral" size="sm" dot={false}>{m.categoria}</Badge> : '-'}</td>
+                <td>{valorCell(m)}</td>
+                {showNf && <td>{nfCell(m)}</td>}
+                <td>{meioCell(m)}</td>
+                <td>
+                  <div className="row-actions">
+                    <button type="button" className="btn btn-sm btn-secondary" style={{ fontSize: 10, padding: '2px 7px' }} onClick={toggle}>{isOpen ? 'Ocultar' : `Parcelas (${g.total})`}</button>
+                    <button type="button" className="btn btn-sm finance-delete-group" onClick={() => bulkDeleteParcelamento(row.grupoId, col)} title="Excluir todas as parcelas do grupo">Excluir grupo</button>
+                  </div>
+                </td>
+              </tr>
+            )];
+            if (isOpen) {
+              for (const inst of row.parcelas) {
+                out.push(
+                  <tr key={inst.id} style={{ background: 'var(--bg2)', fontSize: 12 }}>
+                    <td><input type="checkbox" aria-label={`Selecionar parcela ${inst.parcelamento?.parcela}`} checked={selectedItems.includes(inst.id)} onChange={() => toggleSelect(col, inst.id)} /></td>
+                    <td style={{ whiteSpace: 'nowrap', paddingLeft: 20, color: 'var(--text2)' }}>{fmtDate(inst.data)}</td>
+                    <td><span style={{ fontFamily: 'var(--mono)', fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-bg)', padding: '2px 6px', borderRadius: 99 }}>Parcela {inst.parcelamento?.parcela}/{g.total}</span></td>
+                    <td style={{ color: 'var(--text2)' }}>{inst.descricao}</td>
+                    <td><span style={{ fontSize: 11, color: 'var(--text3)' }}>{inst.categoria || '-'}</span></td>
+                    <td>{valorCell(inst)}</td>
+                    {showNf && <td>{nfCell(inst)}</td>}
+                    <td>{meioCell(inst)}</td>
+                    <td><div className="row-actions">
+                      <button type="button" className="row-btn" onClick={() => onEdit(inst)} title="Editar parcela">{ICONS.edit}</button>
+                      <button type="button" className="row-btn del" onClick={() => onDelete(inst)} title="Excluir só esta parcela">{ICONS.trash}</button>
+                    </div></td>
+                  </tr>
+                );
+              }
+            }
+            return out;
+          })}
+        </MotionSequence>
+      </table>
+    </div>
+  );
+}
+
+// ─── Barra de período e ações (igual nas duas páginas) ───
+function PeriodBar({ col, ano, setAno, mes, setMes, busca, setBusca, viewMode, setViewMode, filtered }) {
+  const data = useDash(s => s.data);
+  const openModal = useDash(s => s.openModal);
+  const exportFinancasCSV = useDash(s => s.exportFinancasCSV);
+  const years = useMemo(() => availableYears([data[col]]), [data, col]);
+  const now = new Date();
+  const thisMonth = String(now.getMonth());
+  const thisYear = String(now.getFullYear());
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const quick = [
+    { label: 'Este mês', active: ano === thisYear && mes === thisMonth, apply: () => { setAno(thisYear); setMes(thisMonth); } },
+    { label: 'Mês passado', active: ano === String(prev.getFullYear()) && mes === String(prev.getMonth()), apply: () => { setAno(String(prev.getFullYear())); setMes(String(prev.getMonth())); } },
+    { label: 'Este ano', active: ano === thisYear && mes === '', apply: () => { setAno(thisYear); setMes(''); } },
+  ];
+  const toggleBtn = (mode, label, icon) => (
+    <button type="button" className="btn btn-sm" aria-pressed={viewMode === mode} onClick={() => setViewMode(mode)}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: viewMode === mode ? 'var(--bg4)' : 'transparent', color: viewMode === mode ? 'var(--text)' : 'var(--text3)', border: 'none', borderRadius: 'var(--radius-pill)', minHeight: 30, padding: '4px 12px' }}>
+      {icon}{label}
+    </button>
+  );
+  return (
+    <div className="finance-period">
+      <span className="finance-period-label">Período:</span>
+      <CustomSelect variant="filter" ariaLabel="Ano" value={ano} onChange={e => setAno(e.target.value)} placeholder="Todos"
+        options={[{ value: '', label: 'Todos os anos' }, ...years.map(y => ({ value: String(y), label: String(y) }))]} />
+      <CustomSelect variant="filter" ariaLabel="Mês" value={mes} onChange={e => setMes(e.target.value)} placeholder="Ano todo"
+        options={[{ value: '', label: 'Ano todo' }, ...MESES.map((m, i) => ({ value: String(i), label: m }))]} />
+      {quick.map(q => (
+        <button key={q.label} type="button" className={`btn btn-sm ${q.active ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={q.active} onClick={q.apply}>{q.label}</button>
+      ))}
+      <div className="search-wrap" style={{ flex: '1 1 180px', maxWidth: 260, marginLeft: 4 }}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
+        <input className="filter-input" style={{ width: '100%', minWidth: 0 }} placeholder={col === 'negocio' ? 'Buscar descrição ou cliente...' : 'Buscar descrição ou categoria...'} aria-label="Buscar lançamentos" value={busca} onChange={e => setBusca(e.target.value)} />
+      </div>
+      <div style={{ marginLeft: 'auto', display: 'inline-flex', background: 'var(--surface-control)', borderRadius: 'var(--radius-pill)', padding: 3, border: '1px solid var(--border)', gap: 2 }}>
+        {toggleBtn('cols', 'Colunas', <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13 }}><rect x="3" y="3" width="7" height="18" rx="1.5" /><rect x="14" y="3" width="7" height="18" rx="1.5" /></svg>)}
+        {toggleBtn('extrato', 'Extrato', <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13 }}><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></svg>)}
+      </div>
+      <div className="finance-file-actions">
+        <button type="button" className="btn btn-secondary" onClick={() => openModal('importFinancas', col)}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" /></svg>
+          Importar
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={() => exportFinancasCSV(col, filtered, `financas_${col === 'negocio' ? 'negocio' : 'pessoais'}_${ano || 'todos'}_${mes !== '' ? MESES[parseInt(mes, 10)] : 'ano'}.csv`)}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
+          Exportar CSV
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Despesas fixas (negócio e pessoal no mesmo formato) ───
+function DespesasFixasPanel({ contexto }) {
+  const data = useDash(s => s.data);
+  const configData = useDash(s => s.configData);
+  const openModal = useDash(s => s.openModal);
+  const deleteItem = useDash(s => s.deleteItem);
+  const toggleDespesaFixaAtiva = useDash(s => s.toggleDespesaFixaAtiva);
+  const lancarDespesasMensais = useDash(s => s.lancarDespesasMensais);
+  const setLancarDespesasAuto = useDash(s => s.setLancarDespesasAuto);
+  const [open, setOpen] = useState(false);
+
+  const isNegocio = contexto === 'negocio';
+  const col = isNegocio ? 'negocio' : 'pessoal';
+  const fixas = (data.despesasFixas || []).filter(d => (d.contexto === 'negocio') === isNegocio);
+  const ativas = fixas.filter(d => d.ativo !== false);
+  const totalMes = ativas.reduce((s, d) => s + toNumber(d.valor), 0);
+  const monthKey = monthKeyOf();
+  const today = localISO();
+  const autoOn = isNegocio || !!configData.lancarDespesasAuto;
+
+  const lancamentoDoMes = (d) => (data[col] || []).find(item => item.tipo === 'Despesa' &&
+    ((item.despesaFixaId === d.id && item.referenciaMes === monthKey) ||
+    ((item.descricao || '') === (d.descricao || '') && String(item.data || '').startsWith(monthKey))));
+  const naoLancadas = ativas.filter(d => !lancamentoDoMes(d)).length;
+
+  const currentYear = new Date().getFullYear();
+  const dasItem = isNegocio ? fixas.find(d => (d.descricao || '').toUpperCase().includes('DAS')) : null;
+  const dasDesatualizado = dasItem && String(dasItem.valorReajustaEm || '') !== String(currentYear) && (new Date().getMonth() === 0 || Number(dasItem.valorReajustaEm) < currentYear);
+
+  const statusOf = (d) => {
+    // O lançamento deste mês manda no status, mesmo que a despesa tenha sido pausada depois.
+    const l = lancamentoDoMes(d);
+    if (!l) return d.ativo === false ? { label: 'Pausada', variant: 'neutral' } : { label: 'Não lançada', variant: 'neutral' };
+    if (l.cartao) return { label: 'Na fatura', variant: 'info' };
+    return isLancamentoPago(l, today) ? { label: 'Paga', variant: 'success' } : { label: 'Pendente', variant: 'warning' };
+  };
+
+  return (
+    <Card className="finance-pj-fixed" style={{ gap: 12, padding: '14px 18px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text)' }}>Despesas fixas {isNegocio ? 'do negócio' : 'pessoais'}</span>
+          <span style={{ fontSize: 11.5, color: 'var(--text2)', background: 'var(--surface-control)', padding: '2px 10px', borderRadius: 999, fontVariantNumeric: 'tabular-nums' }}>
+            {ativas.length} ativa(s) • {fmtBRL(totalMes)}/mês
+          </span>
+          {dasDesatualizado && (
+            <button type="button" className="btn btn-sm" style={{ ...pill('var(--amber-bg)', 'var(--amber)'), border: 'none', cursor: 'pointer' }} onClick={() => openModal('despesaFixa', dasItem.id)} title="Atualize o valor do DAS deste ano">
+              Atualizar valor do DAS ({currentYear})
+            </button>
+          )}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {!isNegocio && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 12, color: 'var(--text2)' }} title="Cria os lançamentos pendentes no início de cada mês">
+              <span className="switch-label" style={{ marginBottom: 0 }}>
+                <input type="checkbox" checked={!!configData.lancarDespesasAuto} onChange={e => setLancarDespesasAuto(e.target.checked)} />
+                <span className="switch-slider"></span>
+              </span>
+              Lançar automaticamente
+            </label>
+          )}
+          {naoLancadas > 0 && (
+            <button type="button" className="btn btn-sm btn-secondary" style={{ fontSize: 11.5 }} onClick={() => lancarDespesasMensais(contexto)} title="Cria agora os lançamentos pendentes deste mês">
+              Lançar {naoLancadas} deste mês
+            </button>
+          )}
+          {fixas.length > 0 && (
+            <button type="button" className="btn btn-sm btn-ghost" style={{ fontSize: 12 }} onClick={() => setOpen(v => !v)} aria-expanded={open}>
+              {open ? 'Ocultar lista' : 'Ver lista'}
+            </button>
+          )}
+          {isNegocio && !dasItem && (
+            <button type="button" className="btn btn-sm btn-secondary" style={{ fontSize: 11.5, color: 'var(--amber)' }}
+              onClick={() => openModal('despesaFixa', null, { contexto: 'negocio', descricao: 'DAS MEI', dia: '20', categoria: 'Impostos', valor: 75.9, valorReajustaEm: String(currentYear) })}>
+              {ICONS.plus}<span>DAS do MEI</span>
+            </button>
+          )}
+          <button type="button" className="btn btn-sm btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5 }} onClick={() => openModal('despesaFixa', null, { contexto })}>
+            {ICONS.plus}<span>Nova despesa fixa</span>
+          </button>
+        </div>
+      </div>
+      {!autoOn && naoLancadas > 0 && (
+        <div style={{ fontSize: 11.5, color: 'var(--text3)' }}>O lançamento automático está desligado: use "Lançar deste mês" ou ligue a opção acima.</div>
+      )}
+      {open && fixas.length > 0 && (
+        <MotionSequence kind="card" className="finance-pj-fixed-grid" style={{ paddingTop: 8, borderTop: '1px solid var(--border)' }}>
+          {fixas.map(df => {
+            const st = statusOf(df);
+            return (
+              <div key={df.id} className="finance-pj-fixed-item" style={{ opacity: df.ativo === false ? 0.6 : 1 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{df.descricao}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    Dia {df.dia || 1} • {df.categoria || '—'}{df.cartao ? ' • Cartão' : ''}
+                    <Badge variant={st.variant} size="sm">{st.label}</Badge>
+                    {df.ativo === false && st.label !== 'Pausada' && <Badge variant="neutral" size="sm">Pausada</Badge>}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                  <span style={{ fontWeight: 600, color: 'var(--red)', fontVariantNumeric: 'tabular-nums' }}>{fmtBRL(df.valor)}</span>
+                  <button type="button" className="row-btn" onClick={() => toggleDespesaFixaAtiva(df.id)} title={df.ativo === false ? 'Retomar lançamentos mensais' : 'Pausar (não lançar nos próximos meses)'}>
+                    {df.ativo === false
+                      ? <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4" /></svg>
+                      : <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg>}
+                  </button>
+                  <button type="button" className="row-btn" onClick={() => openModal('despesaFixa', df.id)} title="Editar">{ICONS.edit}</button>
+                  <button type="button" className="row-btn del" onClick={() => deleteItem('despesasFixas', df.id, df.descricao)} title="Excluir">{ICONS.trash}</button>
+                </div>
+              </div>
+            );
+          })}
+        </MotionSequence>
+      )}
+    </Card>
+  );
+}
+
+function ColumnHead({ title, tone, total, onAdd, addLabel, extraButtons, children }) {
+  return (
+    <div className="finance-col-head" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span className={`finance-col-title ${tone}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 14, height: 14 }}>{tone === 'green' ? <path d="m18 15-6-6-6 6" /> : <path d="m6 9 6 6 6-6" />}</svg>
+            {title}
+          </span>
+          <button type="button" className={`btn btn-sm ${tone === 'green' ? 'btn-primary' : 'btn-danger'}`} onClick={onAdd} title={addLabel} aria-label={addLabel}>{ICONS.plus}</button>
+          {extraButtons}
+        </div>
+        <span className={`finance-col-total ${tone}`}>{fmtBRL(total)}</span>
+      </div>
+      {children && <div style={{ display: 'flex', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10, flexWrap: 'wrap' }}>{children}</div>}
+    </div>
+  );
+}
+
+function usePeriodState() {
+  const now = new Date();
+  const [ano, setAno] = useState(String(now.getFullYear()));
+  const [mes, setMes] = useState(String(now.getMonth()));
+  const [busca, setBusca] = useState('');
+  const [viewMode, setViewMode] = useState('cols');
+  return { ano, setAno, mes, setMes, busca, setBusca, viewMode, setViewMode };
+}
+
+// ═══════════════════════════ FINANÇAS DO NEGÓCIO ═══════════════════════════
 export function FinancasNegocioPage() {
   const data = useDash(s => s.data);
   const configData = useDash(s => s.configData);
   const openModal = useDash(s => s.openModal);
   const deleteItem = useDash(s => s.deleteItem);
-  const selectedItems = useDash(s => s.selectedItems);
-  const toggleSelect = useDash(s => s.toggleSelect);
-  const exportFinancasCSV = useDash(s => s.exportFinancasCSV);
-  const now = new Date();
-  const todayISO = now.toISOString().split('T')[0];
-  const [ano, setAno] = useState(String(CURRENT_YEAR));
-  const [mes, setMes] = useState(String(now.getMonth()));
+  const period = usePeriodState();
+  const { ano, mes, busca, viewMode } = period;
   const [catRec, setCatRec] = useState('');
   const [tipoRec, setTipoRec] = useState('');
   const [statusRec, setStatusRec] = useState('');
   const [catDesp, setCatDesp] = useState('');
-  const [searchRec, setSearchRec] = useState('');
-  const [searchDesp, setSearchDesp] = useState('');
-  const [clienteFilter, setClienteFilter] = useState('');
-  const [viewMode, setViewMode] = useState('cols'); // 'cols', 'extrato'
-  const [expandedExtratoGroups, setExpandedExtratoGroups] = useState({});
-
-  const setQuickFilter = (type) => {
-    const today = new Date();
-    if (type === 'esteMes') {
-      setAno(String(today.getFullYear()));
-      setMes(String(today.getMonth()));
-    } else if (type === 'mesPassado') {
-      const d = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-      setAno(String(d.getFullYear()));
-      setMes(String(d.getMonth()));
-    } else if (type === 'esteAno') {
-      setAno(String(today.getFullYear()));
-      setMes('');
-    }
-  };
-
-  const { filtered, receitas, despesas, rec, recRecebido, recAReceber, countRecebido, countAReceber, desp, saldo, recLiq, nfCount, totalRecAnual, chartData, pieData } = useMemo(() => {
-    const list = data.negocio.filter(f => {
-      if (!f.data) return false;
-      const d = new Date(f.data + 'T12:00:00');
-      if (ano && d.getFullYear() !== parseInt(ano)) return false;
-      if (mes !== '' && d.getMonth() !== parseInt(mes)) return false;
-      if (clienteFilter && !((f.entidade || '') + (f.descricao || '')).toLowerCase().includes(clienteFilter.toLowerCase())) return false;
-      if (tipoRec && f.tipo === 'Receita' && getReceitaTipo(f) !== tipoRec) return false;
-      if (statusRec && f.tipo === 'Receita') {
-        const recebida = isReceitaRecebida(f, todayISO);
-        if (statusRec === 'recebido' && !recebida) return false;
-        if (statusRec === 'areceber' && recebida) return false;
-      }
-      return true;
-    }).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
-
-    const allRecInPeriod = list.filter(m => m.tipo === 'Receita').filter(m => {
-      if (catRec && m.categoria !== catRec) return false;
-      if (searchRec && !((m.descricao || '') + (m.entidade || '')).toLowerCase().includes(searchRec.toLowerCase())) return false;
-      return true;
-    });
-
-    const recList = allRecInPeriod;
-    let recRecebido = 0;
-    let recAReceber = 0;
-    let countRecebido = 0;
-    let countAReceber = 0;
-    for (const m of recList) {
-      const val = Number(m.valor || 0);
-      if (isReceitaRecebida(m, todayISO)) {
-        recRecebido += val;
-        countRecebido++;
-      } else {
-        recAReceber += val;
-        countAReceber++;
-      }
-    }
-    const despList = list.filter(m => m.tipo === 'Despesa').filter(m => {
-      if (catDesp && m.categoria !== catDesp) return false;
-      if (searchDesp && !((m.descricao || '') + (m.entidade || '')).toLowerCase().includes(searchDesp.toLowerCase())) return false;
-      return true;
-    });
-
-    const totalRec = recList.reduce((s, m) => s + (m.valor || 0), 0);
-    const totalRecGatewayLiq = recList.reduce((s, m) => s + (m.valorLiquido !== undefined && m.valorLiquido !== '' ? parseFloat(m.valorLiquido) : (m.valor || 0)), 0);
-    const totalDesp = despList.reduce((s, m) => s + (m.valor || 0), 0);
-    const totalRecAnual = data.negocio.filter(m => m.tipo === 'Receita' && m.data && new Date(m.data + 'T12:00:00').getFullYear() === parseInt(ano || CURRENT_YEAR)).reduce((s, m) => s + (m.valor || 0), 0);
-    const aliquota = configData.aliquotaImposto || 0;
-    const recLiq = totalRecGatewayLiq * (1 - (aliquota / 100));
-
-    // Chart Data
-    const cData = {};
-    list.forEach(m => {
-      const d = new Date(m.data + 'T12:00:00');
-      const key = mes !== '' ? d.getDate() : MESES[d.getMonth()].substring(0,3);
-      if (!cData[key]) cData[key] = { name: String(key), rec: 0, desp: 0 };
-      if (m.tipo === 'Receita') cData[key].rec += m.valor || 0;
-      else cData[key].desp += m.valor || 0;
-    });
-    const chartArr = Object.values(cData);
-    if (mes === '') {
-       chartArr.sort((a, b) => MESES.findIndex(x => x.startsWith(a.name)) - MESES.findIndex(x => x.startsWith(b.name)));
-    } else {
-       chartArr.sort((a, b) => parseInt(a.name) - parseInt(b.name));
-    }
-
-    const categoryTotals = {};
-    despList.forEach(m => {
-      const cat = m.categoria || 'Outros';
-      categoryTotals[cat] = (categoryTotals[cat] || 0) + (m.valor || 0);
-    });
-    const pieData = Object.entries(categoryTotals)
-      .map(([name, value]) => ({ name, value }))
-      .sort((a, b) => b.value - a.value);
-
-    return {
-      filtered: list,
-      receitas: recList,
-      despesas: despList,
-      rec: totalRec,
-      recRecebido,
-      recAReceber,
-      countRecebido,
-      countAReceber,
-      recLiq,
-      desp: totalDesp,
-      saldo: totalRec - totalDesp,
-      nfCount: list.filter(m => m.nf === 'sim').length,
-      totalRecAnual,
-      chartData: chartArr,
-      pieData
-    };
-  }, [data.negocio, ano, mes, catRec, tipoRec, statusRec, todayISO, catDesp, searchRec, searchDesp, clienteFilter, configData.aliquotaImposto]);
-
-  const usadoLimite = useMemo(() => {
-    const currYear = parseInt(ano || CURRENT_YEAR);
-    return data.negocio.filter(m => m.tipo === 'Receita' && m.data && new Date(m.data + 'T12:00:00').getFullYear() === currYear).reduce((s, m) => s + (m.valor || 0), 0);
-  }, [data.negocio, ano]);
-  const limitValue = configData.limiteAnual || 81000;
-  const pctLimite = Math.min((usadoLimite / limitValue) * 100, 100);
-  const alerteLimite = pctLimite >= 80;
-
+  const [statusDesp, setStatusDesp] = useState('');
   const [forecastHorizon, setForecastHorizon] = useState(6);
-  const [showFixedExpenses, setShowFixedExpenses] = useState(false);
+  const today = localISO();
 
-  const forecastInfo = useMemo(() => {
-    const metaMensal = parseFloat(configData.metaFaturamento) || Math.round((limitValue / 12) * 100) / 100;
-    const oneYearAgo = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()).toISOString().slice(0, 10);
+  const m = useMemo(() => computePJMetrics(data.negocio, {
+    ano, mes, busca, catRec, tipoRec, statusRec, catDesp, statusDesp, aliquota: configData.aliquotaImposto, today,
+  }), [data.negocio, ano, mes, busca, catRec, tipoRec, statusRec, catDesp, statusDesp, configData.aliquotaImposto, today]);
+  const limite = useMemo(() => computeLimiteAnual(data.negocio, ano, configData.limiteAnual), [data.negocio, ano, configData.limiteAnual]);
+  const forecast = useMemo(() => computeForecast({
+    projetos: data.projetos, recorrencia: data.recorrencia, negocio: data.negocio, configData, horizon: forecastHorizon,
+  }), [data.projetos, data.recorrencia, data.negocio, configData, forecastHorizon]);
 
-    const allValidProjects = (data.projetos || []).filter(p => p.status !== 'Cancelado' && (Number(p.valor) || 0) > 0);
-    const projectsLast12m = allValidProjects.filter(p => {
-      const refDate = (p.fechadoEm || (typeof p.criadoEm === 'string' ? p.criadoEm : '') || '').slice(0, 10);
-      return refDate ? refDate >= oneYearAgo : true;
-    });
-    const sampleProjects = projectsLast12m.length > 0 ? projectsLast12m : allValidProjects;
-    const ticketMedio = sampleProjects.length > 0
-      ? sampleProjects.reduce((s, p) => s + (Number(p.valor) || 0), 0) / sampleProjects.length
-      : 0;
-
-    // Projetos com pagamento pendente (ou 50% adiantado) e sem parcelas lançadas em data.negocio
-    const openPendingProjects = (data.projetos || []).filter(p => {
-      if (p.status === 'Cancelado') return false;
-      const val = Number(p.valor) || 0;
-      if (val <= 0) return false;
-      const pag = p.pagamento || 'Pendente';
-      if (pag !== 'Pendente' && pag !== '50% adiantado') return false;
-      const hasInstallments = (data.negocio || []).some(n => n.projetoId === p.id && n.tipo === 'Receita');
-      return !hasInstallments;
-    });
-    const estimadoAbertoValor = openPendingProjects.reduce((s, p) => {
-      const val = Number(p.valor) || 0;
-      return s + (p.pagamento === '50% adiantado' ? val * 0.5 : val);
-    }, 0);
-
-    const months = Array.from({ length: forecastHorizon }, (_, idx) => {
-      const d = new Date(now.getFullYear(), now.getMonth() + idx, 1);
-      const y = d.getFullYear();
-      const m = d.getMonth();
-      const monthKey = `${y}-${String(m + 1).padStart(2, '0')}`;
-      const label = `${MESES[m].slice(0, 3)}/${String(y).slice(2)}`;
-
-      // Recorrências ativas previstas para o mês
-      const recorrenciaValor = (data.recorrencia || []).reduce((acc, r) => {
-        if (r.status !== 'Ativo') return acc;
-        if (r.periodicidade === 'Anual' || r.periodicidade === 'Semestral') {
-          if ((r.renovacao || '').slice(0, 7) !== monthKey) return acc;
-        }
-        return acc + (Number(r.valor) || 0);
-      }, 0);
-
-      // Parcelas futuras não pagas (e no mês atual, parcelas não pagas + receitas de projeto/avulso do mês)
-      const parcelasValor = (data.negocio || []).reduce((acc, n) => {
-        if (n.tipo !== 'Receita') return acc;
-        if ((n.data || '').slice(0, 7) !== monthKey) return acc;
-        if (n.recorrenciaId || n.categoria === 'Recorrência') return acc;
-        if (idx > 0 && isReceitaRecebida(n, todayISO)) return acc;
-        return acc + (Number(n.valor) || 0);
-      }, 0);
-
-      const garantido = recorrenciaValor + parcelasValor;
-      const faltaFechar = Math.max(0, metaMensal - garantido);
-      const projetosFaltantes = ticketMedio > 0 && faltaFechar > 0 ? Math.ceil(faltaFechar / ticketMedio) : 0;
-      const pctGarantido = metaMensal > 0 ? Math.min(100, (garantido / metaMensal) * 100) : 100;
-
-      return {
-        monthKey,
-        label,
-        recorrenciaValor,
-        parcelasValor,
-        garantido,
-        faltaFechar,
-        projetosFaltantes,
-        pctGarantido,
-      };
-    });
-
-    return {
-      metaMensal,
-      ticketMedio,
-      sampleCount: sampleProjects.length,
-      openPendingCount: openPendingProjects.length,
-      estimadoAbertoValor,
-      months,
-    };
-  }, [data.projetos, data.recorrencia, data.negocio, configData.metaFaturamento, limitValue, forecastHorizon, todayISO]);
+  const onEdit = (item) => openModal(item.tipo === 'Receita' ? 'negocioReceita' : 'negocioDespesa', item.id);
+  const onDelete = (item) => deleteItem('negocio', item.id, item.descricao);
+  const catsRec = [...new Set([...(configData.categoriasReceita || []), ...data.negocio.filter(x => x.tipo === 'Receita').map(x => x.categoria).filter(Boolean)])];
+  const catsDesp = [...new Set([...(configData.categoriasNegocioDespesa || []), ...data.negocio.filter(x => x.tipo === 'Despesa').map(x => x.categoria).filter(Boolean)])];
 
   return (
     <div className="finance-pj-page">
       <div className="page-header">
         <WaveTitle className="page-title">Finanças do Negócio</WaveTitle>
         <MotionSequence className="header-metrics" role="group" aria-label="Indicadores do período">
-          <HeaderMetric icon="plus" tone="var(--green)" value={rec} format={fmtBRL} label="Receita Bruta" />
-          <HeaderMetric order={1} icon="shield" value={recLiq} format={fmtBRL} label="Receita Líquida Real"
-            title={`Após taxas (Asaas) e tributação (${configData.aliquotaImposto || 0}%)`} />
-          <HeaderMetric order={2} icon="minus" tone="var(--red)" value={desp} format={fmtBRL} label="Total Despesas" />
-          <HeaderMetric order={3} icon="activity" value={saldo} format={fmtBRL} label="Saldo Operacional" tone={saldo < 0 ? 'var(--red)' : undefined} />
+          <HeaderMetric icon="plus" tone="var(--green)" value={m.rec} format={fmtBRL} label="Receita bruta" title={`${fmtBRL(m.recRecebido)} recebido • ${fmtBRL(m.recAReceber)} a receber`} />
+          <HeaderMetric order={1} icon="shield" value={m.recLiq} format={fmtBRL} label="Receita líquida"
+            title={`Após taxas do meio de pagamento e imposto de ${configData.aliquotaImposto || 0}%`} />
+          <HeaderMetric order={2} icon="minus" tone="var(--red)" value={m.desp} format={fmtBRL} label="Despesas" />
+          <HeaderMetric order={3} icon="activity" value={m.saldo} format={fmtBRL} label="Saldo" tone={m.saldo < 0 ? 'var(--red)' : undefined} />
         </MotionSequence>
+      </div>
 
-      </div>
-      <div className="finance-period">
-        <span className="finance-period-label">Período:</span>
-        <CustomSelect
-          variant="filter"
-          value={ano}
-          onChange={e => setAno(e.target.value)}
-          placeholder="Todos"
-          options={[
-            { value: '', label: 'Todos' },
-            ...YEARS.map(y => ({ value: String(y), label: String(y) }))
-          ]}
-        />
-        <CustomSelect
-          variant="filter"
-          value={mes}
-          onChange={e => setMes(e.target.value)}
-          placeholder="Todo ano"
-          options={[
-            { value: '', label: 'Todo ano' },
-            ...MESES.map((m, i) => ({ value: String(i), label: m }))
-          ]}
-        />
-        <button className="btn btn-sm btn-secondary" onClick={() => setQuickFilter('esteMes')}>Este Mês</button>
-        <button className="btn btn-sm btn-secondary" onClick={() => setQuickFilter('mesPassado')}>Mês Passado</button>
-        <button className="btn btn-sm btn-secondary" onClick={() => setQuickFilter('esteAno')}>Este Ano</button>
-        <div className="search-wrap" style={{ flex: '1 1 180px', maxWidth: 260, marginLeft: 4 }}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-          <input className="filter-input" style={{ width: '100%', minWidth: 0 }} placeholder="Filtrar cliente..." aria-label="Filtrar cliente" value={clienteFilter} onChange={e => setClienteFilter(e.target.value)} />
-        </div>
-        <div style={{ marginLeft: 'auto', display: 'inline-flex', background: 'var(--surface-control)', borderRadius: 'var(--radius-pill)', padding: 3, border: '1px solid var(--border)', gap: 2 }}>
-          <button
-            type="button"
-            className="btn-icon"
-            style={{ width: 32, height: 30, borderRadius: 'var(--radius-pill)', border: 'none', background: viewMode === 'cols' ? 'var(--bg4)' : 'transparent', color: viewMode === 'cols' ? 'var(--text)' : 'var(--text3)' }}
-            onClick={() => setViewMode('cols')}
-            title="Colunas"
-            aria-pressed={viewMode === 'cols'}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="14" y="3" width="7" height="18" rx="1.5"/></svg>
-          </button>
-          <button
-            type="button"
-            className="btn-icon"
-            style={{ width: 32, height: 30, borderRadius: 'var(--radius-pill)', border: 'none', background: viewMode === 'extrato' ? 'var(--bg4)' : 'transparent', color: viewMode === 'extrato' ? 'var(--text)' : 'var(--text3)' }}
-            onClick={() => setViewMode('extrato')}
-            title="Extrato Completo"
-            aria-pressed={viewMode === 'extrato'}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-          </button>
-        </div>
-        <div className="finance-file-actions">
-          <button className="btn btn-secondary" onClick={() => openModal('importFinancas', 'negocio')}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
-            Importar Dados
-          </button>
-          <button className="btn btn-secondary" onClick={() => exportFinancasCSV('negocio', filtered, `financas_negocio_${ano}_${mes !== '' ? MESES[parseInt(mes)] : 'ano'}.csv`)}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-            Exportar CSV
-          </button>
-        </div>
-      </div>
+      <PeriodBar col="negocio" {...period} filtered={m.filtered} />
+
       <MotionSequence kind="card" className="finance-pj-overview">
         <Card className="finance-pj-chart" style={{ gap: 8 }}>
-           <h2>Balanço do Período</h2>
-           <div className="finance-chart-total"><CountUp value={saldo} format={fmtBRL} /> <small>saldo operacional</small></div>
-           <ResponsiveContainer width="100%" height={200}>
-             <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-               <XAxis dataKey="name" tick={{ fill: 'var(--text3)', fontSize: 11 }} axisLine={false} tickLine={false} />
-               <Tooltip isAnimationActive={false} formatter={(v) => fmtBRL(v)} cursor={{ fill: 'var(--surface-hover)' }} contentStyle={{ background: 'var(--surface-floating)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 12 }} />
-               <Bar isAnimationActive={false} shape={<ChartBar count={chartData.length} />} dataKey="rec" name="Receita" fill="var(--series-lime)" radius={[4, 4, 0, 0]} />
-               <Bar isAnimationActive={false} shape={<ChartBar count={chartData.length} series={1} />} dataKey="desp" name="Despesa" fill="var(--series-coral)" radius={[4, 4, 0, 0]} />
-             </BarChart>
-           </ResponsiveContainer>
-           <div className="finance-chart-key"><span style={{ '--series': 'var(--series-lime)' }}>Receita</span><span style={{ '--series': 'var(--series-coral)' }}>Despesa</span></div>
+          <h2>Balanço do período</h2>
+          <div className="finance-chart-total"><CountUp value={m.saldo} format={fmtBRL} /> <small>saldo</small></div>
+          <ResponsiveContainer width="100%" height={200}>
+            <BarChart data={m.chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <XAxis dataKey="name" tick={{ fill: 'var(--text3)', fontSize: 11 }} axisLine={false} tickLine={false} />
+              <Tooltip isAnimationActive={false} formatter={(v) => fmtBRL(v)} cursor={{ fill: 'var(--surface-hover)' }} contentStyle={{ background: 'var(--surface-floating)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 12 }} />
+              <Bar isAnimationActive={false} shape={<ChartBar count={m.chartData.length} />} dataKey="rec" name="Receita" fill="var(--series-lime)" radius={[4, 4, 0, 0]} />
+              <Bar isAnimationActive={false} shape={<ChartBar count={m.chartData.length} series={1} />} dataKey="desp" name="Despesa" fill="var(--series-coral)" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+          <div className="finance-chart-key"><span style={{ '--series': 'var(--series-lime)' }}>Receita</span><span style={{ '--series': 'var(--series-coral)' }}>Despesa</span></div>
         </Card>
         <Card className="finance-pj-chart" style={{ gap: 8 }}>
-           <h2>Despesas por Categoria</h2>
-           {pieData.length ? <>
-             <ResponsiveContainer width="100%" height={170}>
-               <PieChart>
-                 <Tooltip isAnimationActive={false} contentStyle={{ background: 'var(--surface-floating)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 12 }} formatter={(v) => fmtBRL(v)} />
-                 <Pie isAnimationActive={false} shape={<ChartSector count={pieData.length} />} data={pieData} cx="50%" cy="50%" innerRadius={42} outerRadius={62} paddingAngle={2} dataKey="value" stroke="none">
-                   {pieData.map((entry, index) => <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}
-                 </Pie>
-               </PieChart>
-             </ResponsiveContainer>
-             <MotionSequence className="finance-category-key">
-               {pieData.map((entry, index) => (
-                 <div key={entry.name} className="finance-chart-key">
-                   <span style={{ '--series': PIE_COLORS[index % PIE_COLORS.length] }}>{entry.name}</span>
-                   <strong>{fmtBRL(entry.value)}</strong>
-                 </div>
-               ))}
-             </MotionSequence>
-           </> : (
-             <div className="finance-category-empty">
-               <span className="finance-empty-icon"><Icon name="file-text" size={24} /></span>
-               <strong>Nenhuma despesa no período</strong>
-               <small>Consulte outro período ou registre uma despesa.</small>
-               <button type="button" className="btn btn-secondary btn-sm" onClick={() => openModal('negocioDespesa')}>Registrar despesa</button>
-             </div>
-           )}
+          <h2>Despesas por categoria</h2>
+          {m.pieData.length ? <>
+            <ResponsiveContainer width="100%" height={170}>
+              <PieChart>
+                <Tooltip isAnimationActive={false} contentStyle={{ background: 'var(--surface-floating)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 12 }} formatter={(v) => fmtBRL(v)} />
+                <Pie isAnimationActive={false} shape={<ChartSector count={m.pieData.length} />} data={m.pieData} cx="50%" cy="50%" innerRadius={42} outerRadius={62} paddingAngle={2} dataKey="value" stroke="none">
+                  {m.pieData.map((entry, index) => <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}
+                </Pie>
+              </PieChart>
+            </ResponsiveContainer>
+            <MotionSequence className="finance-category-key">
+              {m.pieData.map((entry, index) => (
+                <div key={entry.name} className="finance-chart-key">
+                  <span style={{ '--series': PIE_COLORS[index % PIE_COLORS.length] }}>{entry.name}</span>
+                  <strong>{fmtBRL(entry.value)}</strong>
+                </div>
+              ))}
+            </MotionSequence>
+          </> : (
+            <div className="finance-category-empty">
+              <span className="finance-empty-icon"><Icon name="file-text" size={24} /></span>
+              <strong>Nenhuma despesa no período</strong>
+              <small>Consulte outro período ou registre uma despesa.</small>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => openModal('negocioDespesa')}>Registrar despesa</button>
+            </div>
+          )}
         </Card>
       </MotionSequence>
+
       <div className="finance-pj-planning">
-        {/* Previsão de 3 a 6 meses (T2.4) */}
         <Card className="finance-pj-forecast" style={{ gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <h2>Previsão de Faturamento</h2>
-              </div>
+              <h2>Previsão de faturamento</h2>
               <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>
-                Estimativa · Meta mensal <strong style={{ color: 'var(--text2)', fontWeight: 500 }}>{fmtBRL(forecastInfo.metaMensal)}</strong>
-                {' • '}
-                Ticket médio (12m): <strong style={{ color: 'var(--text2)', fontWeight: 500 }}>{forecastInfo.ticketMedio > 0 ? fmtBRL(forecastInfo.ticketMedio) : 'Sem base'}</strong>
-                {forecastInfo.sampleCount > 0 && ` (${forecastInfo.sampleCount} proj.)`}
+                Meta mensal <strong style={{ color: 'var(--text2)', fontWeight: 500 }}>{fmtBRL(forecast.metaMensal)}</strong>
+                {' • '}Ticket médio (12m): <strong style={{ color: 'var(--text2)', fontWeight: 500 }}>{forecast.ticketMedio > 0 ? fmtBRL(forecast.ticketMedio) : 'sem base'}</strong>
+                {forecast.sampleCount > 0 && ` (${forecast.sampleCount} proj.)`}
               </div>
             </div>
             <div style={{ display: 'inline-flex', background: 'var(--surface-control)', borderRadius: 'var(--radius-pill)', padding: 3, border: '1px solid var(--border)', gap: 2 }}>
               {[3, 6].map(h => (
-                <button
-                  key={h}
-                  type="button"
-                  aria-pressed={forecastHorizon === h}
-                  onClick={() => setForecastHorizon(h)}
-                  style={{
-                    border: 'none',
-                    background: forecastHorizon === h ? 'var(--bg4)' : 'transparent',
-                    color: forecastHorizon === h ? 'var(--text)' : 'var(--text3)',
-                    fontSize: 12,
-                    fontWeight: 500,
-                    padding: '5px 12px',
-                    borderRadius: 'var(--radius-pill)',
-                    cursor: 'pointer',
-                    transition: 'all var(--t-fast)',
-                  }}
-                >
+                <button key={h} type="button" aria-pressed={forecastHorizon === h} onClick={() => setForecastHorizon(h)}
+                  style={{ border: 'none', background: forecastHorizon === h ? 'var(--bg4)' : 'transparent', color: forecastHorizon === h ? 'var(--text)' : 'var(--text3)', fontSize: 12, fontWeight: 500, padding: '5px 12px', borderRadius: 'var(--radius-pill)', cursor: 'pointer' }}>
                   {h} meses
                 </button>
               ))}
             </div>
           </div>
-
           <MotionSequence kind="card" className="forecast-months">
-            {forecastInfo.months.map(m => (
-              <details key={m.monthKey} className="forecast-month">
+            {forecast.months.map(fm => (
+              <details key={fm.monthKey} className="forecast-month">
                 <summary>
-                  <strong>{m.label}</strong>
-                  <span className="forecast-amount"><CountUp value={m.garantido} format={fmtBRL} /> <small>garantidos</small></span>
-                  <span className="forecast-track" aria-hidden="true"><i className="motion-meter" style={{ '--fraction': m.pctGarantido / 100 }} /></span>
-                  <span>{m.faltaFechar > 0 ? `Faltam ${fmtBRL(m.faltaFechar)}` : 'Meta atingida'}</span>
+                  <strong>{fm.label}</strong>
+                  <span className="forecast-amount"><CountUp value={fm.garantido} format={fmtBRL} /> <small>garantidos</small></span>
+                  <span className="forecast-track" aria-hidden="true"><i className="motion-meter" style={{ '--fraction': fm.pctGarantido / 100 }} /></span>
+                  <span>{fm.faltaFechar > 0 ? `Faltam ${fmtBRL(fm.faltaFechar)}` : 'Meta atingida'}</span>
                 </summary>
                 <div className="forecast-breakdown">
-                  <span>Recorrência <strong>{fmtBRL(m.recorrenciaValor)}</strong></span>
-                  <span>Parcelas <strong>{fmtBRL(m.parcelasValor)}</strong></span>
-                  {m.faltaFechar <= 0 ? <span>100% coberto</span> : m.projetosFaltantes > 0 && (
-                    <span title="Calculado pelo ticket médio dos projetos dos últimos 12 meses">≈ {m.projetosFaltantes} proj. p/ meta</span>
+                  <span>Recorrência <strong>{fmtBRL(fm.recorrenciaValor)}</strong></span>
+                  <span>Projetos e avulsos <strong>{fmtBRL(fm.parcelasValor)}</strong></span>
+                  {fm.faltaFechar <= 0 ? <span>100% coberto</span> : fm.projetosFaltantes > 0 && (
+                    <span title="Pelo ticket médio dos projetos dos últimos 12 meses">≈ {fm.projetosFaltantes} proj. para a meta</span>
                   )}
                 </div>
               </details>
             ))}
           </MotionSequence>
-
-          {forecastInfo.openPendingCount > 0 && (
-            <div style={{ paddingTop: 10, borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 12, color: 'var(--text2)' }}>
-              <span>
-                <strong style={{ color: 'var(--amber)', fontWeight: 500 }}>Estimado (projetos em aberto sem parcelas):</strong>{' '}
-                {fmtBRL(forecastInfo.estimadoAbertoValor)} em {forecastInfo.openPendingCount} projeto(s) com pagamento pendente/50% adiantado.
-              </span>
-              <span style={{ fontSize: 11, color: 'var(--text3)' }}>Não somado ao garantido por não ter parcelas agendadas</span>
+          {forecast.openPendingCount > 0 && (
+            <div style={{ paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12, color: 'var(--text2)' }}>
+              <strong style={{ color: 'var(--amber)', fontWeight: 500 }}>Fora da previsão:</strong>{' '}
+              {fmtBRL(forecast.estimadoAbertoValor)} em {forecast.openPendingCount} projeto(s) com pagamento pendente/parcial e sem receitas lançadas.
             </div>
           )}
         </Card>
         <div className="finance-pj-side">
-          {/* Limite MEI / empresa */}
           <Card className="finance-pj-mei" style={{ gap: 10 }}>
             <div className="finance-limit-heading">
-              <h2>Limite Anual {configData.tipoEmpresa || 'Empresa'} ({parseInt(ano) || CURRENT_YEAR})</h2>
-              <Badge variant={pctLimite >= 100 ? 'danger' : alerteLimite ? 'warning' : 'neutral'} emphasis={alerteLimite} dot={false}>
-                {alerteLimite && 'Atenção · '}{pctLimite.toFixed(1)}% do teto utilizado
+              <h2>Limite anual {configData.tipoEmpresa || 'MEI'} ({limite.year})</h2>
+              <Badge variant={limite.pct >= 100 ? 'danger' : limite.alerta ? 'warning' : 'neutral'} emphasis={limite.alerta} dot={false}>
+                {limite.alerta && 'Atenção · '}{limite.pct.toFixed(1)}% do teto
               </Badge>
             </div>
-            <div className="finance-chart-total">{fmtBRL(usadoLimite)} <small>de {fmtBRL(limitValue)}</small></div>
+            <div className="finance-chart-total">{fmtBRL(limite.usado)} <small>lançados de {fmtBRL(limite.limite)}</small></div>
             <div style={{ height: 6, background: 'var(--surface-control)', borderRadius: 999, overflow: 'hidden' }}>
-              <div className="motion-meter" style={{ height: '100%', '--fraction': pctLimite / 100, background: pctLimite >= 100 ? 'var(--red)' : pctLimite >= 80 ? 'var(--amber)' : 'var(--green)', borderRadius: 999 }} />
+              <div className="motion-meter" style={{ height: '100%', '--fraction': limite.pct / 100, background: limite.pct >= 100 ? 'var(--red)' : limite.pct >= 80 ? 'var(--amber)' : 'var(--green)', borderRadius: 999 }} />
             </div>
           </Card>
-
-          {/* Painel Despesas Fixas do Negócio + DAS do MEI (expansível sob demanda para evitar sobrecarga visual) */}
-          {(() => {
-            const fixasNegocio = (data.despesasFixas || []).filter(d => d.contexto === 'negocio');
-            const dasItem = fixasNegocio.find(d => (d.descricao || '').toUpperCase().includes('DAS'));
-            const isJanuaryOrOutdatedDas = dasItem && (now.getMonth() === 0 || (dasItem.valorReajustaEm && Number(dasItem.valorReajustaEm) < CURRENT_YEAR)) && String(dasItem.valorReajustaEm || '') !== String(CURRENT_YEAR);
-            const totalFixasMes = fixasNegocio.reduce((s, d) => s + (Number(d.valor) || 0), 0);
-
-            return (
-              <Card className="finance-pj-fixed" style={{ gap: 12, padding: '14px 18px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text)' }}>Despesas Fixas do Negócio</span>
-                    <span style={{ fontSize: 11.5, color: 'var(--text2)', background: 'var(--surface-control)', padding: '2px 10px', borderRadius: 999, fontVariantNumeric: 'tabular-nums' }}>
-                      {fixasNegocio.length} cadastrada(s) • {fmtBRL(totalFixasMes)}/mês
-                    </span>
-                    {isJanuaryOrOutdatedDas && (
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          fontSize: 11,
-                          fontWeight: 500,
-                          padding: '3px 10px',
-                          borderRadius: 999,
-                          background: 'var(--amber-bg)',
-                          color: 'var(--amber)',
-                          cursor: 'pointer',
-                        }}
-                        onClick={() => openModal('despesaFixa', dasItem.id)}
-                        title="Clique para atualizar o valor anual do DAS"
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}>
-                          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
-                          <path d="M12 9v4M12 17h.01" />
-                        </svg>
-                        <span>Atualizar valor do DAS ({CURRENT_YEAR})</span>
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    {fixasNegocio.length > 0 && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-ghost"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12 }}
-                        onClick={() => setShowFixedExpenses(v => !v)}
-                        aria-expanded={showFixedExpenses}
-                      >
-                        <span>{showFixedExpenses ? 'Ocultar lista' : 'Ver detalhes'}</span>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 13, height: 13, transform: showFixedExpenses ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s ease' }}><path d="m6 9 6 6 6-6"/></svg>
-                      </button>
-                    )}
-                    {!dasItem && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-secondary"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: 'var(--amber)' }}
-                        onClick={() =>
-                          openModal('despesaFixa', null, {
-                            contexto: 'negocio',
-                            descricao: 'DAS MEI',
-                            dia: '20',
-                            categoria: 'Impostos',
-                            valor: 75.9,
-                            valorReajustaEm: String(CURRENT_YEAR),
-                          })
-                        }
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}><path d="M12 5v14M5 12h14"/></svg>
-                        <span>Adicionar DAS do MEI (dia 20)</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-secondary"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5 }}
-                      onClick={() => openModal('despesaFixa', null, { contexto: 'negocio' })}
-                    >
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 12, height: 12 }}><path d="M12 5v14M5 12h14"/></svg>
-                      <span>Nova Despesa Fixa</span>
-                    </button>
-                  </div>
-                </div>
-
-                {showFixedExpenses && fixasNegocio.length > 0 && (
-                  <MotionSequence kind="card" className="finance-pj-fixed-grid" style={{ paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-                    {fixasNegocio.map(df => (
-                      <div
-                        key={df.id}
-                        className="finance-pj-fixed-item"
-                      >
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {df.descricao}
-                          </div>
-                          <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
-                            Dia {df.dia || 1} • {df.categoria || 'Impostos'}
-                          </div>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                          <span style={{ fontWeight: 600, color: 'var(--red)', fontVariantNumeric: 'tabular-nums' }}>{fmtBRL(df.valor)}</span>
-                          <button className="row-btn" onClick={() => openModal('despesaFixa', df.id)} title="Editar">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg>
-                          </button>
-                          <button className="row-btn del" onClick={() => deleteItem('despesasFixas', df.id, df.descricao)} title="Excluir">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </MotionSequence>
-                )}
-              </Card>
-            );
-          })()}
+          <DespesasFixasPanel contexto="negocio" />
         </div>
       </div>
+
       <div className="finance-pj-section-heading"><h2>Lançamentos</h2><span>Movimentações do período selecionado</span></div>
       {viewMode === 'cols' ? (
         <div className="finance-cols">
           <MotionSequence kind="card" className="finance-col">
-            <div className="finance-col-head" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span className="finance-col-title green" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 14, height: 14 }}><path d="m18 15-6-6-6 6"/></svg>
-                    Receitas
-                  </span>
-                  <button className="btn btn-sm btn-primary" onClick={() => openModal('negocioReceita')} title="Nova Receita">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12 }}><path d="M12 5v14M5 12h14" /></svg>
-                  </button>
-                </div>
-                <span className="finance-col-total green">{fmtBRL(rec)}</span>
-              </div>
-              <div style={{ display: 'flex', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10, justifyContent: 'flex-start', flexWrap: 'wrap' }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--green)', background: 'var(--green-bg)', padding: '3px 10px', borderRadius: 999 }}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 10, height: 10 }}><polyline points="20 6 9 17 4 12" /></svg>
-                  {countRecebido} recebida(s) • {fmtBRL(recRecebido)}
-                </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--amber)', background: 'var(--amber-bg)', padding: '3px 10px', borderRadius: 999 }}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 10, height: 10 }}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                  {countAReceber} a receber • {fmtBRL(recAReceber)}
-                </span>
-              </div>
-            </div>
+            <ColumnHead title="Receitas" tone="green" total={m.rec} onAdd={() => openModal('negocioReceita')} addLabel="Nova receita">
+              <span style={pill('var(--green-bg)', 'var(--green)')}>{m.countRecebido} recebida(s) • {fmtBRL(m.recRecebido)}</span>
+              <span style={pill('var(--amber-bg)', 'var(--amber)')}>{m.countAReceber} a receber • {fmtBRL(m.recAReceber)}</span>
+            </ColumnHead>
             <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <select className="filter-select" style={{ flex: 1, minWidth: 110 }} aria-label="Tipo de receita" value={tipoRec} onChange={e => setTipoRec(e.target.value)}>
-                <option value="">Todos os tipos</option>
-                <option value="Projeto">Projeto</option>
-                <option value="Recorrência">Recorrência</option>
-                <option value="Avulso">Avulso</option>
+                <option value="">Todos os tipos</option><option value="Projeto">Projeto</option><option value="Recorrência">Recorrência</option><option value="Avulso">Avulso</option>
               </select>
               <select className="filter-select" style={{ flex: 1, minWidth: 110 }} aria-label="Status da receita" value={statusRec} onChange={e => setStatusRec(e.target.value)}>
-                <option value="">Recebido + A receber</option>
-                <option value="recebido">Recebido</option>
-                <option value="areceber">A receber</option>
+                <option value="">Recebidas e a receber</option><option value="recebido">Recebidas</option><option value="areceber">A receber</option>
               </select>
               <select className="filter-select" style={{ flex: 1, minWidth: 110 }} aria-label="Categoria de receita" value={catRec} onChange={e => setCatRec(e.target.value)}>
-                <option value="">Todas categorias</option>
-                {(configData.categoriasReceita || []).map(c => <option key={c}>{c}</option>)}
+                <option value="">Todas as categorias</option>{catsRec.map(c => <option key={c}>{c}</option>)}
               </select>
-              <div className="search-wrap" style={{ flex: 1, minWidth: 130 }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-                <input className="filter-input" style={{ width: '100%', minWidth: 0 }} placeholder="Buscar..." aria-label="Buscar receitas" value={searchRec} onChange={e => setSearchRec(e.target.value)} />
-              </div>
             </div>
-            <FinanceColList list={receitas} isRec={true} showNf={true} selectedItems={selectedItems} toggleSelect={toggleSelect} colPrefix="negocio"
-              onEdit={id => openModal('negocioReceita', id)} onDelete={(id, desc) => deleteItem('negocio', id, desc)} />
+            <FinanceColList list={m.receitas} col="negocio" showNf onEdit={onEdit} onDelete={onDelete} />
           </MotionSequence>
           <MotionSequence kind="card" className="finance-col">
-          <div className="finance-col-head" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span className="finance-col-title red" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 14, height: 14 }}><path d="m6 9 6 6 6-6"/></svg>
-                  Despesas
-                </span>
-                <button className="btn btn-sm btn-danger" onClick={() => openModal('negocioDespesa')} title="Nova Despesa">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12 }}><path d="M12 5v14M5 12h14" /></svg>
-                </button>
-              </div>
-              <span className="finance-col-total red">{fmtBRL(desp)}</span>
+            <ColumnHead title="Despesas" tone="red" total={m.desp} onAdd={() => openModal('negocioDespesa')} addLabel="Nova despesa">
+              <span style={pill('var(--green-bg)', 'var(--green)')}>{m.despPagas} paga(s)</span>
+              <span style={pill('var(--amber-bg)', 'var(--amber)')}>{m.despPendentes} pendente(s)</span>
+            </ColumnHead>
+            <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <select className="filter-select" style={{ flex: 1, minWidth: 110 }} aria-label="Status da despesa" value={statusDesp} onChange={e => setStatusDesp(e.target.value)}>
+                <option value="">Pagas e pendentes</option><option value="pago">Pagas</option><option value="pendente">Pendentes</option>
+              </select>
+              <select className="filter-select" style={{ flex: 1, minWidth: 110 }} aria-label="Categoria de despesa" value={catDesp} onChange={e => setCatDesp(e.target.value)}>
+                <option value="">Todas as categorias</option>{catsDesp.map(c => <option key={c}>{c}</option>)}
+              </select>
             </div>
-            <div style={{ display: 'flex', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10, justifyContent: 'flex-start' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--green)', background: 'var(--green-bg)', padding: '3px 10px', borderRadius: 999 }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 10, height: 10 }}><polyline points="20 6 9 17 4 12" /></svg>
-                {despesas.filter(d => !d.cartao && d.pago).length} pagas
-              </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--amber)', background: 'var(--amber-bg)', padding: '3px 10px', borderRadius: 999 }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 10, height: 10 }}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                {despesas.filter(d => !d.cartao && !d.pago).length} pendentes
-              </span>
-            </div>
-          </div>
-          <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', display: 'flex', gap: 8 }}>
-            <select className="filter-select" style={{ flex: 1 }} aria-label="Categoria de despesa" value={catDesp} onChange={e => setCatDesp(e.target.value)}>
-              <option value="">Todas categorias</option>
-              {(configData.categoriasNegocioDespesa || []).map(c => <option key={c}>{c}</option>)}
-            </select>
-            <div className="search-wrap" style={{ flex: 1 }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-              <input className="filter-input" style={{ width: '100%', minWidth: 0 }} placeholder="Buscar..." aria-label="Buscar despesas" value={searchDesp} onChange={e => setSearchDesp(e.target.value)} />
-            </div>
-          </div>
-          <FinanceColList list={despesas} isRec={false} showNf={true} showPayStatus={true} selectedItems={selectedItems} toggleSelect={toggleSelect} colPrefix="negocio"
-            onEdit={id => openModal('negocioDespesa', id)} onDelete={(id, desc) => deleteItem('negocio', id, desc)} />
-        </MotionSequence>
-      </div>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th style={{ width: 30 }}><input type="checkbox" onChange={() => useDash.getState().selectAll('negocio', filtered.map(x => x.id).join(','))} /></th>
-                <th>Data</th>
-                <th>Tipo</th>
-                <th>Descrição / Entidade</th>
-                <th>Categoria</th>
-                <th>Valor</th>
-                <th>NF</th>
-                <th>Conta / Cartão</th>
-                <th></th>
-              </tr>
-            </thead>
-            <MotionSequence as="tbody">
-              {!filtered.length ? (
-                <tr><td colSpan={9}><div className="finance-col-empty">Nenhum lançamento no extrato</div></td></tr>
-              ) : (() => {
-                const seenExtratoGroups = new Set();
-                const rows = [];
-                for (const m of filtered) {
-                  const grupoId = m.parcelamento?.grupoId;
-                  if (grupoId) {
-                    if (seenExtratoGroups.has(grupoId)) continue;
-                    seenExtratoGroups.add(grupoId);
-
-                    const groupItems = (data.negocio || [])
-                      .filter(x => x.parcelamento?.grupoId === grupoId)
-                      .sort((a, b) => (a.parcelamento?.parcela || 0) - (b.parcelamento?.parcela || 0));
-                    const itemsToRender = groupItems.length ? groupItems : [m];
-                    const totalParcelas = m.parcelamento.total || itemsToRender.length;
-                    const isItemPaid = (x) => x.tipo === 'Receita' ? isReceitaRecebida(x, todayISO) : !!x.pago;
-                    const pagasCount = itemsToRender.filter(isItemPaid).length;
-                    const faltamValor = itemsToRender.filter(x => !isItemPaid(x)).reduce((s, x) => s + (Number(x.valor) || 0), 0);
-                    const baseDesc = stripInstallmentSuffix(m.descricao || 'Parcelamento');
-                    const isExpanded = !!expandedExtratoGroups[grupoId];
-
-                    rows.push(
-                      <tr key={`ext_group_${grupoId}`} className="row-in" style={{ background: isExpanded ? 'var(--bg3)' : undefined }}>
-                        <td>
-                          <button
-                            type="button"
-                            className="row-btn"
-                            onClick={() => setExpandedExtratoGroups(p => ({ ...p, [grupoId]: !p[grupoId] }))}
-                            title={isExpanded ? 'Recolher parcelas' : 'Expandir parcelas'}
-                            style={{ width: 22, height: 22 }}
-                          >
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12, transform: isExpanded ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}>
-                              <polyline points="9 18 15 12 9 6" />
-                            </svg>
-                          </button>
-                        </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(m.data)}</td>
-                        <td>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 4, background: m.tipo === 'Receita' ? 'var(--green-bg)' : 'var(--red-bg)', color: m.tipo === 'Receita' ? 'var(--green)' : 'var(--red)' }}>
-                              {m.tipo === 'Receita' ? 'Receita' : 'Despesa'}
-                            </span>
-                            {m.tipo === 'Receita' && <ReceitaTipoChip tipo={getReceitaTipo(m)} />}
-                          </div>
-                        </td>
-                        <td style={{ cursor: 'pointer' }} onClick={() => setExpandedExtratoGroups(p => ({ ...p, [grupoId]: !p[grupoId] }))}>
-                          <div style={{ fontWeight: 600 }}>
-                            {baseDesc}{' '}
-                            <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700, marginLeft: 4 }}>
-                              • {pagasCount}/{totalParcelas} pagas • {faltamValor > 0 ? `faltam ${fmtBRL(faltamValor)}` : 'quitado'}
-                            </span>
-                          </div>
-                          {m.entidade && <div style={{ fontSize: 11, color: 'var(--text3)' }}>{m.entidade}</div>}
-                        </td>
-                        <td>{m.categoria ? <Badge variant="neutral" size="sm" dot={false}>{m.categoria}</Badge> : '-'}</td>
-                        <td>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                            <span style={{ fontWeight: 600, color: m.tipo === 'Receita' ? 'var(--green)' : 'var(--text)' }}>
-                              {m.tipo === 'Despesa' ? '-' : ''}{fmtBRL(m.valor)}
-                            </span>
-                            <PayStatusPill id={m.id} pago={isItemPaid(m)} colPrefix="negocio" isRec={m.tipo === 'Receita'} />
-                          </div>
-                        </td>
-                        <td>
-                          {m.tipo === 'Receita' && m.nf ? (
-                            <span style={{ fontSize: 11, color: m.nf === 'pendente' ? 'var(--amber)' : 'var(--text2)' }}>
-                              {m.nf === 'sim' ? 'Emitida' : m.nf === 'pendente' ? 'Pendente' : 'Sem NF'}
-                            </span>
-                          ) : '-'}
-                        </td>
-                        <td><span style={{ fontSize: 12 }}>{m.cartao ? 'Cartão' : (m.contaCaixa || 'Padrão')}</span></td>
-                        <td>
-                          <div className="row-actions">
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-secondary"
-                              style={{ fontSize: 10, padding: '2px 7px' }}
-                              onClick={() => setExpandedExtratoGroups(p => ({ ...p, [grupoId]: !p[grupoId] }))}
-                            >
-                              {isExpanded ? 'Ocultar' : `Parcelas (${totalParcelas})`}
-                            </button>
-                            <button
-                              className="btn btn-sm finance-delete-group"
-                              onClick={() => useDash.getState().bulkDeleteParcelamento(grupoId)}
-                              title="Excluir todas as parcelas do grupo"
-                            >
-                              Excluir grupo
-                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-
-                    if (isExpanded) {
-                      for (const inst of itemsToRender) {
-                        rows.push(
-                          <tr key={inst.id} style={{ background: 'var(--bg2)', fontSize: 12 }}>
-                            <td>
-                              <input type="checkbox" checked={selectedItems.includes(inst.id)} onChange={() => toggleSelect('negocio', inst.id)} />
-                            </td>
-                            <td style={{ whiteSpace: 'nowrap', paddingLeft: 20, color: 'var(--text2)' }}>{fmtDate(inst.data)}</td>
-                            <td>
-                              <span style={{ fontFamily: 'var(--mono)', fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-bg)', padding: '2px 6px', borderRadius: 99 }}>
-                                Parcela {inst.parcelamento?.parcela}/{totalParcelas}
-                              </span>
-                            </td>
-                            <td style={{ color: 'var(--text2)' }}>{inst.descricao}</td>
-                            <td><span style={{ fontSize: 11, color: 'var(--text3)' }}>{inst.categoria || '-'}</span></td>
-                            <td>
-                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                                <span style={{ fontWeight: 600, color: inst.tipo === 'Receita' ? 'var(--green)' : 'var(--text)' }}>
-                                  {fmtBRL(inst.valor)}
-                                </span>
-                                <PayStatusPill id={inst.id} pago={isItemPaid(inst)} colPrefix="negocio" isRec={inst.tipo === 'Receita'} />
-                              </div>
-                            </td>
-                            <td>{inst.nf === 'sim' ? 'Emitida' : inst.nf === 'pendente' ? 'Pendente' : 'Sem NF'}</td>
-                            <td>{inst.formaPagamento || 'PIX'}</td>
-                            <td>
-                              <div className="row-actions">
-                                {inst.tipo === 'Receita' && (
-                                  <button className="row-btn" style={{ color: 'var(--blue)' }} onClick={() => generateReciboPDF(inst, configData)} title="Gerar Recibo PDF">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
-                                  </button>
-                                )}
-                                <button className="row-btn" onClick={() => openModal(inst.tipo === 'Receita' ? 'negocioReceita' : 'negocioDespesa', inst.id)} title="Editar">
-                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg>
-                                </button>
-                                <button className="row-btn del" onClick={() => deleteItem('negocio', inst.id, inst.descricao)} title="Excluir">
-                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      }
-                    }
-                    continue;
-                  }
-
-                  rows.push(
-                    <tr key={m.id} className="row-in">
-                      <td><input type="checkbox" checked={selectedItems.includes(m.id)} onChange={() => toggleSelect('negocio', m.id)} /></td>
-                      <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(m.data)}</td>
-                      <td>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 4, background: m.tipo === 'Receita' ? 'var(--green-bg)' : 'var(--red-bg)', color: m.tipo === 'Receita' ? 'var(--green)' : 'var(--red)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 11, height: 11 }}>
-                              {m.tipo === 'Receita' ? <path d="m18 15-6-6-6 6"/> : <path d="m6 9 6 6 6-6"/>}
-                            </svg>
-                            {m.tipo === 'Receita' ? 'Receita' : 'Despesa'}
-                          </span>
-                          {m.tipo === 'Receita' && <ReceitaTipoChip tipo={getReceitaTipo(m)} />}
-                        </div>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: 500 }}>{m.descricao || '-'}</div>
-                        {m.entidade && <div style={{ fontSize: 11, color: 'var(--text3)' }}>{m.entidade}</div>}
-                      </td>
-                      <td>{m.categoria ? <Badge variant="neutral" size="sm" dot={false}>{m.categoria}</Badge> : '-'}</td>
-                      <td>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                          <span style={{ fontWeight: 600, color: m.tipo === 'Receita' ? 'var(--green)' : 'var(--text)' }}>
-                            {m.tipo === 'Despesa' ? '-' : ''}{fmtBRL(m.valor)}
-                          </span>
-                          {m.tipo === 'Receita' && (
-                            <PayStatusPill id={m.id} pago={isReceitaRecebida(m, todayISO)} colPrefix="negocio" isRec={true} />
-                          )}
-                          {m.tipo === 'Despesa' && !m.cartao && (
-                            <PayStatusPill id={m.id} pago={!!m.pago} colPrefix="negocio" />
-                          )}
-                        </div>
-                      </td>
-                      <td>
-                        {m.tipo === 'Receita' && m.nf ? (
-                          <span style={{ fontSize: 11, color: m.nf === 'pendente' ? 'var(--amber)' : 'var(--text2)' }}>
-                            {m.nf === 'sim' ? 'Emitida' : m.nf === 'pendente' ? 'Pendente' : 'Sem NF'}
-                          </span>
-                        ) : '-'}
-                      </td>
-                      <td><span style={{ fontSize: 12 }}>{m.cartao ? 'Cartão' : (m.contaCaixa || 'Padrão')}</span></td>
-                      <td>
-                        <div className="row-actions">
-                          {m.tipo === 'Receita' && (
-                            <button className="row-btn" style={{ color: 'var(--blue)' }} onClick={() => generateReciboPDF(m, configData)} title="Gerar Recibo PDF">
-                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
-                            </button>
-                          )}
-                          <button className="row-btn" onClick={() => openModal(m.tipo === 'Receita' ? 'negocioReceita' : 'negocioDespesa', m.id)} title="Editar">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg>
-                          </button>
-                          <button className="row-btn del" onClick={() => deleteItem('negocio', m.id, m.descricao)} title="Excluir">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                }
-                return rows;
-              })()}
-            </MotionSequence>
-          </table>
+            <FinanceColList list={m.despesas} col="negocio" onEdit={onEdit} onDelete={onDelete} />
+          </MotionSequence>
         </div>
+      ) : (
+        <ExtratoTable list={[...m.receitas, ...m.despesas].sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')))} col="negocio" showNf onEdit={onEdit} onDelete={onDelete} />
       )}
     </div>
   );
 }
 
+// ═══════════════════════════ FINANÇAS PESSOAIS ═══════════════════════════
 export function FinancasPessoaisPage() {
   const data = useDash(s => s.data);
   const configData = useDash(s => s.configData);
   const openModal = useDash(s => s.openModal);
   const deleteItem = useDash(s => s.deleteItem);
-  const selectedItems = useDash(s => s.selectedItems);
-  const toggleSelect = useDash(s => s.toggleSelect);
-  const exportFinancasCSV = useDash(s => s.exportFinancasCSV);
   const saveMetaInvestimento = useDash(s => s.saveMetaInvestimento);
-
-  const [editingMeta, setEditingMeta] = useState(false);
-  const [metaInput, setMetaInput] = useState('');
-  const now = new Date();
-  const [ano, setAno] = useState(String(CURRENT_YEAR));
-  const [mes, setMes] = useState(String(now.getMonth()));
+  const setConfigFlag = useDash(s => s.setConfigFlag);
+  const contarNegocio = configData.pfContarNegocio !== false;
+  const period = usePeriodState();
+  const { ano, mes, busca, viewMode } = period;
   const [catRec, setCatRec] = useState('');
   const [catDesp, setCatDesp] = useState('');
   const [tipoDesp, setTipoDesp] = useState('');
-  const [searchRec, setSearchRec] = useState('');
-  const [searchDesp, setSearchDesp] = useState('');
-  const [viewMode, setViewMode] = useState('cols');
-  const [expandedExtratoGroups, setExpandedExtratoGroups] = useState({});
+  const [editingMeta, setEditingMeta] = useState(false);
+  const [metaInput, setMetaInput] = useState('');
+  const today = localISO();
 
-  const { filtered, receitas, despesas, rec, desp, saldo, cartao, totalInvestido } = useMemo(() => {
-    const list = data.pessoal.filter(f => {
-      if (!f.data) return false;
-      const d = new Date(f.data + 'T12:00:00');
-      if (ano && d.getFullYear() !== parseInt(ano)) return false;
-      if (mes !== '' && d.getMonth() !== parseInt(mes)) return false;
-      return true;
-    }).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+  const m = useMemo(() => computePFMetrics(data.pessoal, {
+    ano, mes, busca, catRec, catDesp, tipoDesp, today, negocio: contarNegocio ? data.negocio : null,
+  }), [data.pessoal, data.negocio, contarNegocio, ano, mes, busca, catRec, catDesp, tipoDesp, today]);
 
-    const recList = list.filter(p => p.tipo === 'Receita').filter(p => {
-      if (catRec && p.categoria !== catRec) return false;
-      if (searchRec && !((p.descricao || '') + (p.categoria || '')).toLowerCase().includes(searchRec.toLowerCase())) return false;
-      return true;
-    });
-    const despList = list.filter(p => p.tipo === 'Despesa').filter(p => {
-      if (catDesp && p.categoria !== catDesp) return false;
-      if (tipoDesp === 'investimento' && !p.investimento) return false;
-      if (tipoDesp === 'cartao' && !p.cartao) return false;
-      if (tipoDesp === 'fixa' && !p.despesaFixaId && p.origemAutomatica !== 'despesaFixa') return false;
-      if (tipoDesp === 'comum' && (p.investimento || p.cartao || p.despesaFixaId || p.origemAutomatica === 'despesaFixa')) return false;
-      if (searchDesp && !((p.descricao || '') + (p.categoria || '')).toLowerCase().includes(searchDesp.toLowerCase())) return false;
-      return true;
-    });
+  const metaMensal = toNumber(configData.metaInvestimento) || 1500;
+  const metaPeriodo = metaInvestimentoDoPeriodo(metaMensal, mes);
+  const pctMeta = metaPeriodo > 0 ? Math.min((m.totalInvestido / metaPeriodo) * 100, 100) : 0;
+  const hasReceitas = m.receitas.length > 0 || data.pessoal.some(x => x.tipo === 'Receita');
 
-    const totalRec = recList.reduce((s, p) => s + (p.valor || 0), 0);
-    const totalDesp = despList.filter(p => !p.investimento).reduce((s, p) => s + (p.valor || 0), 0);
-    const totalInvestido = despList.filter(p => p.investimento).reduce((s, p) => s + (p.valor || 0), 0);
-    return {
-      filtered: list,
-      receitas: recList,
-      despesas: despList,
-      rec: totalRec,
-      desp: totalDesp,
-      saldo: totalRec - totalDesp - totalInvestido,
-      cartao: despList.filter(p => p.cartao).reduce((s, p) => s + (p.valor || 0), 0),
-      totalInvestido
-    };
-  }, [data.pessoal, ano, mes, catRec, catDesp, tipoDesp, searchRec, searchDesp]);
-
-  const metaVal = configData.metaInvestimento || 1500;
-
-  const startEditMeta = () => {
-    setMetaInput(String(metaVal));
-    setEditingMeta(true);
-  };
-
+  const onEdit = (item) => openModal(item.tipo === 'Receita' ? 'pessoalReceita' : item.investimento ? 'pessoalInvestimento' : 'pessoalDespesa', item.id);
+  const onDelete = (item) => deleteItem('pessoal', item.id, item.descricao);
   const handleSaveMeta = async () => {
-    const val = parseFloat(metaInput) || 0;
-    await saveMetaInvestimento(val);
+    await saveMetaInvestimento(parseFloat(metaInput) || 0);
     setEditingMeta(false);
   };
 
-  const filterMonth = mes !== '' ? parseInt(mes) : now.getMonth();
-  const mesNome = MESES[filterMonth];
-  const cartaoExtra = configData.cartaoNome
-    ? `${configData.cartaoNome}${configData.cartaoVenc ? ' - Venc. ' + String(configData.cartaoVenc).padStart(2, '0') + '/' + String(filterMonth + 1).padStart(2, '0') : ''}`
-    : '';
+  const despesasCol = (
+    <MotionSequence kind="card" className="finance-col">
+      <ColumnHead title="Despesas" tone="red" total={m.desp} onAdd={() => openModal('pessoalDespesa')} addLabel="Nova despesa"
+        extraButtons={
+          <button type="button" className="btn btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'rgba(245,158,11,0.12)', color: 'var(--amber)', border: '1px solid rgba(245,158,11,0.2)', fontWeight: 600 }} onClick={() => openModal('pessoalInvestimento')} title="Novo investimento">
+            {ICONS.invest}Investir
+          </button>
+        }>
+        <span style={pill('var(--green-bg)', 'var(--green)')}>{m.despPagas} paga(s)</span>
+        <span style={pill('var(--amber-bg)', 'var(--amber)')}>{m.despPendentes} pendente(s)</span>
+        {m.cartao > 0 && <span style={pill('var(--blue-bg)', 'var(--blue)')}>Cartão {fmtBRL(m.cartao)}</span>}
+      </ColumnHead>
+      <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <select className="filter-select" style={{ flex: 1, minWidth: 110 }} aria-label="Tipo de despesa" value={tipoDesp} onChange={e => setTipoDesp(e.target.value)}>
+          <option value="">Todos os tipos</option><option value="comum">Avulsa</option><option value="fixa">Fixa</option><option value="cartao">Cartão de crédito</option><option value="investimento">Investimento</option>
+        </select>
+        <select className="filter-select" style={{ flex: 1, minWidth: 110 }} aria-label="Categoria de despesa" value={catDesp} onChange={e => setCatDesp(e.target.value)}>
+          <option value="">Todas as categorias</option>{(configData.categoriasPessoal || []).map(c => <option key={c}>{c}</option>)}
+        </select>
+      </div>
+      <FinanceColList list={m.despesas} col="pessoal" onEdit={onEdit} onDelete={onDelete} />
+    </MotionSequence>
+  );
 
   return (
     <div className="finance-pf-page">
       <div className="page-header">
-        <div><span className="finance-pf-eyebrow">Gestão financeira • PF</span><WaveTitle className="page-title">Finanças Pessoais</WaveTitle><p className="finance-pf-description">Receitas, despesas e seus investimentos.</p></div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn btn-secondary" onClick={() => openModal('importFinancas', 'pessoal')}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
-            Importar Dados
-          </button>
-          <button className="btn btn-secondary" onClick={() => exportFinancasCSV('pessoal', filtered, `financas_pessoais_${ano}_${mes !== '' ? MESES[parseInt(mes)] : 'ano'}.csv`)}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14 }}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-            Exportar CSV
-          </button>
-        </div>
+        <div><span className="finance-pf-eyebrow">Gestão financeira • PF</span><WaveTitle className="page-title">Finanças Pessoais</WaveTitle><p className="finance-pf-description">Despesas, investimentos e entradas pessoais.</p></div>
       </div>
-      <div className="finance-period" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span className="finance-period-label">Período:</span>
-          <CustomSelect
-            variant="filter"
-            ariaLabel="Ano" value={ano}
-            onChange={e => setAno(e.target.value)}
-            placeholder="Todos"
-            options={[
-              { value: '', label: 'Todos' },
-              ...YEARS.map(y => ({ value: String(y), label: String(y) }))
-            ]}
-          />
-          <CustomSelect
-            variant="filter"
-            ariaLabel="Mês" value={mes}
-            onChange={e => setMes(e.target.value)}
-            placeholder="Todo ano"
-            options={[
-              { value: '', label: 'Todo ano' },
-              ...MESES.map((m, i) => ({ value: String(i), label: m }))
-            ]}
-          />
-        </div>
-        <div style={{ display: 'inline-flex', background: 'var(--surface-control)', borderRadius: 'var(--radius-pill)', padding: 3, border: '1px solid var(--border)', gap: 2 }}>
-          <button className="btn btn-sm" style={{ background: viewMode === 'cols' ? 'var(--bg4)' : 'transparent', color: viewMode === 'cols' ? 'var(--text)' : 'var(--text3)', border: 'none', borderRadius: 'var(--radius-pill)', minHeight: 30, padding: '4px 12px' }} aria-pressed={viewMode === 'cols'} onClick={() => setViewMode('cols')}>Colunas</button>
-          <button className="btn btn-sm" style={{ background: viewMode === 'extrato' ? 'var(--bg4)' : 'transparent', color: viewMode === 'extrato' ? 'var(--text)' : 'var(--text3)', border: 'none', borderRadius: 'var(--radius-pill)', minHeight: 30, padding: '4px 12px' }} aria-pressed={viewMode === 'extrato'} onClick={() => setViewMode('extrato')}>Extrato</button>
-        </div>
-      </div>
+
+      <PeriodBar col="pessoal" {...period} filtered={m.filtered} />
+
       <MotionSequence className="finance-pf-kpis" role="group" aria-label="Indicadores pessoais do período">
-        <HeaderMetric icon="plus" tone="var(--green)" label="Total Receitas" value={rec} format={fmtBRL} description="Entradas do período filtrado" />
-        <HeaderMetric order={1} icon="activity" label="Saldo" value={saldo} format={fmtBRL} description="Após despesas e investimentos" tone={saldo < 0 ? 'var(--red)' : undefined} />
-        <HeaderMetric order={2} icon="minus" tone="var(--red)" label="Total Despesas" value={desp} format={fmtBRL} description="Consumo, sem aportes de investimento" />
+        <Card className="finance-pf-goal">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <span className="summary-card-label" style={{ margin: 0 }}>Entradas</span>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text3)', cursor: 'pointer' }} title="Soma o que entrou no negócio (receitas recebidas, valor líquido) menos as despesas do negócio">
+              <input type="checkbox" checked={contarNegocio} onChange={e => setConfigFlag('pfContarNegocio', e.target.checked)} />
+              Contar negócio
+            </label>
+          </div>
+          <span className="summary-card-val" style={{ color: 'var(--green)' }}><CountUp value={m.entradas} format={fmtBRL} /></span>
+          <span style={{ fontSize: 11, color: 'var(--text3)' }}>
+            {contarNegocio
+              ? <>Negócio {fmtBRL(m.negocioResultado)} <span title="Receitas recebidas (líquido) menos despesas do negócio">({fmtBRL(m.negocioRecebido)} − {fmtBRL(m.negocioDespesas)})</span>{m.rec > 0 && <> · pessoais {fmtBRL(m.rec)}</>}</>
+              : 'Só receitas pessoais do período'}
+          </span>
+        </Card>
+        <HeaderMetric order={1} icon="activity" label="Saldo" value={m.saldo} format={fmtBRL} description="Entradas − despesas − investimentos" tone={m.saldo < 0 ? 'var(--red)' : undefined} />
+        <HeaderMetric order={2} icon="minus" tone="var(--red)" label="Despesas" value={m.desp} format={fmtBRL} description="Consumo, sem investimentos" />
         <Card className="finance-pf-goal">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="summary-card-label" style={{ margin: 0 }}>Meta de Investimento</span>
+            <span className="summary-card-label" style={{ margin: 0 }}>Meta de investimento {mes === '' ? 'do ano' : 'do mês'}</span>
             {editingMeta ? (
-              <div style={{ display: 'flex', gap: 4, zIndex: 10 }}>
-                <button className="btn btn-xs btn-primary" onClick={handleSaveMeta} style={{ padding: '2px 6px', fontSize: 10, background: 'var(--amber)', borderColor: 'var(--amber)', color: '#000' }}>Salvar</button>
-                <button className="btn btn-xs btn-secondary" onClick={() => setEditingMeta(false)} style={{ padding: '2px 6px', fontSize: 10 }} aria-label="Cancelar edição da meta">Cancelar</button>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button type="button" className="btn btn-xs btn-primary" onClick={handleSaveMeta} style={{ padding: '2px 6px', fontSize: 10 }}>Salvar</button>
+                <button type="button" className="btn btn-xs btn-secondary" onClick={() => setEditingMeta(false)} style={{ padding: '2px 6px', fontSize: 10 }}>Cancelar</button>
               </div>
             ) : (
-              <button className="row-btn" onClick={startEditMeta}
-                title="Ajustar Meta Mensal"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 12, height: 12 }}><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg>
-              </button>
+              <button type="button" className="row-btn" onClick={() => { setMetaInput(String(metaMensal)); setEditingMeta(true); }} title="Ajustar meta mensal">{ICONS.edit}</button>
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <span className="summary-card-val"><CountUp value={totalInvestido} format={fmtBRL} order={3} /></span>
+            <span className="summary-card-val"><CountUp value={m.totalInvestido} format={fmtBRL} order={3} /></span>
             <span style={{ fontSize: 11, color: 'var(--text3)' }}>
               de {editingMeta ? (
                 <span style={{ display: 'inline-block', verticalAlign: 'middle' }}>
-                  <NumberStepper                    mode="currency"                    value={metaInput}                    onChange={setMetaInput}                    style={{ width: 120, height: 26, fontSize: 11, display: 'inline-flex' }}
-                    className="form-input"
-                  />
+                  <NumberStepper mode="currency" value={metaInput} onChange={setMetaInput} style={{ width: 120, height: 26, fontSize: 11, display: 'inline-flex' }} className="form-input" />
+                  <span> /mês</span>
                 </span>
-              ) : fmtBRL(metaVal)}
+              ) : fmtBRL(metaPeriodo)}
             </span>
           </div>
-
-          {/* Barra de progresso */}
-          {(() => {
-            const pct = metaVal > 0 ? Math.min((totalInvestido / metaVal) * 100, 100) : 0;
-            return (
-              <div style={{ marginTop: 4 }}>
-                <div style={{ height: 6, background: 'var(--bg3)', borderRadius: 3, overflow: 'hidden' }}>
-                  <div className="motion-meter" style={{ height: '100%', '--fraction': pct / 100, background: 'var(--amber)', borderRadius: 3 }} />
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'var(--text3)', marginTop: 4 }}>
-                  <span>{pct.toFixed(0)}% da meta</span>
-                  <span>{fmtBRL(Math.max(0, metaVal - totalInvestido))} restante</span>
-                </div>
-              </div>
-            );
-          })()}
+          <div style={{ marginTop: 4 }}>
+            <div style={{ height: 6, background: 'var(--bg3)', borderRadius: 3, overflow: 'hidden' }}>
+              <div className="motion-meter" style={{ height: '100%', '--fraction': pctMeta / 100, background: 'var(--amber)', borderRadius: 3 }} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'var(--text3)', marginTop: 4 }}>
+              <span>{pctMeta.toFixed(0)}% da meta</span>
+              <span>{fmtBRL(Math.max(0, metaPeriodo - m.totalInvestido))} restante</span>
+            </div>
+          </div>
         </Card>
       </MotionSequence>
+
+      <DespesasFixasPanel contexto="pessoal" />
+
       <div className="finance-pf-section-heading"><h2>Lançamentos</h2><span>Movimentações do período selecionado</span></div>
       {viewMode === 'cols' ? (
-      <div className="finance-cols">
-        <MotionSequence kind="card" className="finance-col">
-          <div className="finance-col-head">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span className="finance-col-title green" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 14, height: 14 }}><path d="m18 15-6-6-6 6"/></svg>
-                Receitas
-              </span>
-              <button className="btn btn-sm btn-primary" onClick={() => openModal('pessoalReceita')} title="Nova Receita">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12 }}><path d="M12 5v14M5 12h14" /></svg>
-              </button>
-            </div>
-            <span className="finance-col-total green">{fmtBRL(rec)}</span>
-          </div>
-          <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', display: 'flex', gap: 8 }}>
-            <select className="filter-select" style={{ flex: 1 }} aria-label="Categoria de receita" value={catRec} onChange={e => setCatRec(e.target.value)}>
-              <option value="">Todas categorias</option>
-              {(configData.categoriasReceita || []).map(c => <option key={c}>{c}</option>)}
-            </select>
-            <div className="search-wrap" style={{ flex: 1 }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-              <input className="filter-input" style={{ width: '100%' }} placeholder="Buscar..." aria-label="Buscar receitas" value={searchRec} onChange={e => setSearchRec(e.target.value)} />
-            </div>
-          </div>
-          <FinanceColList list={receitas} isRec={true} selectedItems={selectedItems} toggleSelect={toggleSelect} colPrefix="pessoal"
-            onEdit={id => openModal('pessoalReceita', id)} onDelete={(id, desc) => deleteItem('pessoal', id, desc)} />
-        </MotionSequence>
-        <MotionSequence kind="card" className="finance-col">
-          <div className="finance-col-head" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span className="finance-col-title red" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 14, height: 14 }}><path d="m6 9 6 6 6-6"/></svg>
-                  Despesas
-                </span>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button className="btn btn-sm btn-danger" style={{ display: 'flex', alignItems: 'center', gap: 4 }} onClick={() => openModal('pessoalDespesa')} title="Nova Despesa">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12 }}><path d="M12 5v14M5 12h14" /></svg>
-                    Despesa
-                  </button>
-                  <button className="btn btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'rgba(245,158,11,0.12)', color: 'var(--amber)', border: '1px solid rgba(245,158,11,0.2)', fontWeight: 600 }} onClick={() => openModal('pessoalInvestimento')} title="Novo Investimento">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12 }}><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-                    Investir
-                  </button>
-                </div>
+        <div className="finance-cols">
+          {despesasCol}
+          <MotionSequence kind="card" className="finance-col">
+            <ColumnHead title="Entradas" tone="green" total={m.rec} onAdd={() => openModal('pessoalReceita')} addLabel="Nova entrada" />
+            {hasReceitas && (
+              <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', display: 'flex', gap: 8 }}>
+                <select className="filter-select" style={{ flex: 1 }} aria-label="Categoria de entrada" value={catRec} onChange={e => setCatRec(e.target.value)}>
+                  <option value="">Todas as categorias</option>{(configData.categoriasReceita || []).map(c => <option key={c}>{c}</option>)}
+                </select>
               </div>
-              <span className="finance-col-total red">{fmtBRL(desp)}</span>
-            </div>
-            <div style={{ display: 'flex', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10, justifyContent: 'flex-start' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--green)', background: 'var(--green-bg)', padding: '3px 10px', borderRadius: 999 }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 10, height: 10 }}><polyline points="20 6 9 17 4 12" /></svg>
-                {despesas.filter(d => !d.cartao && d.pago).length} pagas
-              </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 500, color: 'var(--amber)', background: 'var(--amber-bg)', padding: '3px 10px', borderRadius: 999 }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 10, height: 10 }}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                {despesas.filter(d => !d.cartao && !d.pago).length} pendentes
-              </span>
-            </div>
-          </div>
-          <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <select className="filter-select" style={{ flex: 1, minWidth: 110 }} aria-label="Tipo de despesa" value={tipoDesp} onChange={e => setTipoDesp(e.target.value)}>
-              <option value="">Todos os tipos</option>
-              <option value="comum">Avulsa / Comum</option>
-              <option value="fixa">Despesa Fixa</option>
-              <option value="cartao">Cartão de Crédito</option>
-              <option value="investimento">Investimento</option>
-            </select>
-            <select className="filter-select" style={{ flex: 1, minWidth: 110 }} aria-label="Categoria de despesa" value={catDesp} onChange={e => setCatDesp(e.target.value)}>
-              <option value="">Todas categorias</option>
-              {(configData.categoriasPessoal || []).map(c => <option key={c}>{c}</option>)}
-            </select>
-            <div className="search-wrap" style={{ flex: 1, minWidth: 130 }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-              <input className="filter-input" style={{ width: '100%' }} placeholder="Buscar..." aria-label="Buscar despesas" value={searchDesp} onChange={e => setSearchDesp(e.target.value)} />
-            </div>
-          </div>
-          <FinanceColList list={despesas} isRec={false} showPayStatus={true} selectedItems={selectedItems} toggleSelect={toggleSelect} colPrefix="pessoal"
-            onEdit={id => {
-              const it = data.pessoal.find(x => x.id === id);
-              if (it?.investimento) {
-                openModal('pessoalInvestimento', id);
-              } else {
-                openModal('pessoalDespesa', id);
-              }
-            }} onDelete={(id, desc) => deleteItem('pessoal', id, desc)} />
-        </MotionSequence>
-      </div>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th style={{ width: 30 }}><input type="checkbox" onChange={() => useDash.getState().selectAll('pessoal', filtered.map(x => x.id).join(','))} /></th>
-                <th>Data</th>
-                <th>Tipo</th>
-                <th>Descrição</th>
-                <th>Categoria</th>
-                <th>Valor</th>
-                <th>Modalidade</th>
-                <th></th>
-              </tr>
-            </thead>
-            <MotionSequence as="tbody">
-              {!filtered.length ? (
-                <tr><td colSpan={8}><div className="finance-col-empty">Nenhum lançamento no extrato</div></td></tr>
-              ) : (() => {
-                const seenGroups = new Set();
-                const rows = [];
-                for (const m of filtered) {
-                  const grupoId = m.parcelamento?.grupoId;
-                  if (grupoId) {
-                    if (seenGroups.has(grupoId)) continue;
-                    seenGroups.add(grupoId);
-
-                    const groupItems = (data.pessoal || [])
-                      .filter(x => x.parcelamento?.grupoId === grupoId)
-                      .sort((a, b) => (a.parcelamento?.parcela || 0) - (b.parcelamento?.parcela || 0));
-                    const itemsToRender = groupItems.length ? groupItems : [m];
-                    const totalParcelas = m.parcelamento.total || itemsToRender.length;
-                    const pagasCount = itemsToRender.filter(x => !!x.pago).length;
-                    const faltamValor = itemsToRender.filter(x => !x.pago).reduce((s, x) => s + (Number(x.valor) || 0), 0);
-                    const baseDesc = stripInstallmentSuffix(m.descricao || 'Parcelamento');
-                    const isExpanded = !!expandedExtratoGroups[grupoId];
-
-                    rows.push(
-                      <tr key={`pess_group_${grupoId}`} className="row-in" style={{ background: isExpanded ? 'var(--bg3)' : undefined }}>
-                        <td>
-                          <button
-                            type="button"
-                            className="row-btn"
-                            onClick={() => setExpandedExtratoGroups(p => ({ ...p, [grupoId]: !p[grupoId] }))}
-                            style={{ width: 22, height: 22 }}
-                          >
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 12, height: 12, transform: isExpanded ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}>
-                              <polyline points="9 18 15 12 9 6" />
-                            </svg>
-                          </button>
-                        </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(m.data)}</td>
-                        <td>
-                          <span style={{ fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 4, background: m.tipo === 'Receita' ? 'var(--green-bg)' : 'var(--red-bg)', color: m.tipo === 'Receita' ? 'var(--green)' : 'var(--red)' }}>
-                            {m.tipo}
-                          </span>
-                        </td>
-                        <td style={{ cursor: 'pointer' }} onClick={() => setExpandedExtratoGroups(p => ({ ...p, [grupoId]: !p[grupoId] }))}>
-                          <div style={{ fontWeight: 600 }}>
-                            {baseDesc}{' '}
-                            <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700, marginLeft: 4 }}>
-                              • {pagasCount}/{totalParcelas} pagas • {faltamValor > 0 ? `faltam ${fmtBRL(faltamValor)}` : 'quitado'}
-                            </span>
-                          </div>
-                        </td>
-                        <td>{m.categoria ? <Badge variant="neutral" size="sm" dot={false}>{m.categoria}</Badge> : '-'}</td>
-                        <td>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                            <span style={{ fontWeight: 600, color: m.tipo === 'Receita' ? 'var(--green)' : 'var(--text)' }}>
-                              {m.tipo === 'Despesa' ? '-' : ''}{fmtBRL(m.valor)}
-                            </span>
-                            {!m.cartao && <PayStatusPill id={m.id} pago={!!m.pago} colPrefix="pessoal" isRec={m.tipo === 'Receita'} />}
-                          </div>
-                        </td>
-                        <td><span style={{ fontSize: 12 }}>{m.investimento ? 'Investimento' : m.cartao ? 'Cartão' : 'Conta'}</span></td>
-                        <td>
-                          <div className="row-actions">
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-secondary"
-                              style={{ fontSize: 10, padding: '2px 7px' }}
-                              onClick={() => setExpandedExtratoGroups(p => ({ ...p, [grupoId]: !p[grupoId] }))}
-                            >
-                              {isExpanded ? 'Ocultar' : `Parcelas (${totalParcelas})`}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-
-                    if (isExpanded) {
-                      for (const inst of itemsToRender) {
-                        rows.push(
-                          <tr key={inst.id} style={{ background: 'var(--bg2)', fontSize: 12 }}>
-                            <td><input type="checkbox" checked={selectedItems.includes(inst.id)} onChange={() => toggleSelect('pessoal', inst.id)} /></td>
-                            <td style={{ whiteSpace: 'nowrap', paddingLeft: 20, color: 'var(--text2)' }}>{fmtDate(inst.data)}</td>
-                            <td>
-                              <span style={{ fontFamily: 'var(--mono)', fontSize: 11, fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-bg)', padding: '2px 6px', borderRadius: 99 }}>
-                                Parcela {inst.parcelamento?.parcela}/{totalParcelas}
-                              </span>
-                            </td>
-                            <td style={{ color: 'var(--text2)' }}>{inst.descricao}</td>
-                            <td><span style={{ fontSize: 11, color: 'var(--text3)' }}>{inst.categoria || '-'}</span></td>
-                            <td>
-                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                                <span style={{ fontWeight: 600 }}>{fmtBRL(inst.valor)}</span>
-                                {!inst.cartao && <PayStatusPill id={inst.id} pago={!!inst.pago} colPrefix="pessoal" isRec={inst.tipo === 'Receita'} />}
-                              </div>
-                            </td>
-                            <td>{inst.cartao ? 'Cartão' : 'Conta'}</td>
-                            <td>
-                              <div className="row-actions">
-                                <button className="row-btn" onClick={() => openModal(inst.tipo === 'Receita' ? 'pessoalReceita' : 'pessoalDespesa', inst.id)} title="Editar">
-                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg>
-                                </button>
-                                <button className="row-btn del" onClick={() => deleteItem('pessoal', inst.id, inst.descricao)} title="Excluir">
-                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      }
-                    }
-                    continue;
-                  }
-
-                  rows.push(
-                    <tr key={m.id} className="row-in">
-                      <td><input type="checkbox" checked={selectedItems.includes(m.id)} onChange={() => toggleSelect('pessoal', m.id)} /></td>
-                      <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(m.data)}</td>
-                      <td>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 4, background: m.tipo === 'Receita' ? 'var(--green-bg)' : 'var(--red-bg)', color: m.tipo === 'Receita' ? 'var(--green)' : 'var(--red)' }}>
-                            {m.tipo}
-                          </span>
-                          {m.tipo === 'Receita' && <ReceitaTipoChip tipo={getReceitaTipo(m)} />}
-                        </div>
-                      </td>
-                      <td><div style={{ fontWeight: 500 }}>{m.descricao || '-'}</div></td>
-                      <td>{m.categoria ? <Badge variant="neutral" size="sm" dot={false}>{m.categoria}</Badge> : '-'}</td>
-                      <td>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                          <span style={{ fontWeight: 600, color: m.tipo === 'Receita' ? 'var(--green)' : m.investimento ? 'var(--amber)' : 'var(--text)' }}>
-                            {m.tipo === 'Despesa' && !m.investimento ? '-' : ''}{fmtBRL(m.valor)}
-                          </span>
-                          {m.tipo === 'Despesa' && !m.cartao && !m.investimento && (
-                            <PayStatusPill id={m.id} pago={!!m.pago} colPrefix="pessoal" />
-                          )}
-                        </div>
-                      </td>
-                      <td>
-                        <span style={{ fontSize: 12, color: m.investimento ? 'var(--amber)' : 'var(--text2)' }}>
-                          {m.investimento ? 'Investimento' : m.cartao ? 'Cartão' : 'Conta'}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="row-actions">
-                          <button className="row-btn" onClick={() => openModal(m.tipo === 'Receita' ? 'pessoalReceita' : m.investimento ? 'pessoalInvestimento' : 'pessoalDespesa', m.id)} title="Editar">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg>
-                          </button>
-                          <button className="row-btn del" onClick={() => deleteItem('pessoal', m.id, m.descricao)} title="Excluir">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                }
-                return rows;
-              })()}
-            </MotionSequence>
-          </table>
+            )}
+            <FinanceColList list={m.receitas} col="pessoal" onEdit={onEdit} onDelete={onDelete} />
+          </MotionSequence>
         </div>
+      ) : (
+        <ExtratoTable list={[...m.receitas, ...m.despesas].sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')))} col="pessoal" onEdit={onEdit} onDelete={onDelete} />
       )}
     </div>
   );

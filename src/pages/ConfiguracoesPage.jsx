@@ -4,7 +4,7 @@ import OverlayPresence from '../components/ui/OverlayPresence';
 import MotionLayer from '../components/ui/MotionLayer';
 import { useDialogFocus } from '../components/ui/useDialogFocus';
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useDash, sortData, fmtBRL, uDoc, isAdminEmail } from '../store/useStore';
+import { useDash, uDoc } from '../store/useStore';
 import { setDoc } from '../firebase';
 import { Badge, EmptyState, NumberStepper } from '../components/shared';
 import nonProfilePhoto from '../assets/non-profile-photo.png';
@@ -13,6 +13,8 @@ import { generateOrcamentoPDF } from '../components/PDFGenerator';
 import AdminPanel from './AdminPanel';
 import CustomSelect from '../components/CustomSelect';
 import { FEATURES } from '../config/features';
+import { isModuleOn } from '../config/modules';
+import NotificationSettings from '../components/NotificationSettings';
 
 export default function ConfiguracoesPage() {
   const activeTab = useDash(s => s.configActiveTab);
@@ -21,10 +23,6 @@ export default function ConfiguracoesPage() {
   const data = useDash(s => s.data);
   const configData = useDash(s => s.configData);
   const openModal = useDash(s => s.openModal);
-  const deleteItem = useDash(s => s.deleteItem);
-  const selectedItems = useDash(s => s.selectedItems);
-  const toggleSelect = useDash(s => s.toggleSelect);
-  const selectAll = useDash(s => s.selectAll);
   // Custom methods
   const resetSystem = useDash(s => s.resetSystem);
   const exportData = useDash(s => s.exportData);
@@ -34,7 +32,6 @@ export default function ConfiguracoesPage() {
   const toggleTheme = useDash(s => s.toggleTheme);
   const zoomControl = useDash(s => s.zoomControl);
   const setZoom = useDash(s => s.setZoom);
-  const signOut = useDash(s => s.signOut);
   const resetSetup = useDash(s => s.resetSetup);
   const addNicho = useDash(s => s.addNicho);
   const delNicho = useDash(s => s.delNicho);
@@ -45,7 +42,6 @@ export default function ConfiguracoesPage() {
   const addCatReceita = useDash(s => s.addCatReceita);
   const delCatReceita = useDash(s => s.delCatReceita);
   const saveCartao = useDash(s => s.saveCartao);
-  const lancarDespesasMensais = useDash(s => s.lancarDespesasMensais);
   const profile = useDash(s => s.profile);
   const updateProfileDoc = useDash(s => s.updateProfileDoc);
   const removeProfilePhoto = useDash(s => s.removeProfilePhoto);
@@ -53,11 +49,8 @@ export default function ConfiguracoesPage() {
   const deleteFile = useDash(s => s.deleteFile);
   const updateModules = useDash(s => s.updateModules);
   const sessions = useDash(s => s.sessions);
-  const loadSessions = useDash(s => s.loadSessions);
   const revokeSession = useDash(s => s.revokeSession);
   const toast = useDash(s => s.toast);
-  const demoMode = useDash(s => s.demoMode);
-  const setDemoMode = useDash(s => s.setDemoMode);
   const showConfirm = useDash(s => s.showConfirm);
   const userRole = useDash(s => s.userRole);
   const isAdmin = userRole === 'admin';
@@ -70,25 +63,18 @@ export default function ConfiguracoesPage() {
   const [catInput, setCatInput] = useState('');
   const [catNegocioInput, setCatNegocioInput] = useState('');
   const [catRecInput, setCatRecInput] = useState('');
-  const [ccNome, setCcNome] = useState(configData.cartaoNome || '');
-  const [ccVenc, setCcVenc] = useState(configData.cartaoVenc || '');
-  const [cliSearch, setCliSearch] = useState('');
-  const [cliSort] = useState('criadoDesc');
 
   // Safety checks for configData arrays
   const nichos = configData?.nichos || [];
   const categoriasPessoal = configData?.categoriasPessoal || [];
   const categoriasNegocioDespesa = configData?.categoriasNegocioDespesa || [];
   const categoriasReceita = configData?.categoriasReceita || [];
-  const modules = configData?.modules || {};
 
   // --- LOCAL BUFFER STATES ---
   const [tempName, setTempName] = useState(profile.name || '');
   const [tempModules, setTempModules] = useState(configData.modules || {});
   const [tempCcNome, setTempCcNome] = useState(configData.cartaoNome || '');
   const [tempCcVenc, setTempCcVenc] = useState(configData.cartaoVenc || 1);
-  const [tempNotifEnabled, setTempNotifEnabled] = useState(configData.notifEnabled !== false);
-  const [tempLancarDespesasAuto, setTempLancarDespesasAuto] = useState(configData.lancarDespesasAuto || false);
   const [tempAiInstrucoes, setTempAiInstrucoes] = useState(configData.aiInstrucoes || '');
   const [tempAiProvider, setTempAiProvider] = useState(configData.aiProvider || 'gemini');
   const [tempOllamaModel, setTempOllamaModel] = useState(configData.ollamaModel || 'llama3.2');
@@ -123,14 +109,6 @@ export default function ConfiguracoesPage() {
     setTempCcNome(configData.cartaoNome || '');
     setTempCcVenc(configData.cartaoVenc || 1);
   }, [configData.cartaoNome, configData.cartaoVenc]);
-
-  useEffect(() => {
-    setTempNotifEnabled(configData.notifEnabled !== false);
-  }, [configData.notifEnabled]);
-
-  useEffect(() => {
-    setTempLancarDespesasAuto(configData.lancarDespesasAuto || false);
-  }, [configData.lancarDespesasAuto]);
 
   useEffect(() => {
     setTempAiInstrucoes(configData.aiInstrucoes || '');
@@ -169,15 +147,13 @@ export default function ConfiguracoesPage() {
     const modulesChanged = JSON.stringify(tempModules) !== JSON.stringify(configData.modules || {});
     const ccNomeChanged = tempCcNome !== (configData.cartaoNome || '');
     const ccVencChanged = tempCcVenc !== (configData.cartaoVenc || 1);
-    const notifEnabledChanged = tempNotifEnabled !== (configData.notifEnabled !== false);
-    const autoChanged = tempLancarDespesasAuto !== (configData.lancarDespesasAuto || false);
     const aiChanged =
       tempAiInstrucoes !== (configData.aiInstrucoes || '') ||
       tempAiProvider !== (configData.aiProvider || 'gemini') ||
       tempOllamaModel !== (configData.ollamaModel || 'llama3.2');
     const empresaChanged = Object.keys(tempEmpresa).some(k => tempEmpresa[k] !== (configData[k] || ''));
-    return nameChanged || modulesChanged || ccNomeChanged || ccVencChanged || notifEnabledChanged || autoChanged || aiChanged || empresaChanged;
-  }, [tempName, tempModules, tempCcNome, tempCcVenc, tempNotifEnabled, tempLancarDespesasAuto, tempAiInstrucoes, tempAiProvider, tempOllamaModel, tempEmpresa, profile, configData]);
+    return nameChanged || modulesChanged || ccNomeChanged || ccVencChanged || aiChanged || empresaChanged;
+  }, [tempName, tempModules, tempCcNome, tempCcVenc, tempAiInstrucoes, tempAiProvider, tempOllamaModel, tempEmpresa, profile, configData]);
 
   const handleSaveAll = async () => {
     setIsSaving(true);
@@ -186,14 +162,6 @@ export default function ConfiguracoesPage() {
       if (JSON.stringify(tempModules) !== JSON.stringify(configData.modules)) await updateModules(tempModules);
       if (tempCcNome !== configData.cartaoNome || tempCcVenc !== configData.cartaoVenc) {
         await saveCartao(tempCcNome, tempCcVenc);
-      }
-      if (tempNotifEnabled !== configData.notifEnabled) {
-        await setDoc(uDoc('settings', 'main'), { notifEnabled: tempNotifEnabled }, { merge: true });
-        useDash.setState(s => ({ configData: { ...s.configData, notifEnabled: tempNotifEnabled } }));
-      }
-      if (tempLancarDespesasAuto !== configData.lancarDespesasAuto) {
-        await setDoc(uDoc('settings', 'main'), { lancarDespesasAuto: tempLancarDespesasAuto }, { merge: true });
-        useDash.setState(s => ({ configData: { ...s.configData, lancarDespesasAuto: tempLancarDespesasAuto } }));
       }
       if (
         tempAiInstrucoes !== (configData.aiInstrucoes || '') ||
@@ -226,8 +194,6 @@ export default function ConfiguracoesPage() {
     setTempModules(configData.modules || {});
     setTempCcNome(configData.cartaoNome || '');
     setTempCcVenc(configData.cartaoVenc || 1);
-    setTempNotifEnabled(configData.notifEnabled !== false);
-    setTempLancarDespesasAuto(configData.lancarDespesasAuto || false);
     setTempAiInstrucoes(configData.aiInstrucoes || '');
     setTempAiProvider(configData.aiProvider || 'gemini');
     setTempOllamaModel(configData.ollamaModel || 'llama3.2');
@@ -694,6 +660,15 @@ export default function ConfiguracoesPage() {
                     <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>Para cálc. Receita Líquida</div>
                   </div>
                   <div className="form-group">
+                    <label className="form-label">Meta de faturamento mensal (R$)</label>
+                    <input type="number" className="form-input" value={configData.metaFaturamento || ''} min="0" step="100"
+                      placeholder={String(Math.round((configData.limiteAnual || 81000) / 12))}
+                      onBlur={async e => await useDash.getState().saveBusinessConfig({ metaFaturamento: parseFloat(e.target.value) || 0 })}
+                      onChange={e => useDash.setState(s => ({ configData: { ...s.configData, metaFaturamento: parseFloat(e.target.value) || 0 } }))}
+                    />
+                    <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>Vazio = limite anual ÷ 12. Usada na previsão e no Dashboard</div>
+                  </div>
+                  <div className="form-group">
                     <label className="form-label">Código do serviço padrão (NFS-e)</label>
                     <input
                       type="text"
@@ -708,7 +683,7 @@ export default function ConfiguracoesPage() {
                         }
                       }}
                     />
-                    <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>Usado no Fechamento do mês</div>
+                    <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>Usado nos Dados da NF da Recorrência</div>
                   </div>
                 </div>
               </div>
@@ -811,7 +786,7 @@ export default function ConfiguracoesPage() {
 
               {/* Dados do Cartão */}
               <div style={{ borderTop: '1px solid var(--border)', paddingTop: 24, marginBottom: 32 }}>
-                <div style={{ fontWeight: 500, marginBottom: 12, fontSize: 14, color: 'var(--text)' }}>Dados do Cartão (Vencimento)</div>
+                <div style={{ fontWeight: 500, marginBottom: 12, fontSize: 14, color: 'var(--text)' }}>Cartão de crédito principal</div>
                 <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', maxWidth: 500 }}>
                   <div className="form-group" style={{ flex: 1 }}>
                     <label className="form-label">Apelido do Cartão Principal</label>
@@ -824,52 +799,15 @@ export default function ConfiguracoesPage() {
                 </div>
               </div>
 
-              {/* Despesas Fixas */}
+              {/* Despesas fixas: gerenciadas nas páginas de Finanças */}
               <div style={{ borderTop: '1px solid var(--border)', paddingTop: 24 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                    <div style={{ fontWeight: 500, fontSize: 14, color: 'var(--text)' }}>Despesas Fixas e Contas Básicas</div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-                      <label className="switch-label" style={{ marginBottom: 0 }}>
-                        <input type="checkbox" checked={tempLancarDespesasAuto} onChange={e => setTempLancarDespesasAuto(e.target.checked)} />
-                        <span className="switch-slider"></span>
-                      </label>
-                      <span style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 500 }}>Lançar Automaticamente</span>
-                    </label>
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button className="btn btn-sm btn-secondary" onClick={() => openModal('despesaFixa')}>Nova Despesa FIXA</button>
-                    {!tempLancarDespesasAuto && (
-                      <button className="btn btn-sm btn-primary" onClick={lancarDespesasMensais}>Pagar/Lançar neste mês</button>
-                    )}
-                  </div>
+                <div style={{ fontWeight: 500, fontSize: 14, color: 'var(--text)', marginBottom: 6 }}>Despesas fixas</div>
+                <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 12 }}>
+                  {data.despesasFixas.length} cadastrada(s). Agora elas ficam junto dos lançamentos, onde dá para ver o status do mês, pausar e lançar.
                 </div>
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Nome / Fatura</th><th>Categoria</th><th>Valor</th><th>Dia Fixo</th><th>Origem</th><th></th>
-                      </tr>
-                    </thead>
-                    <MotionSequence as="tbody">
-                      {!data.despesasFixas.length ? (
-                        <tr><td colSpan={6}><div className="empty" style={{ padding: '30px 0' }}><p>Nenhuma despesa fixa criada ainda.</p></div></td></tr>
-                      ) : data.despesasFixas.map(d => (
-                        <tr key={d.id} className="row-in">
-                          <td>{d.descricao}</td><td>{d.categoria || '-'}</td>
-                          <td style={{ fontFamily: 'var(--sans)' }}>{fmtBRL(d.valor)}</td>
-                          <td>{d.dia || '1'}</td>
-                          <td>{d.cartao ? 'Cartão' : 'Conta'}</td>
-                          <td>
-                            <div className="row-actions">
-                              <button className="row-btn" onClick={() => openModal('despesaFixa', d.id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg></button>
-                              <button className="row-btn del" onClick={() => deleteItem('despesasFixas', d.id, d.descricao)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg></button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </MotionSequence>
-                  </table>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button className="btn btn-sm btn-secondary" onClick={() => goTo('financas-negocio')}>Abrir em Finanças do Negócio</button>
+                  <button className="btn btn-sm btn-secondary" onClick={() => goTo('financas-pessoais')}>Abrir em Finanças Pessoais</button>
                 </div>
               </div>
 
@@ -898,12 +836,12 @@ export default function ConfiguracoesPage() {
                       { id: 'pessoal', label: 'Pessoal', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{width: 18, height: 18}}><rect x="1" y="6" width="22" height="14" rx="2"/><path d="M1 10h22"/><path d="M7 15h2M11 15h4"/></svg> },
                       { id: 'uptime', label: 'Uptime', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{width: 18, height: 18}}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> },
                     ].map(mod => (
-                      <label                        key={mod.id}                        className={`module-card ${tempModules?.[mod.id] ? 'active' : ''}`}                        style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px' }}
+                      <label                        key={mod.id}                        className={`module-card ${isModuleOn(tempModules, mod.id) ? 'active' : ''}`}                        style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px' }}
                         onClick={() => {
-                          setTempModules(prev => ({ ...prev, [mod.id]: !prev[mod.id] }));
+                          setTempModules(prev => ({ ...prev, [mod.id]: !isModuleOn(prev, mod.id) }));
                         }}
                       >
-                        <div style={{ color: tempModules?.[mod.id] ? 'var(--accent)' : 'var(--text3)', display: 'flex' }}>
+                        <div style={{ color: isModuleOn(tempModules, mod.id) ? 'var(--accent)' : 'var(--text3)', display: 'flex' }}>
                           {mod.icon}
                         </div>
                         <span style={{ fontSize: 13, fontWeight: 500 }}>{mod.label}</span>
@@ -949,17 +887,8 @@ export default function ConfiguracoesPage() {
                 </div>
               </div>
 
-              {/* Lembretes Automáticos */}
-              <div className="settings-row">
-                <div className="settings-row-info">
-                  <div className="settings-row-title">Lembretes Automáticos</div>
-                  <div className="settings-row-desc">Alertas no sistema para tarefas e prazos próximos do vencimento.</div>
-                </div>
-                <label className="switch-label">
-                  <input                    type="checkbox"                    checked={tempNotifEnabled}                    onChange={e => setTempNotifEnabled(e.target.checked)}                  />
-                  <span className="switch-slider"></span>
-                </label>
-              </div>
+              {/* Notificações: tudo salva na hora */}
+              <NotificationSettings />
 
               {/* T4.3, T4.5 & T4.6: Inteligência Artificial (Instruções da IA, Uso Diário e Provedor) */}
               <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 14 }}>

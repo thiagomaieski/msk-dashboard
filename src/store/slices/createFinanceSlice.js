@@ -1,54 +1,135 @@
-import { db, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, getDocs, writeBatch } from '../../firebase';
-import { uDoc, uCol, getCurrentMonthKey, buildMonthlyDate, fmtDateISO, isRecorrenciaPaidInCompetencia } from '../storeUtils';
+import { db, doc, addDoc, setDoc, updateDoc, serverTimestamp, writeBatch } from '../../firebase';
+import {
+  uDoc, uCol, getCurrentMonthKey, buildMonthlyDate, fmtDateISO, fmtBRL, fmtDate,
+  isRecorrenciaPaidInCompetencia, findRecorrenciaPagamentos, addMonthsClamped, nextRenovacaoAfterPayment,
+  isLancamentoPago, periodMonths,
+} from '../storeUtils';
+
+const round2 = (v) => Math.round(v * 100) / 100;
+const isFinanceCol = (col) => col === 'negocio' || col === 'pessoal';
 
 export const createFinanceSlice = (set, get) => {
   // Local serialization only; separate tabs/devices require server-side idempotency.
   const pagamentosEmAndamento = new Set();
+
+  // Atualiza um item localmente (realData ou mockData) e sincroniza com o Firestore.
+  const patchItem = (col, id, patch, { sync = true } = {}) => {
+    const item = (get().data[col] || []).find(x => x.id === id);
+    if (!item) return null;
+    const bucket = item.isMock ? 'mockData' : 'realData';
+    set(s => ({ [bucket]: { ...s[bucket], [col]: (s[bucket][col] || []).map(x => x.id === id ? { ...x, ...patch } : x) } }));
+    get()._refreshData();
+    if (sync && !item.isMock) {
+      updateDoc(uDoc(col, id), { ...patch, modificadoEm: serverTimestamp() }).catch(e => get().toast('Não foi possível salvar no servidor: ' + e.message, 'error'));
+    }
+    return item;
+  };
+
+  // Move uma lista de lançamentos para a Lixeira (mesma regra do deleteItem).
+  const trashItems = (col, items) => {
+    const now = new Date().toISOString();
+    const ids = new Set(items.map(m => m.id));
+    const hasMock = items.some(m => m.isMock);
+    set(s => ({
+      realData: { ...s.realData, [col]: s.realData[col].filter(m => !ids.has(m.id)) },
+      ...(hasMock ? { mockData: { ...s.mockData, [col]: (s.mockData?.[col] || []).filter(m => !ids.has(m.id)) } } : {}),
+    }));
+    get()._refreshData();
+    for (const m of items) {
+      if (m.isMock) continue;
+      updateDoc(uDoc(col, m.id), { deletadoEm: now }).catch(e => get().toast('Erro ao excluir: ' + e.message, 'error'));
+    }
+  };
+
+  // Lançamento automático do mês de uma despesa fixa, se existir.
+  const findLancamentoFixa = (despesa, monthKey, list) => (list || []).find(item =>
+    item.tipo === 'Despesa' &&
+    ((item.origemAutomatica === 'despesaFixa' && item.despesaFixaId === despesa.id && item.referenciaMes === monthKey) ||
+    ((item.descricao || '') === (despesa.descricao || '') && String(item.data || '').startsWith(monthKey)))
+  );
+
+  const buildLancamentoFixa = (despesa, now = new Date()) => {
+    const isNegocio = despesa.contexto === 'negocio';
+    return {
+      data: buildMonthlyDate(despesa.dia || 1, now),
+      tipo: 'Despesa',
+      descricao: despesa.descricao,
+      valor: Number(despesa.valor || 0),
+      categoria: despesa.categoria || (isNegocio ? 'Impostos' : ''),
+      cartao: !!despesa.cartao,
+      pago: false,
+      origemAutomatica: 'despesaFixa',
+      despesaFixaId: despesa.id,
+      referenciaMes: getCurrentMonthKey(now),
+      modificadoEm: serverTimestamp(),
+      criadoEm: serverTimestamp(),
+    };
+  };
+
   return ({
   saveRecorrencia: async (fields) => {
     if (!fields.cliente) return get().toast('Cliente obrigatório', 'error');
-    await get().saveGeneric('recorrencia', { ...fields, modificadoEm: serverTimestamp() }, 'Cliente');
+    if (periodMonths(fields) > 1 && !fields.renovacao) {
+      return get().toast(`Informe a data da próxima cobrança do contrato ${String(fields.periodicidade).toLowerCase()}.`, 'error');
+    }
+    await get().saveGeneric('recorrencia', { ...fields, modificadoEm: serverTimestamp() }, 'Contrato');
     get().runFinancialAutomations();
   },
 
   saveNegocio: async (fields) => {
-    if (!fields.descricao) return get().toast('Descrição obrigatória', 'error');
-    await get().saveGeneric('negocio', { ...fields, modificadoEm: serverTimestamp() }, 'Lançamento');
+    if (!fields.descricao?.trim()) return get().toast('Descrição obrigatória', 'error');
+    if (!(Number(fields.valor) > 0)) return get().toast('Informe um valor maior que zero.', 'error');
+    const editingId = fields.id || get().editingId?.negocio;
+    const before = editingId ? get().data.negocio.find(x => x.id === editingId) : null;
+    await get().saveGeneric('negocio', { ...fields, modificadoEm: serverTimestamp() }, fields.tipo === 'Despesa' ? 'Despesa' : 'Receita');
+    // NF da mensalidade: a receita e a competência da recorrência andam juntas.
+    if (before?.recorrenciaId && before.competencia && fields.nf && fields.nf !== before.nf) {
+      get().updateRecorrenciaCompetenciaNf(before.recorrenciaId, before.competencia, { nfEmitida: fields.nf === 'sim' }, { syncReceitas: false });
+    }
   },
 
   savePessoal: async (fields) => {
-    if (!fields.descricao) return get().toast('Descrição obrigatória', 'error');
-    await get().saveGeneric('pessoal', { ...fields, modificadoEm: serverTimestamp() }, 'Lançamento');
+    if (!fields.descricao?.trim()) return get().toast('Descrição obrigatória', 'error');
+    if (!(Number(fields.valor) > 0)) return get().toast('Informe um valor maior que zero.', 'error');
+    await get().saveGeneric('pessoal', { ...fields, modificadoEm: serverTimestamp() }, fields.investimento ? 'Investimento' : fields.tipo === 'Receita' ? 'Receita' : 'Despesa');
   },
 
-  togglePessoalPago: async (id, pago) => {
-    const newPago = !pago;
-    set(s => ({
-      realData: {
-        ...s.realData,
-        pessoal: s.realData.pessoal.map(x => x.id === id ? { ...x, pago: newPago } : x)
-      }
-    }));
-    get()._refreshData();
-    updateDoc(uDoc('pessoal', id), { pago: newPago }).catch(e => get().toast('Sync Error: ' + e.message, 'error'));
+  setLancamentoPago: (col, id, pago) => {
+    if (!isFinanceCol(col)) return;
+    patchItem(col, id, { pago: !!pago });
   },
-
-  toggleNegocioPago: async (id, pago) => {
-    const newPago = !pago;
-    set(s => ({
-      realData: {
-        ...s.realData,
-        negocio: s.realData.negocio.map(x => x.id === id ? { ...x, pago: newPago } : x)
-      }
-    }));
-    get()._refreshData();
-    updateDoc(uDoc('negocio', id), { pago: newPago }).catch(e => get().toast('Sync Error: ' + e.message, 'error'));
-  },
+  /** NF de uma receita avulsa (as de mensalidade passam por updateRecorrenciaCompetenciaNf). */
+  setReceitaNf: (id, nf) => { patchItem('negocio', id, { nf }); },
+  togglePessoalPago: async (id, pago) => get().setLancamentoPago('pessoal', id, !pago),
+  toggleNegocioPago: async (id, pago) => get().setLancamentoPago('negocio', id, !pago),
 
   saveDespesaFixa: async (fields) => {
-    if (!fields.descricao) return get().toast('Descrição obrigatória', 'error');
-    await get().saveGeneric('despesasFixas', { ...fields, modificadoEm: serverTimestamp() }, 'Despesa');
+    if (!fields.descricao?.trim()) return get().toast('Descrição obrigatória', 'error');
+    const editingId = fields.id || get().editingId?.despesasFixas;
+    const before = editingId ? get().data.despesasFixas.find(x => x.id === editingId) : null;
+    await get().saveGeneric('despesasFixas', { ...fields, modificadoEm: serverTimestamp() }, 'Despesa fixa');
+
+    // Editou valor/dia/descrição: corrige o lançamento deste mês se ainda não foi pago.
+    if (before && before.contexto === fields.contexto) {
+      const col = before.contexto === 'negocio' ? 'negocio' : 'pessoal';
+      const lanc = findLancamentoFixa(before, getCurrentMonthKey(), get().data[col]);
+      if (lanc && !isLancamentoPago(lanc)) {
+        patchItem(col, lanc.id, {
+          descricao: fields.descricao, valor: Number(fields.valor || 0), categoria: fields.categoria || lanc.categoria,
+          cartao: !!fields.cartao, data: buildMonthlyDate(fields.dia || 1),
+        });
+      }
+    }
     get().runFinancialAutomations();
+  },
+
+  toggleDespesaFixaAtiva: (id) => {
+    const item = get().data.despesasFixas.find(x => x.id === id);
+    if (!item) return;
+    const ativo = item.ativo === false;
+    patchItem('despesasFixas', id, { ativo });
+    get().toast(ativo ? `"${item.descricao}" voltou a ser lançada todo mês` : `"${item.descricao}" pausada — não será lançada nos próximos meses`);
+    if (ativo) get().runFinancialAutomations();
   },
 
   saveNegocioParcelado: async (fields) => {
@@ -56,46 +137,43 @@ export const createFinanceSlice = (set, get) => {
     try {
       const { descricao, valor, totalParcelas, dataInicio, data, categoria, entidade, nf, formaPagamento, observacoes, projetoId } = fields;
       const dateToUse = dataInicio || data;
-      
+
       if (!descricao || !valor || !totalParcelas || !dateToUse) {
         return toast('Descrição, Valor, Parcelas e Data são obrigatórios', 'error');
       }
 
+      const tipo = fields.tipo || 'Receita';
       const total = parseFloat(valor) || 0;
       const numParcelas = parseInt(totalParcelas, 10) || 1;
-      const valorParcela = Math.round((total / numParcelas) * 100) / 100;
-      const totalTaxa = parseFloat(fields.taxaGateway) || 0;
-      const taxaParcela = Math.round((totalTaxa / numParcelas) * 100) / 100;
-      
+      const valorParcela = round2(total / numParcelas);
+      const totalTaxa = tipo === 'Receita' ? (parseFloat(fields.taxaGateway) || 0) : 0;
+      const taxaParcela = round2(totalTaxa / numParcelas);
+
       const grupoId = `grupo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      
       const newItems = [];
-      const { db, writeBatch, doc } = await import('../../firebase');
       const batch = writeBatch(db);
       const colRef = uCol('negocio');
 
       for (let i = 0; i < numParcelas; i++) {
-        const d = new Date(dateToUse + 'T12:00:00');
-        d.setMonth(d.getMonth() + i);
-        const dataStr = fmtDateISO(d);
-        
-        const currValor = i === numParcelas - 1 ? Math.round((total - valorParcela * (numParcelas - 1)) * 100) / 100 : valorParcela;
-        const currTaxa = i === numParcelas - 1 ? Math.round((totalTaxa - taxaParcela * (numParcelas - 1)) * 100) / 100 : taxaParcela;
-        const currLiq = currValor - currTaxa;
+        const isLast = i === numParcelas - 1;
+        const currValor = isLast ? round2(total - valorParcela * (numParcelas - 1)) : valorParcela;
+        const currTaxa = isLast ? round2(totalTaxa - taxaParcela * (numParcelas - 1)) : taxaParcela;
 
         const payload = {
-          tipo: fields.tipo || 'Receita',
+          tipo,
           descricao: `${descricao} (${i + 1}/${numParcelas})`,
           valor: currValor,
           taxaGateway: currTaxa,
-          valorLiquido: currLiq,
-          data: dataStr,
+          valorLiquido: round2(currValor - currTaxa),
+          // Mantém o dia: 31/01 → 28/02 → 31/03 (nunca pula um mês).
+          data: addMonthsClamped(dateToUse, i),
           categoria: categoria || '',
           entidade: entidade || '',
           nf: nf || 'nao',
           formaPagamento: formaPagamento || 'PIX',
           observacoes: observacoes || '',
           projetoId: projetoId || '',
+          pago: false,
           parcelamento: { total: numParcelas, parcela: i + 1, valorTotal: total, grupoId },
           modificadoEm: serverTimestamp(),
           criadoEm: serverTimestamp(),
@@ -103,44 +181,42 @@ export const createFinanceSlice = (set, get) => {
 
         const ref = doc(colRef);
         batch.set(ref, payload);
-        
-        const local = { ...payload, id: ref.id, criadoEm: new Date().toISOString(), modificadoEm: new Date().toISOString() };
-        newItems.push(local);
+        newItems.push({ ...payload, id: ref.id, criadoEm: new Date().toISOString(), modificadoEm: new Date().toISOString() });
       }
 
       set(s => ({ realData: { ...s.realData, negocio: [...newItems, ...s.realData.negocio] } }));
       _refreshData();
       closeModal();
-      toast(`Salvando ${numParcelas} parcelas...`);
-
       await batch.commit();
-      
-      toast(`${numParcelas} parcelas salvas com sucesso!`);
+      toast(`${numParcelas} parcelas lançadas`);
     } catch (e) {
       console.error('saveNegocioParcelado error:', e);
       toast('Erro ao processar parcelamento: ' + e.message, 'error');
     }
   },
 
-  bulkDeleteParcelamento: async (grupoId) => {
+  /** Exclui o grupo inteiro de parcelas, mostrando cada parcela antes de confirmar. */
+  bulkDeleteParcelamento: async (grupoId, col = 'negocio') => {
     const { data, showConfirm, toast } = get();
-    const grupo = data.negocio.filter(m => m.parcelamento?.grupoId === grupoId);
+    const grupo = (data[col] || [])
+      .filter(m => m.parcelamento?.grupoId === grupoId)
+      .sort((a, b) => (a.parcelamento?.parcela || 0) - (b.parcelamento?.parcela || 0));
     if (!grupo.length) return toast('Nenhuma parcela encontrada para este grupo.', 'error');
-    const confirmed = await showConfirm(`Excluir todas as ${grupo.length} parcelas?`, 'Esta ação é irreversível.', true);
-    if (!confirmed) return;
-    const now = new Date().toISOString();
-    
-    set(s => ({
-      realData: {
-        ...s.realData,
-        negocio: s.realData.negocio.filter(m => m.parcelamento?.grupoId !== grupoId)
-      }
+    const isRec = grupo[0].tipo === 'Receita';
+    const details = grupo.map(m => ({
+      label: `${m.parcelamento?.parcela}/${m.parcelamento?.total || grupo.length} · ${fmtDate(m.data)}${isLancamentoPago(m) ? (isRec ? ' · recebida' : ' · paga') : ''}`,
+      value: fmtBRL(m.valor),
+      tone: isLancamentoPago(m) ? 'var(--green)' : undefined,
     }));
-    get()._refreshData();
-    for (const m of grupo) {
-      updateDoc(uDoc('negocio', m.id), { deletadoEm: now }).catch(e => get().toast('Erro ao deletar em massa: ' + e.message, 'error'));
-    }
-    toast(`${grupo.length} parcela(s) excluída(s)!`);
+    const total = grupo.reduce((s, m) => s + (Number(m.valor) || 0), 0);
+    const confirmed = await showConfirm(
+      `Excluir as ${grupo.length} parcelas deste grupo?`,
+      `Total de ${fmtBRL(total)}. Todas vão para a Lixeira (restauráveis por 15 dias).`,
+      true, `Excluir ${grupo.length} parcelas`, '', details,
+    );
+    if (!confirmed) return;
+    trashItems(col, grupo);
+    toast(`${grupo.length} parcela(s) movidas para a Lixeira`);
   },
 
   registrarPagamentoRecorrencia: async (recorrenciaId, fields) => {
@@ -148,8 +224,9 @@ export const createFinanceSlice = (set, get) => {
     const rec = data.recorrencia.find(r => r.id === recorrenciaId);
     if (!rec) return toast('Recorrência não encontrada', 'error');
     const valorBruto = parseFloat(fields.valor) || 0;
-    const valorNet = parseFloat(fields.valorLiquido) || valorBruto;
-    const taxaGateway = Math.max(0, valorBruto - valorNet);
+    const liqParsed = parseFloat(fields.valorLiquido);
+    const valorNet = Number.isFinite(liqParsed) && fields.valorLiquido !== '' ? liqParsed : valorBruto;
+    const taxaGateway = round2(Math.max(0, valorBruto - valorNet));
     const competenciaVal = fields.competencia ?? fields.referenciaMes ?? getCurrentMonthKey();
     if (typeof competenciaVal !== 'string' || competenciaVal.length !== 7 || !/^\d{4}-(0[1-9]|1[0-2])$/.test(competenciaVal)) {
       toast('Competência inválida. Use o formato YYYY-MM.', 'error');
@@ -166,24 +243,29 @@ export const createFinanceSlice = (set, get) => {
     }
     pagamentosEmAndamento.add(paymentKey);
     try {
+      // Anual/semestral/trimestral: quitar o ciclo atual empurra a próxima cobrança.
+      const novaRenovacao = nextRenovacaoAfterPayment(rec, competenciaVal);
+      const nfEmitida = !!rec.competencias?.[competenciaVal]?.nfEmitida;
 
       const payload = {
         tipo: 'Receita',
         descricao: fields.descricao || (rec.plano || `Recorrência ${rec.cliente || ''}`).trim(),
         valor: valorBruto,
         valorLiquido: valorNet,
-        taxaGateway: taxaGateway.toFixed(2),
+        taxaGateway,
         data: fields.data || fmtDateISO(),
         categoria: fields.categoria || 'Receita Recorrente',
         entidade: rec.cliente || '',
         clienteId: rec.clienteId || '',
-        nf: fields.nf || 'pendente',
+        nf: nfEmitida ? 'sim' : (fields.nf || 'pendente'),
         formaPagamento: fields.formaPagamento || 'PIX',
         observacoes: fields.observacoes || '',
+        pago: true,
         origemAutomatica: 'recorrencia',
         recorrenciaId,
         competencia: competenciaVal,
         referenciaMes: competenciaVal,
+        ...(novaRenovacao ? { renovacaoAnterior: rec.renovacao, renovacaoNova: novaRenovacao } : {}),
         modificadoEm: serverTimestamp(),
         criadoEm: serverTimestamp(),
       };
@@ -198,31 +280,14 @@ export const createFinanceSlice = (set, get) => {
       set(s => ({ pagamentoRecorrenciaSubmitting: false, realData: { ...s.realData, negocio: [local, ...s.realData.negocio.filter(x => x.id !== saved.id)] } }));
       get()._refreshData();
       closeModal();
-      toast('Pagamento registrado em Finanças Negócio!');
+      toast('Pagamento registrado em Finanças do Negócio');
 
-      if ((rec.periodicidade === 'Anual' || rec.periodicidade === 'Semestral') && rec.renovacao) {
-        const parts = rec.renovacao.split('-');
-        if (parts.length === 3) {
-          let nextYear = parseInt(parts[0], 10);
-          let nextMonth = parseInt(parts[1], 10);
-        
-          if (rec.periodicidade === 'Semestral') {
-            nextMonth += 6;
-            if (nextMonth > 12) {
-              nextMonth -= 12;
-              nextYear += 1;
-            }
-          } else {
-            nextYear += 1;
-          }
-        
-          const nextMonthStr = String(nextMonth).padStart(2, '0');
-          const newRenovacao = `${nextYear}-${nextMonthStr}-${parts[2]}`;
-          updateDoc(uDoc('recorrencia', recorrenciaId), { renovacao: newRenovacao, modificadoEm: serverTimestamp() }).catch(() => {});
-          set(s => ({
-            realData: { ...s.realData, recorrencia: s.realData.recorrencia.map(x => x.id === recorrenciaId ? { ...x, renovacao: newRenovacao } : x) }
-          }));
-        }
+      if (novaRenovacao) {
+        updateDoc(uDoc('recorrencia', recorrenciaId), { renovacao: novaRenovacao, modificadoEm: serverTimestamp() }).catch(() => {});
+        set(s => ({
+          realData: { ...s.realData, recorrencia: s.realData.recorrencia.map(x => x.id === recorrenciaId ? { ...x, renovacao: novaRenovacao } : x) }
+        }));
+        get()._refreshData();
       }
       return true;
     } finally {
@@ -230,8 +295,32 @@ export const createFinanceSlice = (set, get) => {
     }
   },
 
-  updateRecorrenciaCompetenciaNf: async (recorrenciaId, competenciaKey, patch) => {
-    const { data, toast } = get();
+  /** Desfaz o pagamento de uma competência: receita vai para a Lixeira e a renovação volta, se tinha avançado. */
+  estornarPagamentoRecorrencia: async (recorrenciaId, competencia) => {
+    const { data, showConfirm, toast } = get();
+    const rec = data.recorrencia.find(r => r.id === recorrenciaId);
+    if (!rec) return false;
+    const pagamentos = findRecorrenciaPagamentos(rec, competencia, data.negocio);
+    if (!pagamentos.length) { toast('Nenhum pagamento encontrado para esta competência.', 'error'); return false; }
+    const [y, m] = competencia.split('-');
+    const ok = await showConfirm(
+      `Desfazer o pagamento de ${m}/${y}?`,
+      `A receita de "${rec.cliente}" vai para a Lixeira e a competência volta a ficar pendente.`,
+      true, 'Desfazer pagamento', '',
+      pagamentos.map(p => ({ label: `${fmtDate(p.data)} · ${p.descricao || 'Receita'}`, value: fmtBRL(p.valor) })),
+    );
+    if (!ok) return false;
+    trashItems('negocio', pagamentos);
+    const rollback = pagamentos.find(p => p.renovacaoNova && p.renovacaoNova === rec.renovacao && p.renovacaoAnterior);
+    if (rollback) patchItem('recorrencia', rec.id, { renovacao: rollback.renovacaoAnterior });
+    get().closeModal();
+    toast(`Pagamento de ${m}/${y} desfeito`);
+    return true;
+  },
+
+  /** NF da competência. Por padrão também atualiza a(s) receita(s) da mensalidade. */
+  updateRecorrenciaCompetenciaNf: async (recorrenciaId, competenciaKey, patch, { syncReceitas = true } = {}) => {
+    const { data } = get();
     const rec = data.recorrencia.find(r => r.id === recorrenciaId);
     if (!rec || !/^\d{4}-(0[1-9]|1[0-2])$/.test(competenciaKey) || typeof patch?.nfEmitida !== 'boolean') return;
     const prevMap = rec.competencias || {};
@@ -243,41 +332,29 @@ export const createFinanceSlice = (set, get) => {
       nfEmitidaEm: nextEmitida ? (prevComp.nfEmitidaEm || new Date().toISOString()) : null,
     };
     const nextCompetencias = { ...prevMap, [competenciaKey]: nextComp };
-    const now = new Date().toISOString();
-
-    if (rec.isMock) {
-      set(s => ({
-        mockData: {
-          ...s.mockData,
-          recorrencia: s.mockData.recorrencia.map(r =>
-            r.id === recorrenciaId ? { ...r, competencias: nextCompetencias, modificadoEm: now } : r
-          )
-        }
-      }));
-    } else {
-      set(s => ({
-        realData: {
-          ...s.realData,
-          recorrencia: s.realData.recorrencia.map(r =>
-            r.id === recorrenciaId ? { ...r, competencias: nextCompetencias, modificadoEm: now } : r
-          )
-        }
-      }));
+    patchItem('recorrencia', recorrenciaId, { competencias: nextCompetencias }, { sync: false });
+    if (!rec.isMock) {
       updateDoc(uDoc('recorrencia', recorrenciaId), {
         [`competencias.${competenciaKey}.nfEmitida`]: nextEmitida,
         [`competencias.${competenciaKey}.nfEmitidaEm`]: nextComp.nfEmitidaEm,
         modificadoEm: serverTimestamp()
-      }).catch(e => toast('Sync Error: ' + e.message, 'error'));
+      }).catch(e => get().toast('Não foi possível salvar no servidor: ' + e.message, 'error'));
     }
-    get()._refreshData();
+    if (syncReceitas) {
+      const nf = nextEmitida ? 'sim' : 'pendente';
+      for (const receita of findRecorrenciaPagamentos(rec, competenciaKey, data.negocio)) {
+        if (receita.nf !== nf) patchItem('negocio', receita.id, { nf });
+      }
+    }
   },
 
   bulkAddFinancas: async (colName, items) => {
     const { toast, _refreshData } = get();
+    if (!items.length) return toast('Nenhum lançamento novo para importar.', 'warning');
     try {
       const now = new Date().toISOString();
       const st = serverTimestamp();
-      
+
       const newItems = items.map((it, idx) => ({ ...it, id: `temp_bulk_${Date.now()}_${idx}`, criadoEm: now, modificadoEm: now }));
 
       set(s => ({ realData: { ...s.realData, [colName]: [...newItems, ...s.realData[colName]] } }));
@@ -288,40 +365,41 @@ export const createFinanceSlice = (set, get) => {
         const batch = writeBatch(db);
         const chunk = items.slice(i, i + CHUNK_SIZE);
         const chunkStartIndex = i;
-        
+
         chunk.forEach((it, idx) => {
           const ref = doc(uCol(colName));
-          const payload = { ...it, criadoEm: st, modificadoEm: st };
-          batch.set(ref, payload);
+          batch.set(ref, { ...it, criadoEm: st, modificadoEm: st });
           newItems[chunkStartIndex + idx].realId = ref.id;
         });
-        
+
         await batch.commit();
       }
 
+      const realIds = new Map(newItems.map(ni => [ni.id, ni.realId]));
       set(s => ({
         realData: {
           ...s.realData,
-          [colName]: s.realData[colName].map(x => {
-            const found = newItems.find(ni => ni.id === x.id);
-            return found ? { ...x, id: found.realId } : x;
-          })
+          [colName]: s.realData[colName].map(x => realIds.has(x.id) ? { ...x, id: realIds.get(x.id) } : x)
         }
       }));
       _refreshData();
       toast(`${items.length} lançamentos importados!`);
     } catch (e) {
       console.error('bulkAddFinancas error:', e);
-      toast('Erro ao importar: ' + e.message, 'error');
+      throw e; // o modal de importação mostra o erro e mantém a tela aberta
     }
   },
 
+  /**
+   * Lança as despesas fixas do mês. Negócio: sempre automático. Pessoal: só com
+   * "Lançar automaticamente" ligado. Despesas pausadas nunca são lançadas.
+   */
   runFinancialAutomations: async (loadedData = null, loadedConfig = null) => {
     const { isSyncingAutomations, toast } = get();
     if (isSyncingAutomations) return;
-    
+
     set({ isSyncingAutomations: true });
-    
+
     try {
       const dataSource = loadedData || get().data;
       const configSource = loadedConfig || get().configData;
@@ -331,7 +409,7 @@ export const createFinanceSlice = (set, get) => {
       const updatedFixaIds = [];
 
       for (const despesa of (dataSource.despesasFixas || [])) {
-        if (!despesa?.id) continue;
+        if (!despesa?.id || despesa.ativo === false) continue;
         const isNegocio = despesa.contexto === 'negocio';
         if (!isNegocio && !configSource.lancarDespesasAuto) continue;
 
@@ -339,11 +417,7 @@ export const createFinanceSlice = (set, get) => {
         const targetCol = isNegocio ? 'negocio' : 'pessoal';
 
         const alreadyByUltimo = despesa.ultimoLancamento === monthKey;
-        const alreadyInList = targetList.some(item =>
-          item.tipo === 'Despesa' &&
-          ((item.origemAutomatica === 'despesaFixa' && item.despesaFixaId === despesa.id && item.referenciaMes === monthKey) ||
-          ((item.descricao || '') === (despesa.descricao || '') && String(item.data || '').startsWith(monthKey)))
-        );
+        const alreadyInList = !!findLancamentoFixa(despesa, monthKey, targetList);
         if (alreadyByUltimo || alreadyInList) {
           if (!alreadyByUltimo && alreadyInList && !despesa.isMock) {
             updatedFixaIds.push(despesa.id);
@@ -351,31 +425,15 @@ export const createFinanceSlice = (set, get) => {
           }
           continue;
         }
+        if (despesa.isMock) continue;
 
-        const payload = {
-          data: buildMonthlyDate(despesa.dia || 1),
-          tipo: 'Despesa',
-          descricao: despesa.descricao,
-          valor: Number(despesa.valor || 0),
-          categoria: despesa.categoria || (isNegocio ? 'Impostos' : ''),
-          cartao: !!despesa.cartao,
-          pago: false,
-          origemAutomatica: 'despesaFixa',
-          despesaFixaId: despesa.id,
-          referenciaMes: monthKey,
-          modificadoEm: serverTimestamp(),
-          criadoEm: serverTimestamp()
-        };
-
+        const payload = buildLancamentoFixa(despesa);
         updatedFixaIds.push(despesa.id);
-        if (!despesa.isMock) {
-          const { addDoc } = await import('../../firebase');
-          const res = await addDoc(uCol(targetCol), payload);
-          await updateDoc(uDoc('despesasFixas', despesa.id), { ultimoLancamento: monthKey, modificadoEm: serverTimestamp() }).catch(() => {});
-          const createdObj = { id: res.id, ...payload, criadoEm: new Date().toISOString(), modificadoEm: new Date().toISOString() };
-          if (isNegocio) createdNegocio.push(createdObj);
-          else createdPessoal.push(createdObj);
-        }
+        const res = await addDoc(uCol(targetCol), payload);
+        await updateDoc(uDoc('despesasFixas', despesa.id), { ultimoLancamento: monthKey, modificadoEm: serverTimestamp() }).catch(() => {});
+        const createdObj = { id: res.id, ...payload, criadoEm: new Date().toISOString(), modificadoEm: new Date().toISOString() };
+        if (isNegocio) createdNegocio.push(createdObj);
+        else createdPessoal.push(createdObj);
       }
 
       if (createdNegocio.length || createdPessoal.length || updatedFixaIds.length) {
@@ -398,38 +456,20 @@ export const createFinanceSlice = (set, get) => {
     }
   },
 
-  lancarDespesasMensais: async (contextoFilter = null) => {
-    const { data, showConfirm, toast } = get();
-    if (!contextoFilter && !await showConfirm('Lançar despesas fixas?', 'As despesas fixas pendentes de lançamento neste mês serão criadas.', false)) return;
+  /** Cria agora os lançamentos do mês das despesas fixas (ativas) de um contexto. */
+  lancarDespesasMensais: async (contexto) => {
+    const { data, toast } = get();
     const now = new Date();
     const monthKey = getCurrentMonthKey(now);
     let count = 0;
-    const { addDoc } = await import('../../firebase');
-    
+
     for (const d of (data.despesasFixas || [])) {
       const ctx = d.contexto === 'negocio' ? 'negocio' : 'pessoal';
-      if (contextoFilter && ctx !== contextoFilter) continue;
-      const targetList = ctx === 'negocio' ? (data.negocio || []) : (data.pessoal || []);
-      const alreadyExists = d.ultimoLancamento === monthKey || targetList.some(item => 
-        item.tipo === 'Despesa' &&
-        ((item.origemAutomatica === 'despesaFixa' && item.despesaFixaId === d.id && item.referenciaMes === monthKey) ||
-        ((item.descricao || '') === (d.descricao || '') && String(item.data || '').startsWith(monthKey)))
-      );
+      if (contexto && ctx !== contexto) continue;
+      if (d.ativo === false || d.isMock) continue;
+      const alreadyExists = d.ultimoLancamento === monthKey || !!findLancamentoFixa(d, monthKey, data[ctx]);
       if (alreadyExists) continue;
-      const payload = {
-        data: buildMonthlyDate(d.dia || 1, now),
-        tipo: 'Despesa',
-        descricao: d.descricao,
-        valor: Number(d.valor || 0),
-        categoria: d.categoria || (ctx === 'negocio' ? 'Impostos' : ''),
-        cartao: !!d.cartao,
-        pago: false,
-        origemAutomatica: 'despesaFixa',
-        despesaFixaId: d.id,
-        referenciaMes: monthKey,
-        modificadoEm: serverTimestamp(),
-        criadoEm: serverTimestamp()
-      };
+      const payload = buildLancamentoFixa(d, now);
       const res = await addDoc(uCol(ctx), payload);
       await updateDoc(uDoc('despesasFixas', d.id), { ultimoLancamento: monthKey, modificadoEm: serverTimestamp() }).catch(() => {});
       set(s => ({
@@ -442,21 +482,36 @@ export const createFinanceSlice = (set, get) => {
       count++;
     }
     get()._refreshData();
-    toast(`${count} lançamento(s) criado(s)!`);
+    toast(count ? `${count} despesa(s) fixa(s) lançada(s) neste mês` : 'Todas as despesas fixas deste mês já estão lançadas');
+  },
+
+  /** Liga/desliga o lançamento automático das despesas fixas pessoais (salva na hora). */
+  setLancarDespesasAuto: async (enabled) => {
+    set(s => ({ configData: { ...s.configData, lancarDespesasAuto: !!enabled } }));
+    try {
+      await setDoc(uDoc('settings', 'main'), { lancarDespesasAuto: !!enabled }, { merge: true });
+    } catch (e) {
+      get().toast('Erro ao salvar: ' + e.message, 'error');
+    }
+    if (enabled) get().runFinancialAutomations();
+  },
+
+  /** Liga/desliga uma preferência simples de settings/main (ex.: pfContarNegocio). */
+  setConfigFlag: async (key, value) => {
+    set(s => ({ configData: { ...s.configData, [key]: value } }));
+    try {
+      await setDoc(uDoc('settings', 'main'), { [key]: value }, { merge: true });
+    } catch (e) {
+      get().toast('Erro ao salvar: ' + e.message, 'error');
+    }
   },
 
   // ── ATIVIDADES DE MANUTENÇÃO ──
 
   /**
    * Salva (cria ou edita) uma atividade de manutenção em uma recorrência.
-   * O campo `atividades` é um array armazenado diretamente no documento de recorrência.
-   * Cada atividade é um snapshot imutável; o limite histórico é preservado no campo `limiteHorasNaEpoca`
-   * (capturado no momento do lançamento), garantindo que futuras alterações no limiteHoras do cliente
-   * não reinterpretem retroativamente os meses já registrados.
-   *
-   * @param {string} recorrenciaId - ID da recorrência
-   * @param {object} atividade - { id?, descricao, minutos, data }
-   * @param {boolean} closeModalAfter - se deve fechar o modal ao salvar
+   * Cada atividade guarda `limiteHorasNaEpoca` (snapshot do limite no lançamento),
+   * para que alterações futuras no limite não reinterpretem meses já registrados.
    */
   saveAtividadeManutencao: async (recorrenciaId, atividade, closeModalAfter = true) => {
     const { data, toast, closeModal } = get();
@@ -473,59 +528,29 @@ export const createFinanceSlice = (set, get) => {
 
     let novasAtividades;
     if (atividade.id) {
-      // Edição: preserva limiteHorasNaEpoca original
       novasAtividades = atividades.map(a =>
         a.id === atividade.id
           ? { ...a, descricao: atividade.descricao.trim(), minutos, data: atividade.data, modificadoEm: now }
           : a
       );
     } else {
-      // Criação: captura o limite atual como snapshot histórico
       const novaAtividade = {
         id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         descricao: atividade.descricao.trim(),
         minutos,
         data: atividade.data,
-        limiteHorasNaEpoca: rec.limiteHoras || null, // snapshot imutável do limite na época
+        limiteHorasNaEpoca: rec.limiteHoras || null,
         criadoEm: now,
         modificadoEm: now,
       };
       novasAtividades = [novaAtividade, ...atividades];
     }
 
-    // Idem ao padrão do sistema: atualiza localmente e dispara sync assíncrono no Firebase
-    const isMock = rec.isMock;
-    if (isMock) {
-      set(s => ({
-        mockData: {
-          ...s.mockData,
-          recorrencia: s.mockData.recorrencia.map(r =>
-            r.id === recorrenciaId ? { ...r, atividades: novasAtividades, modificadoEm: now } : r
-          )
-        }
-      }));
-    } else {
-      set(s => ({
-        realData: {
-          ...s.realData,
-          recorrencia: s.realData.recorrencia.map(r =>
-            r.id === recorrenciaId ? { ...r, atividades: novasAtividades, modificadoEm: now } : r
-          )
-        }
-      }));
-      updateDoc(uDoc('recorrencia', recorrenciaId), { atividades: novasAtividades, modificadoEm: serverTimestamp() })
-        .catch(e => toast('Sync Error: ' + e.message, 'error'));
-    }
-    get()._refreshData();
+    patchItem('recorrencia', recorrenciaId, { atividades: novasAtividades });
     if (closeModalAfter) closeModal();
     toast(atividade.id ? 'Atividade atualizada!' : 'Atividade registrada!');
   },
 
-  /**
-   * Exclui uma atividade de manutenção de uma recorrência.
-   * @param {string} recorrenciaId - ID da recorrência
-   * @param {string} atividadeId - ID da atividade a excluir
-   */
   deleteAtividadeManutencao: async (recorrenciaId, atividadeId) => {
     const { data, toast, showConfirm } = get();
     const rec = data.recorrencia.find(r => r.id === recorrenciaId);
@@ -534,32 +559,7 @@ export const createFinanceSlice = (set, get) => {
     const confirmed = await showConfirm('Excluir atividade?', 'O tempo registrado será removido do controle do mês.', false);
     if (!confirmed) return;
 
-    const novasAtividades = (rec.atividades || []).filter(a => a.id !== atividadeId);
-    const now = new Date().toISOString();
-
-    const isMock = rec.isMock;
-    if (isMock) {
-      set(s => ({
-        mockData: {
-          ...s.mockData,
-          recorrencia: s.mockData.recorrencia.map(r =>
-            r.id === recorrenciaId ? { ...r, atividades: novasAtividades, modificadoEm: now } : r
-          )
-        }
-      }));
-    } else {
-      set(s => ({
-        realData: {
-          ...s.realData,
-          recorrencia: s.realData.recorrencia.map(r =>
-            r.id === recorrenciaId ? { ...r, atividades: novasAtividades, modificadoEm: now } : r
-          )
-        }
-      }));
-      updateDoc(uDoc('recorrencia', recorrenciaId), { atividades: novasAtividades, modificadoEm: serverTimestamp() })
-        .catch(e => toast('Sync Error: ' + e.message, 'error'));
-    }
-    get()._refreshData();
+    patchItem('recorrencia', recorrenciaId, { atividades: (rec.atividades || []).filter(a => a.id !== atividadeId) });
     toast('Atividade excluída!');
   },
   });

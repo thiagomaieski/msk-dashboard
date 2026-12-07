@@ -179,7 +179,7 @@ export function PagarRecorrenciaForm({ recorrenciaId }) {
   const closeModal = useDash(s => s.closeModal);
   const rec = data.recorrencia.find(r => r.id === recorrenciaId);
   const today = getLocalDateISO();
-  const initialComp = editingId?.pagarCompetencia || new Date().toISOString().substring(0, 7);
+  const initialComp = editingId?.pagarCompetencia || getLocalDateISO().slice(0, 7);
   const categoriasReceita = (configData.categoriasReceita && configData.categoriasReceita.length > 0)
     ? configData.categoriasReceita
     : ['Receita Recorrente', 'Trabalho Fixo', 'Freelancer', 'Comissão', 'Bonificação', 'Presente'];
@@ -194,7 +194,7 @@ export function PagarRecorrenciaForm({ recorrenciaId }) {
     observacoes: '',
     referenciaMes: initialComp,
     competencia: initialComp,
-    categoria: (configData.categoriasReceita || [])[0] || 'Receita Recorrente',
+    categoria: (configData.categoriasReceita || []).includes('Receita Recorrente') || !(configData.categoriasReceita || []).length ? 'Receita Recorrente' : configData.categoriasReceita[0],
   });
 
   const submitting = useDash(s => s.pagamentoRecorrenciaSubmitting);

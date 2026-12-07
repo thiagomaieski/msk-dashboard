@@ -3,7 +3,7 @@ import CountUp from '../components/ui/CountUp';
 import WaveTitle from '../components/ui/WaveTitle';
 import SelectionTrack from '../components/ui/SelectionTrack';
 import { AnimatePresence } from 'framer-motion';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useDash, sortData, fmtBRL, getWaLink } from '../store/useStore';
 import CustomSelect from '../components/CustomSelect';
 import { CopyButton } from '../components/ui/CopyButton';
@@ -75,6 +75,12 @@ function onlyDigits(v = '') {
 function ClientePerfilModal({ cliente, onClose }) {
   const data = useDash(s => s.data);
   const openModal = useDash(s => s.openModal);
+  const goTo = useDash(s => s.goTo);
+
+  const leadOrigem = useMemo(() => {
+    if (cliente.leadOrigemId) return (data.leads || []).find(l => l.id === cliente.leadOrigemId) || null;
+    return (data.leads || []).find(l => l.clienteId === cliente.id) || null;
+  }, [data.leads, cliente]);
 
   const projetos = useMemo(() =>
     (data.projetos || []).filter(p => p.cliente === cliente.nome || p.clienteId === cliente.id),
@@ -133,6 +139,25 @@ function ClientePerfilModal({ cliente, onClose }) {
             )}
 
           </div>
+
+          {/* Origem: lead que gerou o cliente */}
+          {leadOrigem && (
+            <div style={{ background: 'var(--bg2)', borderRadius: 8, padding: '12px 16px' }}>
+              <div style={{ fontSize: 11, color: 'var(--text3)', marginBottom: 4 }}>Origem</div>
+              <div style={{ fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <span>
+                  Lead de prospecção
+                  {leadOrigem.lote ? <span style={{ color: 'var(--text3)' }}> · {leadOrigem.lote}</span> : null}
+                  {(leadOrigem.interacoes || []).length > 0 && (
+                    <span style={{ color: 'var(--text3)' }}> · {leadOrigem.interacoes.length} interaç{leadOrigem.interacoes.length === 1 ? 'ão' : 'ões'}</span>
+                  )}
+                </span>
+                <button type="button" className="btn btn-sm btn-secondary" onClick={() => { onClose(); goTo('leads'); openModal('lead', leadOrigem.id); }}>
+                  Ver histórico do lead
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Endereço */}
           {(cliente.endereco || cliente.cidade) && (
@@ -235,7 +260,13 @@ export default function ClientesPage() {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('nomeAz');
   const [tab, setTab] = useState('ativos'); // 'ativos' | 'inativos' | 'todos'
-  const [perfilCliente, setPerfilCliente] = useState(null);
+  // Vindo de um lead convertido: abre direto o perfil do cliente vinculado.
+  const [perfilCliente, setPerfilCliente] = useState(() => {
+    const intent = useDash.getState().navIntent;
+    if (intent?.page !== 'clientes' || !intent.clientePerfilId) return null;
+    return (useDash.getState().data.clientes || []).find(c => c.id === intent.clientePerfilId) || null;
+  });
+  useEffect(() => { useDash.getState().consumeNavIntent('clientes'); }, []);
 
   // Pré-calcula métricas por cliente com useMemo (para não pesar com muitos clientes)
   const metricsByClient = useMemo(() => {

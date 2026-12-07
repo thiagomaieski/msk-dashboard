@@ -5,9 +5,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useDash } from '../store/useStore';
 import { getHrefForPage } from '../utils/routes';
 import { FEATURES } from '../config/features';
+import { isPageOn, isModalOn } from '../config/modules';
 import { Icon } from './ui';
 import CommandPalette from './CommandPalette';
 import NotificationCenter from './NotificationCenter';
+import { useNotifications } from '../hooks/useNotifications';
 import logoLight from '../assets/dashboard-logo-light-theme.svg';
 import logoDark from '../assets/dashboard-logo.svg';
 import avatarFallback from '../assets/non-profile-photo.png';
@@ -60,7 +62,6 @@ export default function DesktopShell({ mobile = false }) {
   const toggleTheme = useDash(s => s.toggleTheme);
   const profile = useDash(s => s.profile);
   const signOut = useDash(s => s.signOut);
-  const data = useDash(s => s.data);
   const configActiveTab = useDash(s => s.configActiveTab);
   const setConfigTab = useDash(s => s.setConfigTab);
   const previousPage = useDash(s => s.previousPage);
@@ -71,8 +72,24 @@ export default function DesktopShell({ mobile = false }) {
   const createRef = useRef(null);
   const notifRef = useRef(null);
   const moreRef = useRef(null);
-  const unread = (data.notificacoes || []).filter(n => !n.lida).length;
-  const currentCreate = CREATE.find(([page]) => page === activePage);
+  const { unread, unreadUrgent } = useNotifications();
+  const modules = useDash(s => s.configData?.modules);
+  const visibleModules = MODULES.filter(([id]) => isPageOn(modules, id));
+  const visibleCreate = CREATE.filter(([, modal]) => isModalOn(modules, modal));
+  const currentCreate = visibleCreate.find(([page]) => page === activePage);
+
+  // O que foi visto no painel do sino conta como lido quando ele fecha: o contador só acende
+  // de novo para o que é novo ou piorou (ex.: venceu).
+  const prevPopover = useRef(popover);
+  useEffect(() => {
+    if (prevPopover.current === 'notifications' && popover !== 'notifications') useDash.getState().markAllAsRead();
+    prevPopover.current = popover;
+  }, [popover]);
+
+  // "Ver" num toast de notificação abre o painel do sino.
+  useEffect(() => useDash.subscribe((s, prev) => {
+    if (s.notifPanelSignal !== prev.notifPanelSignal) setPopover('notifications');
+  }), []);
 
   useEffect(() => {
     const onKey = e => {
@@ -136,14 +153,14 @@ export default function DesktopShell({ mobile = false }) {
         <img src={theme === 'light' ? logoLight : logoDark} alt="Maieski Dashboard" />
       </a>
       <SelectionTrack as="nav" className="desktop-tabs" aria-label="Módulos" value={activePage} reveal>
-        {MODULES.map(([id, label]) => <a key={id} href={getHrefForPage(id)}
+        {visibleModules.map(([id, label]) => <a key={id} href={getHrefForPage(id)}
           aria-current={activePage === id ? 'page' : undefined} onClick={e => navigate(e, id)}><span data-label={label}>{label}</span></a>)}
       </SelectionTrack>
       <div className="desktop-utilities">
         <div className="desktop-popover-anchor">
-          <button {...magneticPointer} className="desktop-icon-button" ref={notifRef} aria-label="Notificações" title="Notificações"
+          <button {...magneticPointer} className="desktop-icon-button" ref={notifRef} aria-label={unread ? `Notificações, ${unread} não lida${unread > 1 ? "s" : ""}` : "Notificações"} title="Notificações"
             aria-expanded={popover === 'notifications'} onClick={() => togglePopover('notifications')}>
-            <Icon name="bell" size={18} />{unread > 0 && <span className="desktop-unread" aria-label={`${unread} não lidas`} />}
+            <Icon name="bell" size={18} />{unread > 0 && <span className={`desktop-unread-count${unreadUrgent ? " is-urgent" : ""}`} aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
           </button>
           <AnimatePresence>{popover === 'notifications' && <NotificationCenter toggleRef={notifRef} onClose={() => setPopover(null)} />}</AnimatePresence>
         </div>
@@ -174,7 +191,7 @@ export default function DesktopShell({ mobile = false }) {
           aria-expanded={popover === 'create'} onClick={() => togglePopover('create')}><Icon name="plus" size={18} /></button>
         <AnimatePresence>{popover === 'create' && <MotionLayer kind="menu" className="desktop-popover desktop-create-menu" aria-label="Criar">
           {currentCreate && <><button onClick={() => create(currentCreate[1])}>{currentCreate[2]}<span>Atual</span></button><div className="desktop-menu-divider" /></>}
-          {CREATE.filter(item => item !== currentCreate).map(([, modal, label]) => <button key={modal} onClick={() => create(modal)}>{label}</button>)}
+          {visibleCreate.filter(item => item !== currentCreate).map(([, modal, label]) => <button key={modal} onClick={() => create(modal)}>{label}</button>)}
         </MotionLayer>}</AnimatePresence>
       </div>
       {mobile ? <div className="desktop-popover-anchor">

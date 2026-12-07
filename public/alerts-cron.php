@@ -83,9 +83,13 @@ function formatGroup($title, $items, $color) {
             {$title}
         </div>";
     foreach ($items as $it) {
-        $extra = !empty($it['sub']) ? "<span style='color:#737373; font-size: 12px; margin-left: 8px;'>{$it['sub']}</span>" : "";
+        $label = htmlspecialchars((string)($it['label'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $sub = htmlspecialchars((string)($it['sub'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $tag = htmlspecialchars((string)($it['tag'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $tagHtml = $tag !== '' ? "<div style='color:#737373; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px;'>{$tag}</div>" : "";
+        $extra = $sub !== '' ? "<div style='color:#9F9F9F; font-size: 12.5px; margin-top: 4px;'>{$sub}</div>" : "";
         $html .= "<div style='background: #171717; border: 1px solid #2E2E2E; border-radius: 8px; padding: 14px; margin-bottom: 8px;'>
-            <div style='color: #FCFCFA; font-size: 15px; font-weight: 500; font-family: sans-serif;'>{$it['label']} {$extra}</div>
+            {$tagHtml}<div style='color: #FCFCFA; font-size: 15px; font-weight: 500; font-family: sans-serif;'>{$label}</div>{$extra}
         </div>";
     }
     $html .= "</div>";
@@ -102,7 +106,35 @@ foreach ($files as $file) {
     $hoje = [];
     $atrasados = [];
     $proximos = []; // até 3 dias
-    
+
+    // Formato novo: o app já manda a lista pronta (mesmas regras da central de notificações);
+    // aqui só se agrupa por data. O resumo pode ser desligado em Configurações.
+    if (isset($data['itens']) && is_array($data['itens'])) {
+        if (($data['emailEnabled'] ?? true) === false) {
+            logAction("Resumo por e-mail desligado para $email.");
+            continue;
+        }
+        $antecedencia = max(0, min(30, (int)($data['antecedencia'] ?? 3)));
+        foreach ($data['itens'] as $item) {
+            $diff = getDaysDiff($item['data'] ?? '');
+            if ($diff === null) continue;
+            $hora = !empty($item['hora']) ? " às {$item['hora']}" : '';
+            $detalhe = trim((string)($item['detalhe'] ?? ''));
+            $entry = ['label' => (string)($item['titulo'] ?? ''), 'tag' => (string)($item['categoria'] ?? '')];
+            if ($diff < 0) {
+                $entry['sub'] = trim("Atrasado há " . abs($diff) . " dia(s)" . ($detalhe !== '' ? " · $detalhe" : ''));
+                $atrasados[] = $entry;
+            } else if ($diff === 0) {
+                $entry['sub'] = trim("Hoje{$hora}" . ($detalhe !== '' ? " · $detalhe" : ''));
+                $hoje[] = $entry;
+            } else if ($diff <= $antecedencia) {
+                $entry['sub'] = trim(($diff === 1 ? "Amanhã{$hora}" : "Em {$diff} dias{$hora}") . ($detalhe !== '' ? " · $detalhe" : ''));
+                $proximos[] = $entry;
+            }
+        }
+    } else {
+    // Formato antigo (arquivos gerados antes da atualização do app).
+
     // 1. Lembretes
     foreach ($data['lembretes'] ?? [] as $item) {
         $diff = getDaysDiff($item['prazo']);
@@ -148,7 +180,8 @@ foreach ($files as $file) {
     if ($leads > 0) {
         $proximos[] = ['label' => "{$leads} Lead(s) Aguardando", 'sub' => "Qualificados com observações pendentes"];
     }
-    
+    } // fim do formato antigo
+
     $total = count($hoje) + count($atrasados) + count($proximos);
     if ($total === 0) {
         logAction("Nenhuma pendência para $email. E-mail ignorado.");

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useDash } from '../store/useStore';
 import { leadHasValidSiteOrInstagram } from '../utils/prequalUtils';
+import { LEAD_STATUSES } from '../utils/crmAnalyticsUtils';
 import CustomSelect from './CustomSelect';
 import Icon from './ui/Icon';
 
@@ -45,7 +46,7 @@ export default function BulkBar() {
           style={{ background: 'var(--red)', color: '#fff', borderColor: 'var(--red)' }}
           onClick={bulkDelete}
         >
-          Excluir Todos
+          Excluir selecionados
         </button>
         {currentBulkCol === 'leads' && (
           <>
@@ -96,7 +97,8 @@ export default function BulkBar() {
               onChange={e => { bulkEditLeads('status', e.target.value); e.target.value = ''; }}
             >
               <option value="">Alterar Status...</option>
-              {['Novo', 'Abordado', 'Em negociação', 'Follow-up', 'Fechado', 'Perdido'].map(s => (
+              {/* Fechado fica de fora: cada fechamento passa pelo assistente (cliente + projeto). */}
+              {LEAD_STATUSES.filter(s => s !== 'Fechado').map(s => (
                 <option key={s}>{s}</option>
               ))}
             </CustomSelect>

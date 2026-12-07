@@ -20,7 +20,7 @@ export default function ConfirmModal({ confirm }) {
 
   if (!confirm) return null;
 
-  const { msg, sub, danger, requiredText } = confirm;
+  const { msg, sub, danger, requiredText, details } = confirm;
   const isMatch = !requiredText || inputText.trim().toUpperCase() === requiredText.toUpperCase();
 
   const handleMouseDown = (e) => {
@@ -55,6 +55,17 @@ export default function ConfirmModal({ confirm }) {
         
         <div id={titleId} className="confirm-msg">{msg}</div>
         {sub && <div className="confirm-sub">{sub}</div>}
+
+        {Array.isArray(details) && details.length > 0 && (
+          <ul className="confirm-details" style={{ listStyle: 'none', margin: '14px 0 0', padding: 0, width: '100%', maxHeight: 220, overflowY: 'auto', textAlign: 'left', border: '1px solid var(--border)', borderRadius: 10 }}>
+            {details.map((d, i) => (
+              <li key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 12px', fontSize: 12, borderTop: i ? '1px solid var(--border)' : 'none' }}>
+                <span style={{ color: 'var(--text2)' }}>{d.label}</span>
+                <span style={{ fontWeight: 600, color: d.tone || 'var(--text)', whiteSpace: 'nowrap' }}>{d.value}</span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {requiredText && (
           <div style={{ marginTop: 20, width: '100%' }}>

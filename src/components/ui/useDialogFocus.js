@@ -21,7 +21,12 @@ export function useDialogFocus(isOpen, panelRef, onClose) {
     layers.push(layer);
     const frame = requestAnimationFrame(() => {
       const panel = panelRef.current;
-      (panel?.querySelector('[autofocus], [data-dialog-autofocus]') || panel?.querySelector(focusable) || panel)?.focus({ preventScroll: true });
+      // No desktop, o foco vai direto para o primeiro campo do formulário (não para o "X" do cabeçalho).
+      // No celular não, para não abrir o teclado sozinho.
+      const firstField = window.matchMedia?.('(pointer: fine)').matches
+        ? panel?.querySelector('.modal-body :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=date]):not([type=month]):not([type=time]):not([type=datetime-local]):not([readonly]), textarea):not(:disabled)')
+        : null;
+      (panel?.querySelector('[autofocus], [data-dialog-autofocus]') || firstField || panel?.querySelector(focusable) || panel)?.focus({ preventScroll: true });
     });
     const handleKey = (event) => {
       if (layers.at(-1) !== layer || event.defaultPrevented || document.querySelector('.custom-select-content')) return;

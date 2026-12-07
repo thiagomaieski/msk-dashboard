@@ -3,6 +3,7 @@ import { getLocalDateISO, useDash, fmtBRL } from '../../store/useStore';
 import CustomSelect from '../CustomSelect';
 import { NumberStepper } from '../shared';
 import { isValidCpf, isValidCnpj, maskCpfCnpjInput, fetchBrasilApiCnpj } from './ClienteForm';
+import { phoneKey } from '../../utils/crmAnalyticsUtils';
 
 const PROJETO_TIPOS = ['Site', 'Landing page', 'Loja virtual', 'Sistema', 'Manutenção', 'Outro'];
 const PROJETO_ORIGENS = ['Lead (prospecção)', 'Cliente antigo', 'Indicação', 'Outro'];
@@ -110,11 +111,22 @@ export default function NovoFechamentoModal({ lead }) {
     return list
       .filter(c =>
         (c.nome || '').toLowerCase().includes(q) ||
-        (c.cnpjCpf || c.cpfCnpj || '').toLowerCase().includes(q) ||
+        (c.cpfCnpj || c.cnpjCpf || '').toLowerCase().includes(q) ||
         (c.telefone || '').toLowerCase().includes(q)
       )
       .slice(0, 12);
   }, [data.clientes, existingSearch]);
+
+  // Evita cliente duplicado: mesmo telefone (sem máscara/DDI) ou mesmo nome.
+  const possibleDuplicate = useMemo(() => {
+    const tel = phoneKey(cliente.telefone);
+    const nome = (cliente.nome || '').trim().toLowerCase();
+    for (const c of (data.clientes || [])) {
+      if (tel && phoneKey(c.telefone) === tel) return { cliente: c, reason: 'o mesmo telefone' };
+      if (nome && (c.nome || '').trim().toLowerCase() === nome) return { cliente: c, reason: 'o mesmo nome' };
+    }
+    return null;
+  }, [data.clientes, cliente.telefone, cliente.nome]);
 
   const selectedExistingClient = useMemo(
     () => (data.clientes || []).find(c => c.id === selectedClienteId) || null,
@@ -253,7 +265,7 @@ export default function NovoFechamentoModal({ lead }) {
 
   const finalClientName = clienteMode === 'existing' ? (selectedExistingClient?.nome || '—') : (cliente.nome || '—');
   const finalClientDoc = clienteMode === 'existing'
-    ? (selectedExistingClient?.cnpjCpf || selectedExistingClient?.cpfCnpj || '—')
+    ? (selectedExistingClient?.cpfCnpj || selectedExistingClient?.cnpjCpf || '—')
     : (cliente.cnpjCpf || '—');
 
   return (
@@ -342,6 +354,21 @@ export default function NovoFechamentoModal({ lead }) {
             </button>
           </div>
 
+          {clienteMode === 'new' && possibleDuplicate && (
+            <div role="status" style={{ padding: '8px 12px', background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.4)', borderRadius: 8, fontSize: 12, color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <span>
+                Já existe um cliente com {possibleDuplicate.reason}: <strong>{possibleDuplicate.cliente.nome}</strong>
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                onClick={() => { setClienteMode('existing'); setSelectedClienteId(possibleDuplicate.cliente.id); }}
+              >
+                Usar este cliente
+              </button>
+            </div>
+          )}
+
           {clienteMode === 'existing' ? (
             <div className="form-grid">
               <div className="form-group">
@@ -374,7 +401,7 @@ export default function NovoFechamentoModal({ lead }) {
                       <div>
                         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{c.nome}</div>
                         <div style={{ fontSize: 11, color: 'var(--text3)', fontFamily: 'var(--mono)' }}>
-                          {c.cnpjCpf || c.cpfCnpj || 'Sem CPF/CNPJ'} {c.telefone ? `• ${c.telefone}` : ''}
+                          {c.cpfCnpj || c.cnpjCpf || 'Sem CPF/CNPJ'} {c.telefone ? `• ${c.telefone}` : ''}
                         </div>
                       </div>
                       {isSel && (
@@ -526,7 +553,7 @@ export default function NovoFechamentoModal({ lead }) {
                   <label className="form-label">Pagamento</label>
                   <CustomSelect variant="form" value={projeto.pagamento} onChange={e => setProjeto(p => ({ ...p, pagamento: e.target.value }))}>
                     <option>Pendente</option>
-                    <option>50% adiantado</option>
+                    <option>Parcial (50%)</option>
                     <option>Pago</option>
                   </CustomSelect>
                 </div>

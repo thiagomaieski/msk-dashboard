@@ -2,9 +2,16 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import { readFinanceWorkbook, mapFinanceHeaders, prepareFinanceImport } from '../utils/financeImport';
 import { useDash, fmtBRL, fmtDate } from '../store/useStore';
+import { financeDuplicateKey, localISO } from '../utils/financeUtils';
 
 export default function ImportFinancasModal({ type }) {
-  const { bulkAddFinancas, closeModal, toast, configData, setModalSize } = useDash();
+  const bulkAddFinancas = useDash(s => s.bulkAddFinancas);
+  const closeModal = useDash(s => s.closeModal);
+  const toast = useDash(s => s.toast);
+  const configData = useDash(s => s.configData);
+  const setModalSize = useDash(s => s.setModalSize);
+  const colName = type.startsWith('pessoal') ? 'pessoal' : 'negocio';
+  const existingItems = useDash(s => s.data[colName]);
   const [step, setStep] = useState(1); // 1: Upload, 2: Type Choice, 3: Mapping/Config
 
   useEffect(() => {
@@ -28,10 +35,11 @@ export default function ImportFinancasModal({ type }) {
   const [encoding, setEncoding] = useState('utf-8');
   const [dateFormat, setDateFormat] = useState('auto');
   const importLock = useRef(false);
+  const [skipDuplicates, setSkipDuplicates] = useState(true);
+  const [markPastAsPaid, setMarkPastAsPaid] = useState(true);
 
   const fileInputRef = useRef(null);
 
-  const colName = type.startsWith('pessoal') ? 'pessoal' : 'negocio';
   const categorias = useMemo(() => {
     if (colName === 'pessoal') return configData.categoriasPessoal || [];
     return importMode === 'Receita' ? (configData.categoriasReceita || []) : (configData.categoriasNegocioDespesa || []);
@@ -89,7 +97,24 @@ export default function ImportFinancasModal({ type }) {
   const prepared = useMemo(() => prepareFinanceImport(dataRows, {
     headers, mapping, importMode, defaultCategoria, dateFormat,
   }, headerRowIdx), [dataRows, headers, mapping, importMode, defaultCategoria, dateFormat, headerRowIdx]);
-  const validRows = prepared.records;
+  // Duplicados: mesmo tipo, data, valor e descrição de um lançamento já existente (ou repetido no arquivo).
+  const { duplicateIdx, duplicateCount } = useMemo(() => {
+    const existing = new Set((existingItems || []).filter(m => !m.isMock).map(financeDuplicateKey));
+    const seen = new Set();
+    const idx = new Set();
+    prepared.records.forEach((row, i) => {
+      const key = financeDuplicateKey(row);
+      if (existing.has(key) || seen.has(key)) idx.add(i);
+      seen.add(key);
+    });
+    return { duplicateIdx: idx, duplicateCount: idx.size };
+  }, [prepared.records, existingItems]);
+  const validRows = useMemo(() => {
+    const today = localISO();
+    return prepared.records
+      .filter((_, i) => !(skipDuplicates && duplicateIdx.has(i)))
+      .map(row => ({ ...row, pago: markPastAsPaid && !!row.data && row.data <= today }));
+  }, [prepared.records, skipDuplicates, duplicateIdx, markPastAsPaid]);
   const processedPreview = validRows.slice(0, 10);
 
   const processImport = async () => {
@@ -255,6 +280,19 @@ export default function ImportFinancasModal({ type }) {
               <div style={{ fontSize: 11, color: 'var(--text3)', background: 'var(--bg2)', padding: '4px 10px', borderRadius: 99, border: '1px solid var(--border)' }}>
                  Mostrando {processedPreview.length} de {validRows.length} itens válidos
               </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 14px', marginBottom: 16, background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 12 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                <input type="checkbox" checked={markPastAsPaid} onChange={e => setMarkPastAsPaid(e.target.checked)} />
+                Marcar lançamentos com data até hoje como {importMode === 'Receita' ? 'recebidos' : 'pagos'} (os futuros ficam {importMode === 'Receita' ? 'a receber' : 'pendentes'})
+              </label>
+              {duplicateCount > 0 && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', color: 'var(--amber)' }}>
+                  <input type="checkbox" checked={skipDuplicates} onChange={e => setSkipDuplicates(e.target.checked)} />
+                  Ignorar {duplicateCount} linha(s) que já existem no sistema (mesma data, valor e descrição)
+                </label>
+              )}
             </div>
 
             {importError && <div role="alert" style={{ padding: 14, marginBottom: 16, color: 'var(--red)' }}>{importError}</div>}
