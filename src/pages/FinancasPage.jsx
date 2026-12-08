@@ -162,7 +162,7 @@ function FinanceColList({ list, col, onEdit, onDelete, showNf = false }) {
               <div className="finance-card-actions" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                 {hasPayStatus(m) && <PayStatusPill item={m} col={col} />}
                 <button type="button" className="btn btn-sm btn-secondary" style={{ fontSize: 11, minHeight: 28, padding: '2px 10px' }} onClick={toggle}>{isOpen ? 'Ocultar parcelas' : `Ver ${row.parcelas.length} parcelas`}</button>
-                <button type="button" className="btn btn-sm finance-delete-group" onClick={() => bulkDeleteParcelamento(row.grupoId, col)} title="Excluir todas as parcelas deste grupo">
+                <button type="button" className="btn btn-sm btn-danger finance-delete-group" onClick={() => bulkDeleteParcelamento(row.grupoId, col)} title="Excluir todas as parcelas deste grupo">
                   {ICONS.trash}<span>Excluir grupo</span>
                 </button>
               </div>
@@ -322,7 +322,7 @@ function ExtratoTable({ list, col, onEdit, onDelete, showNf }) {
                 <td>
                   <div className="row-actions">
                     <button type="button" className="btn btn-sm btn-secondary" style={{ fontSize: 10, padding: '2px 7px' }} onClick={toggle}>{isOpen ? 'Ocultar' : `Parcelas (${g.total})`}</button>
-                    <button type="button" className="btn btn-sm finance-delete-group" onClick={() => bulkDeleteParcelamento(row.grupoId, col)} title="Excluir todas as parcelas do grupo">Excluir grupo</button>
+                    <button type="button" className="btn btn-sm btn-danger finance-delete-group" onClick={() => bulkDeleteParcelamento(row.grupoId, col)} title="Excluir todas as parcelas do grupo">Excluir grupo</button>
                   </div>
                 </td>
               </tr>
@@ -480,7 +480,7 @@ function DespesasFixasPanel({ contexto }) {
             </button>
           )}
           {isNegocio && !dasItem && (
-            <button type="button" className="btn btn-sm btn-secondary" style={{ fontSize: 11.5, color: 'var(--amber)' }}
+            <button type="button" className="btn btn-sm btn-secondary"
               onClick={() => openModal('despesaFixa', null, { contexto: 'negocio', descricao: 'DAS MEI', dia: '20', categoria: 'Impostos', valor: 75.9, valorReajustaEm: String(currentYear) })}>
               {ICONS.plus}<span>DAS do MEI</span>
             </button>
@@ -787,7 +787,7 @@ export function FinancasPessoaisPage() {
     <MotionSequence kind="card" className="finance-col">
       <ColumnHead title="Despesas" tone="red" total={m.desp} onAdd={() => openModal('pessoalDespesa')} addLabel="Nova despesa"
         extraButtons={
-          <button type="button" className="btn btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'rgba(245,158,11,0.12)', color: 'var(--amber)', border: '1px solid rgba(245,158,11,0.2)', fontWeight: 600 }} onClick={() => openModal('pessoalInvestimento')} title="Novo investimento">
+          <button type="button" className="btn btn-sm btn-secondary" onClick={() => openModal('pessoalInvestimento')} title="Novo investimento">
             {ICONS.invest}Investir
           </button>
         }>

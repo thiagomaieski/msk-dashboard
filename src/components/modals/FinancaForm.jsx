@@ -123,7 +123,7 @@ export default function FinancaForm({ item, defaultTipo }) {
 
         {isMensalidade && (
           <InfoBanner action={
-            <button type="button" className="btn btn-sm btn-secondary" style={{ color: 'var(--red)' }}
+            <button type="button" className="btn btn-sm btn-danger"
               onClick={() => estornarPagamentoRecorrencia(item.recorrenciaId, item.competencia)}>
               Desfazer pagamento
             </button>

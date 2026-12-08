@@ -592,7 +592,8 @@
 }
 
 .pv-notes-textarea:focus {
-  border-color: var(--accent);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
 }
 
 .pv-notes-hint {

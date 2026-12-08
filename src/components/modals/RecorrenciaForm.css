@@ -193,8 +193,8 @@ body.light .pagar-recorrencia-form .custom-select-form {
 .atividade-manutencao-form .form-textarea:focus,
 .pagar-recorrencia-form .form-input:focus,
 .pagar-recorrencia-form .form-textarea:focus {
-  border-color: color-mix(in srgb, var(--accent) 65%, var(--border-strong));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
 }
 
 .recorrencia-form .number-stepper,

@@ -36,7 +36,6 @@
   .leads-list-page .leads-data-table tr:nth-last-child(-n+3):not(:nth-child(-n+3)) .leads-status-menu { top: auto !important; bottom: 100%; }
   .leads-list-page .leads-table-scroll:has(tbody tr:first-child:nth-last-child(-n+3)):has(.leads-status-menu) { padding-bottom: 230px; }
   .leads-list-page .lead-qual { font-size: 12px; }
-  .leads-list-page .lead-qual > div > span[style*="99px"] { color: var(--purple) !important; background: var(--purple-bg) !important; border-color: var(--border) !important; }
   .leads-list-page .leads-status-menu { background: var(--surface-floating) !important; border-radius: var(--radius-tile) !important; box-shadow: var(--shadow-overlay) !important; padding: 6px !important; }
   .leads-list-page .leads-status-menu button { min-height: 32px; border-radius: var(--radius-sm) !important; }
   .leads-list-page .leads-status-menu button:hover { background: var(--surface-hover) !important; }
@@ -81,8 +80,6 @@
   .leads-list-page .leads-data-table .leads-name-button { font-weight: 600 !important; white-space: normal !important; text-align: left; line-height: 1.35; }
   #bulk-bar.leads-bulk-bar { backdrop-filter: var(--glass-blur); }
   #bulk-bar.leads-bulk-bar .btn { min-height: 34px; border-radius: var(--radius-pill); }
-  #bulk-bar.leads-bulk-bar .btn-danger { color: var(--red) !important; background: var(--red-bg) !important; border-color: var(--border) !important; }
-  #bulk-bar.leads-bulk-bar .btn:has(svg) { background: var(--purple-bg) !important; color: var(--purple) !important; box-shadow: none !important; }
 }
 .leads-list-page .leads-results-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .leads-list-page .leads-results-heading h2 { font-size: 15px; font-weight: 600; margin: 0; }
@@ -117,3 +114,22 @@
 .outreach-filter strong { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text); }
 .leads-list-page .filters .outreach-filter { flex-shrink: 0; border-radius: var(--radius-pill); min-height: 36px; gap: 5px; font-size: 12px; }
 .leads-list-page .filters:has(.outreach-filter) .search-wrap { min-width: 90px; }
+
+/* Ações da linha: Copiar (uso diário) sempre visível + menu do resto */
+.lead-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.lead-copy-btn { min-width: 92px; gap: 6px; }
+
+
+/* Filtros salvos: chips no padrão dos botões secundários (ativo = .is-on) */
+.leads-saved-filter { gap: 6px; padding-right: 6px; }
+.leads-saved-filter-remove { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text3); cursor: pointer; }
+.leads-saved-filter-remove:hover { background: var(--surface-hover); color: var(--text); }
+.leads-saved-filter-remove svg { width: 11px; height: 11px; }
+
+/* Mobile: a tabela rola na horizontal; a coluna de ações fica presa à direita para o Copiar estar sempre à mão. */
+@media (max-width: 768px) {
+  .leads-data-table th:last-child,
+  .leads-data-table td:last-child { position: sticky; right: 0; z-index: 1; background: var(--bg2); box-shadow: -10px 0 12px -10px rgba(0, 0, 0, .45); }
+  .leads-data-table td:last-child .lead-copy-btn { min-width: 0; }
+  .leads-data-table td:last-child .lead-copy-btn span { display: none; }
+}

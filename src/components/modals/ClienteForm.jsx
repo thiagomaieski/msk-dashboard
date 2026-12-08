@@ -258,7 +258,7 @@ export default function ClienteForm({ item }) {
                 className="btn btn-sm btn-secondary"
                 onClick={handleBuscarCnpj}
                 disabled={loadingCnpj}
-                style={{ whiteSpace: 'nowrap', height: 36, padding: '0 12px', color: 'var(--accent)', borderColor: 'var(--accent)' }}
+                style={{ whiteSpace: 'nowrap', minHeight: 36 }}
               >
                 {loadingCnpj ? 'Buscando...' : 'Buscar dados'}
               </button>

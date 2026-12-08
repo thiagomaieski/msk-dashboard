@@ -250,7 +250,7 @@ export default function LixeiraPage() {
                 <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)' }}>
                   {selectedIds.length} selecionado(s)
                 </span>
-                <button className="btn btn-sm btn-secondary" style={{ color: 'var(--accent)' }} onClick={handleBulkRestore}>
+                <button type="button" className="btn btn-sm btn-primary" onClick={handleBulkRestore}>
                   Restaurar Selecionados
                 </button>
                 <button className="btn btn-sm btn-danger" onClick={handleBulkDelete}>
@@ -380,8 +380,8 @@ export default function LixeiraPage() {
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
                         <button 
-                          className="btn btn-sm btn-secondary" 
-                          style={{ color: 'var(--green)', borderColor: 'var(--green-bg)', fontSize: 11, padding: '4px 8px' }}
+                          type="button"
+                          className="btn btn-sm btn-secondary"
                           onClick={() => handleRestore(item.colName, item.id)}
                           title="Restaurar este item"
                         >
@@ -389,8 +389,8 @@ export default function LixeiraPage() {
                           Restaurar
                         </button>
                         <button 
-                          className="btn btn-sm btn-secondary" 
-                          style={{ color: 'var(--red)', borderColor: 'var(--red-bg)', fontSize: 11, padding: '4px 8px' }}
+                          type="button"
+                          className="btn btn-sm btn-danger"
                           onClick={() => handleHardDelete(item.colName, item.id)}
                           title="Excluir definitivamente"
                         >

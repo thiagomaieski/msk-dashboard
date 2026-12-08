@@ -198,7 +198,7 @@ function NotificationTests({ onFire, onClear, onRunAutomations }) {
           </div>
         ))}
       </MotionSequence>
-      <button className="btn btn-sm btn-secondary" style={{ color: 'var(--red)', borderColor: 'rgba(239,68,68,0.2)' }} onClick={onClear}>
+      <button type="button" className="btn btn-sm btn-danger" onClick={onClear}>
         Limpar Notificações de Teste
       </button>
     </div>

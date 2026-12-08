@@ -84,17 +84,11 @@ export default function ConfirmModal({ confirm }) {
         )}
 
         <div className="confirm-btns" style={{ marginTop: requiredText ? 24 : 12 }}>
-          <button className="btn btn-secondary" onClick={() => closeConfirm(false)}>Cancelar</button>
+          <button type="button" className="btn btn-secondary" onClick={() => closeConfirm(false)}>Cancelar</button>
           <button
-            className="btn"
+            type="button"
+            className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`}
             disabled={!isMatch}
-            style={{ 
-              background: danger ? 'var(--red)' : 'var(--color-accent)',
-              color: danger ? 'var(--bg)' : 'var(--on-accent)',
-              border: 'none',
-              opacity: isMatch ? 1 : 0.5,
-              cursor: isMatch ? 'pointer' : 'not-allowed'
-            }}
             onClick={() => closeConfirm(true)}
           >
             {confirm.confirmLabel || 'Confirmar'}

@@ -171,7 +171,7 @@ body.light {
   --tooltip-bg: var(--surface-floating);
   --tooltip-border: var(--border-strong);
   --tooltip-text: var(--text);
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+  --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 body.light thead th {
@@ -214,7 +214,7 @@ body.light .form-select:focus,
 body.light .filter-input:focus,
 body.light .form-input:focus,
 body.light .form-textarea:focus {
-  border-color: color-mix(in srgb, var(--accent) 65%, var(--border-strong));
+  border-color: var(--field-border-focus);
 }
 
 * {
@@ -471,9 +471,8 @@ textarea {
 }
 
 .form-input:focus {
-  border-color: var(--accent);
-  background: var(--bg4);
-  box-shadow: 0 0 0 3px var(--accent-bg);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
 }
 
 .auth-links {
@@ -1267,6 +1266,14 @@ input[type="checkbox"].checkbox-blue:checked::after {
   border-color: color-mix(in srgb, var(--red) 42%, transparent);
 }
 
+/* Estado ligado de botões de alternância (ex.: "IA ativa", "Copiado", filtro salvo ativo). */
+.btn.is-on,
+.btn.is-on:not(:disabled):hover {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
 .btn-sm {
   min-height: var(--control-height-sm);
   padding: 5px 12px;
@@ -1301,7 +1308,7 @@ input[type="checkbox"].checkbox-blue:checked::after {
 }
 
 .filter-input:focus {
-  border-color: var(--accent);
+  border-color: var(--field-border-focus);
 }
 
 .filter-input-sm {
@@ -1326,8 +1333,8 @@ input[type="checkbox"].checkbox-blue:checked::after {
 }
 
 .filter-select:focus {
-  border-color: color-mix(in srgb, var(--accent) 65%, var(--border-strong));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
 }
 
 .filter-select option {
@@ -1350,8 +1357,8 @@ input[type="checkbox"].checkbox-blue:checked::after {
 }
 
 .filter-input:focus {
-  border-color: color-mix(in srgb, var(--accent) 65%, var(--border-strong));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
 }
 
 .search-wrap {
@@ -1501,8 +1508,15 @@ tbody tr:hover .copy-btn {
 }
 
 .number-stepper .form-input:focus,
-.number-stepper .filter-input:focus {
+.number-stepper .filter-input:focus,
+.number-stepper input:focus-visible {
   border: none;
+  box-shadow: none !important;
+}
+
+.number-stepper:focus-within {
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
 }
 
 .number-stepper input[type="number"] {
@@ -1612,8 +1626,8 @@ tbody tr:hover .copy-btn {
 }
 
 .badge-negociacao {
-  background: rgba(168, 85, 247, 0.1);
-  color: #a855f7;
+  background: var(--purple-bg);
+  color: var(--purple);
 }
 
 .badge-followup {
@@ -1853,8 +1867,8 @@ tbody tr:hover .copy-btn {
 .form-input:focus,
 .form-select:focus,
 .form-textarea:focus {
-  border-color: color-mix(in srgb, var(--accent) 65%, var(--border-strong));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
 }
 
 .form-select option {
@@ -2772,7 +2786,7 @@ body:not(.light) .link-btn {
 
 .kanban-new-form input:focus,
 .kanban-new-form select:focus {
-  border-color: var(--accent);
+  border-color: var(--field-border-focus);
 }
 
 .kanban-new-btns {
@@ -5649,22 +5663,10 @@ body.light .status-badge-mini {
   font-family: inherit;
 }
 
-.lead-header-save-btn {
-  background: linear-gradient(135deg, var(--green, #10b981), #059669) !important;
-  color: #fff !important;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);
-  transition: all var(--transition-fast);
-}
-
-.lead-header-save-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
-}
 
 .lead-btn-save {
   min-width: 130px;
   justify-content: center;
-  box-shadow: 0 2px 10px rgba(99, 102, 241, 0.2);
 }
 
 /* Grid de duas colunas do modal do Lead */
@@ -5765,8 +5767,8 @@ body.light .status-badge-mini {
 }
 
 .prequal-tech-badge:hover {
-  border-color: #6366f1;
-  color: #818cf8;
+  border-color: var(--border-strong);
+  color: var(--text);
 }
 
 /* PageSpeed */
@@ -5836,7 +5838,7 @@ body.light .status-badge-mini {
 
 .prequal-insta-link {
   font-size: 12px;
-  color: #818cf8;
+  color: var(--blue);
   text-decoration: none;
   margin-left: auto;
   font-weight: 500;
@@ -5844,7 +5846,7 @@ body.light .status-badge-mini {
 }
 
 .prequal-insta-link:hover {
-  color: #6366f1;
+  color: var(--accent);
   text-decoration: underline;
 }
 
@@ -6061,12 +6063,12 @@ body.light .status-badge-mini {
 }
 
 .lightbox-sidebar-textarea:hover {
-  border-color: rgba(99, 102, 241, 0.4);
+  border-color: var(--search-border-hover);
 }
 
 .lightbox-sidebar-textarea:focus {
-  border-color: #6366f1;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.15), 0 0 0 3px rgba(99, 102, 241, 0.18);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
 }
 
 .lightbox-split-footer {
@@ -6235,7 +6237,7 @@ body.light .status-badge-mini {
 }
 
 .prequal-progress-item--processing {
-  background: rgba(99, 102, 241, .06);
+  background: var(--blue-bg);
 }
 
 .prequal-progress-item-icon {
@@ -6291,7 +6293,7 @@ body.light .status-badge-mini {
 .prequal-tag--green  { background: var(--green-bg);          color: var(--green); border: 1px solid rgba(34,197,94,.2); }
 .prequal-tag--amber  { background: rgba(245,158,11,.1);      color: var(--amber); border: 1px solid rgba(245,158,11,.2); }
 .prequal-tag--red    { background: var(--red-bg);            color: var(--red);   border: 1px solid rgba(239,68,68,.2); }
-.prequal-tag--purple { background: rgba(99,102,241,.1);      color: #818cf8;      border: 1px solid rgba(99,102,241,.2); }
+.prequal-tag--purple { background: var(--purple-bg);         color: var(--purple); border: 1px solid color-mix(in srgb, var(--purple) 22%, transparent); }
 .prequal-tag--pink   { background: rgba(236,72,153,.1);      color: #f472b6;      border: 1px solid rgba(236,72,153,.2); }
 .prequal-tag--blue   { background: var(--blue-bg);           color: var(--blue);  border: 1px solid rgba(59,130,246,.2); }
 
@@ -6347,9 +6349,9 @@ body.light .status-badge-mini {
 }
 
 .prequal-single-status--processing {
-  background: rgba(99, 102, 241, .1);
-  border: 1px solid rgba(99, 102, 241, .25);
-  color: #818cf8;
+  background: var(--blue-bg);
+  border: 1px solid color-mix(in srgb, var(--blue) 25%, transparent);
+  color: var(--blue);
 }
 
 .prequal-single-status--success {
@@ -6383,7 +6385,7 @@ body.light .status-badge-mini {
   border: 1px solid transparent;
 }
 
-.prequal-single-log--processing { background: rgba(99,102,241,.08);  border-color: rgba(99,102,241,.2); }
+.prequal-single-log--processing { background: var(--blue-bg);         border-color: color-mix(in srgb, var(--blue) 20%, transparent); }
 .prequal-single-log--success    { background: var(--green-bg);        border-color: rgba(34,197,94,.25); }
 .prequal-single-log--error      { background: var(--red-bg);          border-color: rgba(239,68,68,.25); }
 .prequal-single-log--skipped    { background: rgba(245,158,11,.08);   border-color: rgba(245,158,11,.25); }
@@ -6397,7 +6399,7 @@ body.light .status-badge-mini {
   font-weight: 600;
 }
 
-.prequal-single-log--processing .prequal-single-log-header { color: #818cf8; }
+.prequal-single-log--processing .prequal-single-log-header { color: var(--blue); }
 .prequal-single-log--success    .prequal-single-log-header { color: var(--green); }
 .prequal-single-log--error      .prequal-single-log-header { color: var(--red); }
 .prequal-single-log--skipped    .prequal-single-log-header { color: var(--amber); }
@@ -6455,7 +6457,7 @@ body.light .status-badge-mini {
 }
 
 /* Estado de cada step */
-.prequal-step-row--running  .prequal-step-icon, .prequal-single-step--running  .prequal-step-icon { color: #818cf8; }
+.prequal-step-row--running  .prequal-step-icon, .prequal-single-step--running  .prequal-step-icon { color: var(--blue); }
 .prequal-step-row--done     .prequal-step-icon, .prequal-single-step--done     .prequal-step-icon { color: var(--green); }
 .prequal-step-row--error    .prequal-step-icon, .prequal-single-step--error    .prequal-step-icon { color: var(--red); }
 .prequal-step-row--skipped  .prequal-step-icon, .prequal-single-step--skipped  .prequal-step-icon { color: var(--text3); }
@@ -6481,7 +6483,7 @@ body.light .status-badge-mini {
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  color: #818cf8;
+  color: var(--blue);
   text-decoration: none;
   background: rgba(129, 140, 248, 0.08);
   border: 1px solid rgba(129, 140, 248, 0.15);
@@ -6495,7 +6497,7 @@ body.light .status-badge-mini {
 
 .prequal-bio-link:hover {
   background: rgba(129, 140, 248, 0.15);
-  border-color: #818cf8;
+  border-color: var(--blue);
   color: #a5b4fc;
 }
 
@@ -8017,8 +8019,8 @@ body.light .status-badge-mini {
 }
 
 .filter-chip-clear:hover {
-  background: rgba(239, 68, 68, 0.22);
-  color: #ff6b6b;
+  background: var(--red-bg);
+  color: var(--red);
   transform: translateY(-1px);
 }
 
@@ -8169,8 +8171,8 @@ button.custom-select-form {
 }
 
 button.custom-select-form:focus-visible {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-bg), inset 0 1px 2px rgba(0, 0, 0, 0.2);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
 }
 
 button.custom-select-filter {
@@ -8184,8 +8186,8 @@ button.custom-select-filter {
 }
 
 button.custom-select-filter:focus-visible {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-bg), inset 0 1px 2px rgba(0, 0, 0, 0.2);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
 }
 
 /* Floating Dropdown Menu (Portal) */
@@ -8826,6 +8828,9 @@ body.light .manutencao-mes-nav {
   --search-border-hover: rgba(255, 255, 255, 0.22);
   --search-border-focus: rgba(255, 255, 255, 0.38);
   --search-ring-focus: 0 0 0 3px rgba(255, 255, 255, 0.06);
+  /* Campos (input, select, textarea, stepper): foco discreto e neutro, igual à busca. */
+  --field-border-focus: var(--search-border-focus);
+  --field-ring-focus: var(--search-ring-focus);
 }
 
 body.light {
@@ -8833,11 +8838,18 @@ body.light {
   --search-border-hover: rgba(17, 24, 21, 0.24);
   --search-border-focus: rgba(17, 24, 21, 0.38);
   --search-ring-focus: 0 0 0 3px rgba(17, 24, 21, 0.06);
+  --field-border-focus: var(--search-border-focus);
+  --field-ring-focus: var(--search-ring-focus);
 }
 
 :focus-visible {
   outline: none !important;
   box-shadow: var(--focus-ring) !important;
+}
+
+/* Campos de texto recebem :focus-visible até no clique: nada de anel de destaque neles. */
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select):focus-visible {
+  box-shadow: var(--field-ring-focus) !important;
 }
 
 /* Global Search Input Focus Normalization (Point 4: Solvik subtle focus) */
@@ -8993,7 +9005,7 @@ input[type="search"]:focus-visible {
 .ui-badge-clickable:hover { filter: brightness(1.1); }
 .ui-input::placeholder { color: var(--text3); opacity: 1; }
 .ui-input, body.light .ui-input { box-shadow: none; }
-.ui-input:focus, body.light .ui-input:focus { border-color: var(--accent); box-shadow: var(--focus-ring); }
+.ui-input:focus, body.light .ui-input:focus { border-color: var(--field-border-focus); box-shadow: var(--field-ring-focus); }
 .ui-input.has-error:focus { border-color: var(--red); }
 .ui-table-wrap, body.light .ui-table-wrap { box-shadow: none; }
 .ui-table thead th, body.light .ui-table thead th { background: var(--surface-control); }
@@ -9013,7 +9025,7 @@ input[type="search"]:focus-visible {
 .custom-select-form, body.light .custom-select-form { min-height: 44px; border-radius: var(--radius-control); }
 .custom-select-trigger:hover:not(:disabled) { background: var(--surface-hover); }
 .custom-select-trigger:disabled { opacity: .45; cursor: not-allowed; }
-.custom-select-trigger:focus-visible { border-color: var(--accent); }
+.custom-select-trigger:focus-visible { border-color: var(--field-border-focus); box-shadow: var(--field-ring-focus) !important; }
 .custom-select-value { font-size: var(--font-control); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 .filter-chip.active .custom-select-value { color: var(--text); }
 .ui-select-wrapper.has-error .custom-select-trigger { border-color: var(--red); }

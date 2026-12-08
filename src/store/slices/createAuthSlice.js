@@ -262,7 +262,7 @@ export const createAuthSlice = (set, get) => ({
     if (!await showConfirm('Atenção: Excluir Conta Permanentemente?', 'Esta ação apagará todos os seus dados e não pode ser desfeita. Digite "EXCLUIR" abaixo para confirmar.', true, 'Excluir Definitivamente', 'EXCLUIR')) return;
     
     const tid = Date.now();
-    set(s => ({ toasts: [...s.toasts, { id: tid, msg: 'Levantando registro de dados...', type: 'info', duration: 10000 }] }));
+    set(() => ({ toasts: [{ id: tid, msg: 'Levantando registro de dados...', type: 'info', duration: 10000 }] }));
 
     try {
       const allRefs = [];

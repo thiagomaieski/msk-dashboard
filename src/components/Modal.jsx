@@ -74,15 +74,6 @@ export default function Modal({ modalType: retainedType, modalTitle: retainedTit
                 form="lead-modal-form"
                 className="btn btn-sm btn-primary lead-header-save-btn"
                 title="Salvar alterações (Ctrl+S)"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '5px 12px',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  borderRadius: 'var(--radius-sm)',
-                }}
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 13, height: 13 }}>
                   <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>

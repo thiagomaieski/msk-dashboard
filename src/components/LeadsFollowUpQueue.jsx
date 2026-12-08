@@ -213,16 +213,7 @@ function QueueLeadCard({ lead, secaoTipo, onLogContact }) {
             target="_blank"
             rel="noreferrer"
             className="btn btn-sm btn-secondary"
-            style={{
-              color: '#25D366',
-              borderColor: 'rgba(37,211,102,.25)',
-              background: 'rgba(37,211,102,.07)',
-              fontSize: 12,
-              textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-            }}
+            style={{ textDecoration: 'none' }}
             onClick={e => e.stopPropagation()}
           >
             <svg viewBox="0 0 24 24" fill="currentColor" style={{ width: 13, height: 13 }}>
@@ -234,8 +225,8 @@ function QueueLeadCard({ lead, secaoTipo, onLogContact }) {
 
         {/* Mensagem */}
         <button
-          className="btn btn-sm btn-secondary"
-          style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+          type="button"
+          className={`btn btn-sm btn-secondary${templateAberto ? ' is-on' : ''}`}
           onClick={() => setTemplateAberto(p => !p)}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 12, height: 12 }}>
@@ -246,8 +237,8 @@ function QueueLeadCard({ lead, secaoTipo, onLogContact }) {
 
         {/* Contato realizado */}
         <button
+          type="button"
           className="btn btn-sm btn-secondary"
-          style={{ fontSize: 12, color: 'var(--green)', borderColor: 'rgba(34,197,94,.25)', background: 'rgba(34,197,94,.07)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
           disabled={abrindoAcao}
           onClick={() => handleAcaoRapida(tipoAbordagem, 'Contato realizado', null, null)}
         >
@@ -259,8 +250,8 @@ function QueueLeadCard({ lead, secaoTipo, onLogContact }) {
 
         {/* Agendar */}
         <button
+          type="button"
           className="btn btn-sm btn-secondary"
-          style={{ fontSize: 11 }}
           disabled={abrindoAcao}
           title="Agendar follow-up para daqui a 2 dias"
           onClick={() => handleAcaoRapida('follow_up', 'Follow-up agendado para 2 dias', null, 2)}
@@ -268,8 +259,8 @@ function QueueLeadCard({ lead, secaoTipo, onLogContact }) {
           +2 dias
         </button>
         <button
+          type="button"
           className="btn btn-sm btn-secondary"
-          style={{ fontSize: 11 }}
           disabled={abrindoAcao}
           title="Agendar follow-up para daqui a 7 dias"
           onClick={() => handleAcaoRapida('follow_up', 'Follow-up agendado para 7 dias', null, 7)}
@@ -279,8 +270,8 @@ function QueueLeadCard({ lead, secaoTipo, onLogContact }) {
 
         {/* Perdido */}
         <button
-          className="btn btn-sm btn-secondary"
-          style={{ fontSize: 11, color: 'var(--red)', borderColor: 'rgba(239,68,68,.2)', background: 'var(--red-bg, rgba(239,68,68,.07))', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+          type="button"
+          className="btn btn-sm btn-danger"
           disabled={abrindoAcao}
           onClick={() => handleAcaoRapida('outro', 'Lead desqualificado ou sem interesse', 'Perdido', null)}
         >
@@ -369,7 +360,7 @@ export default function LeadsFollowUpQueue() {
             borderRadius: 99,
             background: pctMeta >= 100
               ? 'linear-gradient(90deg, var(--green), #4ade80)'
-              : 'linear-gradient(90deg, #3b82f6, #818cf8)',
+              : 'var(--blue)',
             transition: 'width .4s ease',
           }} />
         </div>

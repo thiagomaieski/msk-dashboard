@@ -302,7 +302,7 @@ export default function ConfiguracoesPage() {
                   <div className="account-photo-actions">
                     <button className="btn btn-sm btn-secondary" onClick={() => document.getElementById('config-photo-upload').click()}>Alterar Foto</button>
                     {profile.photoURL && (
-                      <button                        className="btn btn-sm btn-secondary"                        style={{ color: 'var(--red)', borderColor: 'rgba(255,0,0,0.2)' }}                        onClick={async () => {
+                      <button                        type="button"                        className="btn btn-sm btn-danger"                        onClick={async () => {
                           if (await showConfirm('Remover foto de perfil?', 'O arquivo sumirá do servidor e você usará o ícone padrão.')) {
                             removeProfilePhoto();
                           }
@@ -460,7 +460,7 @@ export default function ConfiguracoesPage() {
                                 </td>
                                 <td style={{ textAlign: 'right' }}>
                                   {!s.isCurrent && (
-                                    <button className="btn btn-sm btn-secondary" style={{ color: 'var(--red)', fontSize: 11 }} onClick={() => revokeSession(s.id)}>Encerrar</button>
+                                    <button type="button" className="btn btn-sm btn-danger" onClick={() => revokeSession(s.id)}>Encerrar</button>
                                   )}
                                 </td>
                               </tr>
@@ -569,7 +569,7 @@ export default function ConfiguracoesPage() {
                   <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
                     <button className="btn btn-sm btn-secondary" onClick={() => document.getElementById('config-logo-upload').click()}>Fazer Upload</button>
                     {configData.pdfLogo && (
-                      <button className="btn btn-sm btn-secondary" style={{ color: 'var(--red)', borderColor: 'rgba(255,0,0,0.2)' }} onClick={async () => {
+                      <button type="button" className="btn btn-sm btn-danger" onClick={async () => {
                         if (configData.pdfLogoPath) {
                           await useDash.getState().deleteFile(configData.pdfLogoPath).catch(() => {});
                         }
@@ -1034,7 +1034,7 @@ export default function ConfiguracoesPage() {
                     <div className="settings-row-desc">Remove todos os registros criados em sua conta sem deletar as configurações e seu login permanentemente.</div>
                   </div>
                   <div>
-                    <button className="btn btn-secondary" style={{ borderColor: 'var(--red)', color: 'var(--red)' }} onClick={resetSystem}>Zerar Registros</button>
+                    <button type="button" className="btn btn-danger" onClick={resetSystem}>Zerar Registros</button>
                   </div>
                 </div>
 

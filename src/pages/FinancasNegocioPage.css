@@ -7,8 +7,7 @@
 .finance-payment-toggle { display: inline-flex; border: 0; padding: 0; border-radius: var(--radius-pill); background: transparent; cursor: pointer; }
 .finance-payment-toggle:hover { background: var(--surface-hover); }
 .finance-payment-toggle:disabled { opacity: .45; }
-.finance-delete-group { background: var(--surface-control); color: var(--red); margin-inline-start: auto; }
-.finance-delete-group:hover { background: var(--red-bg); }
+.finance-delete-group { margin-inline-start: auto; }
 .finance-delete-group svg { width: 14px; height: 14px; }
 .finance-pj-page .search-wrap .filter-input, .finance-pf-page .search-wrap .filter-input { min-height: var(--control-height); border-radius: var(--radius-pill); }
 .finance-pj-chart { min-width: 0; justify-content: space-between; }

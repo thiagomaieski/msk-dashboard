@@ -225,7 +225,8 @@ export const createUISlice = (set, get) => ({
 
   toast: (msg, type = 'success', duration = 3400, action = null) => {
     const id = Date.now() + Math.random();
-    set(s => ({ toasts: [...s.toasts, { id, msg, type, duration, action }] }));
+    // Um aviso por vez: o mais recente substitui o anterior (nunca empilha).
+    set({ toasts: [{ id, msg, type, duration, action }] });
     setTimeout(() => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })), duration);
     return id;
   },
@@ -376,8 +377,10 @@ export const createUISlice = (set, get) => ({
     }
   },
 
-  saveGeneric: async (colName, payload, label, { keepOpen = false } = {}) => {
-    const { editingId, toast, demoMode } = get();
+  saveGeneric: async (colName, payload, label, { keepOpen = false, silent = false } = {}) => {
+    const { editingId, demoMode } = get();
+    // silent: quem chamou mostra o próprio aviso (ex.: "Status alterado · Desfazer").
+    const toast = (msg, type, ...rest) => { if (!silent || type === 'error') get().toast(msg, type, ...rest); };
     // Concordância dos avisos: "Receita adicionada", "Lead adicionado".
     const fem = /^(Receita|Despesa|Entrada|Parcela)/i.test(label || '');
     const done = (m, f) => `${label} ${fem ? f : m}`;

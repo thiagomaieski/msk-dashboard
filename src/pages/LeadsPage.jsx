@@ -20,8 +20,33 @@ import './LeadsPage.css';
 import LeadActionsMenu from '../components/LeadActionsMenu';
 import { Button } from '../components/ui/Button';
 import { Badge as StatusBadge } from '../components/ui/Badge';
+import Icon from '../components/ui/Icon';
 
 const PAGE_SIZE_OPTIONS = [15, 30, 50, 100];
+
+/** Copiar dados do lead: ação mais usada da lista, sempre à vista e com confirmação na própria linha. */
+function CopyLeadButton({ name, onCopy }) {
+  const [done, setDone] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <button
+      type="button"
+      className={`btn btn-sm btn-secondary lead-copy-btn${done ? ' is-on' : ''}`}
+      aria-label={done ? `Dados de ${name || 'lead'} copiados` : `Copiar dados de ${name || 'lead'}`}
+      title="Copiar dados para a abordagem"
+      onClick={async () => {
+        if (!(await onCopy())) return;
+        setDone(true);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setDone(false), 1800);
+      }}
+    >
+      <Icon name={done ? 'check' : 'copy'} size={14} strokeWidth={2.2} />
+      <span>{done ? 'Copiado' : 'Copiar'}</span>
+    </button>
+  );
+}
 
 function getPaginationItems(currentPage, pagesCount) {
   if (pagesCount <= 7) {
@@ -57,7 +82,7 @@ function MobileFilterSheet({ open, onClose, children, hasActiveFilters, onClear 
         </div>
         <div className="mobile-filter-sheet-footer" style={{ display: 'flex', gap: 10 }}>
           {hasActiveFilters && (
-            <button className="btn btn-secondary" style={{ flex: 1, color: 'var(--red)', borderColor: 'rgba(239, 68, 68, 0.2)', background: 'var(--red-bg)' }} onClick={() => { onClear(); onClose(); }}>Limpar</button>
+            <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => { onClear(); onClose(); }}>Limpar</button>
           )}
           <button className="btn btn-primary" style={{ flex: hasActiveFilters ? 2 : 1 }} onClick={onClose}>Aplicar Filtros</button>
         </div>
@@ -125,7 +150,7 @@ const STATUS_ICON = {
     </svg>
   ),
   processing: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14, color: '#818cf8', animation: 'spin 1s linear infinite', flexShrink: 0 }}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14, color: 'var(--blue)', animation: 'spin 1s linear infinite', flexShrink: 0 }}>
       <path d="M21 12a9 9 0 1 1-6.219-8.56" />
     </svg>
   ),
@@ -161,7 +186,7 @@ function PreQualProgressModal({ modal, onClose }) {
         <div className="prequal-progress-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {!done ? (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 15, height: 15, color: '#818cf8', animation: 'spin 1s linear infinite' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 15, height: 15, color: 'var(--blue)', animation: 'spin 1s linear infinite' }}>
                 <path d="M21 12a9 9 0 1 1-6.219-8.56" />
               </svg>
             ) : errorCount === 0 ? (
@@ -193,7 +218,7 @@ function PreQualProgressModal({ modal, onClose }) {
               background: done && errorCount > 0
                 ? 'linear-gradient(90deg, var(--green), var(--amber))'
                 : done ? 'var(--green)'
-                : 'linear-gradient(90deg, #6366f1, #8b5cf6)',
+                : 'var(--accent)',
             }}
           />
         </div>
@@ -269,7 +294,7 @@ function PreQualProgressModal({ modal, onClose }) {
               </div>
               <div className="prequal-progress-item-badge">
                 {item.status === 'pending' && <span style={{ fontSize: 10, color: 'var(--text3)' }}>Aguardando</span>}
-                {item.status === 'processing' && <span style={{ fontSize: 10, color: '#818cf8' }}>Processando</span>}
+                {item.status === 'processing' && <span style={{ fontSize: 10, color: 'var(--blue)' }}>Processando</span>}
                 {item.status === 'success' && <span style={{ fontSize: 10, color: 'var(--green)' }}>OK</span>}
                 {item.status === 'skipped' && <span style={{ fontSize: 10, color: 'var(--amber)' }}>Ignorado</span>}
                 {item.status === 'error' && <span style={{ fontSize: 10, color: 'var(--red)' }}>Erro</span>}
@@ -422,7 +447,16 @@ export default function LeadsPage() {
   const [columnSort, setColumnSort] = useState({ key: null, direction: 'asc' });
   const [filterOpen, setFilterOpen] = useState(false);
   const [statusMenuLeadId, setStatusMenuLeadId] = useState(null);
-  const [undoAction, setUndoAction] = useState(null);
+  // Um único aviso com "Desfazer" (no lugar do aviso de salvo + barra extra).
+  const offerUndo = (label, onUndo) => {
+    useDash.getState().toast(label, 'success', 8000, {
+      label: 'Desfazer',
+      onClick: async () => {
+        await onUndo();
+        useDash.getState().toast('Alteração desfeita.', 'info');
+      },
+    });
+  };
   const [savingFilterOpen, setSavingFilterOpen] = useState(false);
   const [savingFilterName, setSavingFilterName] = useState('');
   const [showLoteSummary, setShowLoteSummary] = useState(false);
@@ -490,11 +524,9 @@ export default function LeadsPage() {
       tipo,
       texto: isNovo ? 'Abordagem via WhatsApp' : 'Follow-up via WhatsApp',
       novoStatus,
+      silent: true,
     });
-    setUndoAction({
-      id: Date.now(),
-      label: `Contato registrado para "${lead.nome || 'Lead'}" (${novoStatus})`,
-      onUndo: async () => {
+    offerUndo(`Contato registrado para "${lead.nome || 'Lead'}" (${novoStatus})`, async () => {
         await saveLead({
           id: lead.id,
           status: prevSnapshot.status || 'Novo',
@@ -503,18 +535,11 @@ export default function LeadsPage() {
           dataAbordagem: prevSnapshot.dataAbordagem || null,
           ultimoContato: prevSnapshot.ultimoContato || null,
           proximoContato: prevSnapshot.proximoContato || null,
-        }, { restoreHistory: true, keepOpen: true });
-      },
+        }, { restoreHistory: true, keepOpen: true, silent: true });
     });
   };
 
   const loteSummary = useMemo(() => computeLoteSummary(data.leads), [data.leads]);
-
-  useEffect(() => {
-    if (!undoAction) return;
-    const t = setTimeout(() => setUndoAction(null), 8000);
-    return () => clearTimeout(t);
-  }, [undoAction]);
 
   useEffect(() => {
     if (!statusMenuLeadId) return;
@@ -691,7 +716,7 @@ export default function LeadsPage() {
     );
   };
 
-  const copyLeadInfo = async (l) => {
+  const copyLeadInfo = async (l, { silent = false } = {}) => {
     const lines = [
       `Nome: ${l.nome || ''}`,
       `Telefone: ${l.telefone || ''}`,
@@ -725,9 +750,11 @@ export default function LeadsPage() {
     const text = lines.join('\n');
     try {
       await navigator.clipboard.writeText(text);
-      useDash.getState().toast('Dados copiados!');
+      if (!silent) useDash.getState().toast('Dados copiados!');
+      return true;
     } catch {
-      useDash.getState().toast('Falha ao copiar.', 'error');
+      useDash.getState().toast('Não foi possível copiar. Verifique a permissão da área de transferência.', 'error');
+      return false;
     }
   };
 
@@ -747,13 +774,9 @@ export default function LeadsPage() {
     const prevLeadSnapshot = { ...lead };
     const hadScreenshot = nextStatus === 'Perdido' && !!lead.prequalData?.screenshotPath;
     // Grava só o status (não reescreve o lead inteiro com campos de tela).
-    await saveLead({ id: lead.id, status: nextStatus });
-    setUndoAction({
-      id: Date.now(),
-      label: `Status de "${lead.nome || 'Lead'}" alterado para ${nextStatus}${hadScreenshot ? ' (print removido)' : ''}`,
-      onUndo: async () => {
-        await saveLead({ id: lead.id, status: currentStatus, historicoStatus: prevLeadSnapshot.historicoStatus || [] }, { restoreHistory: true });
-      },
+    await saveLead({ id: lead.id, status: nextStatus }, { silent: true });
+    offerUndo(`Status de "${lead.nome || 'Lead'}" alterado para ${nextStatus}${hadScreenshot ? ' (print removido)' : ''}`, async () => {
+      await saveLead({ id: lead.id, status: currentStatus, historicoStatus: prevLeadSnapshot.historicoStatus || [] }, { restoreHistory: true, silent: true });
     });
   };
 
@@ -890,7 +913,7 @@ export default function LeadsPage() {
                       }}
                       style={{
                         cursor: 'pointer',
-                        background: isSelected ? 'rgba(99,102,241,0.12)' : undefined,
+                        background: isSelected ? 'var(--accent-bg)' : undefined,
                       }}
                     >
                       <td style={{ fontWeight: 600, color: isSelected ? 'var(--accent)' : 'var(--text)' }}>
@@ -907,7 +930,7 @@ export default function LeadsPage() {
                       <td style={{ textAlign: 'right', color: row.botBarreira > 0 ? 'var(--amber)' : 'var(--text2)' }}>
                         {row.botBarreira} <span style={{ color: 'var(--text3)', fontSize: 11 }}>({row.taxaBot}%)</span>
                       </td>
-                      <td style={{ textAlign: 'right', color: row.emNegociacao > 0 ? '#a855f7' : 'var(--text2)' }}>
+                      <td style={{ textAlign: 'right', color: row.emNegociacao > 0 ? 'var(--purple)' : 'var(--text2)' }}>
                         {row.emNegociacao}
                       </td>
                       <td style={{ textAlign: 'right', color: row.fechados > 0 ? 'var(--green)' : 'var(--text2)', fontWeight: row.fechados > 0 ? 700 : 400 }}>
@@ -1254,19 +1277,7 @@ export default function LeadsPage() {
                     tabIndex={0}
                     aria-pressed={isActive}
                     onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      padding: '3px 8px 3px 10px',
-                      borderRadius: 99,
-                      fontSize: 11,
-                      fontWeight: isActive ? 600 : 500,
-                      background: isActive ? 'rgba(99,102,241,0.18)' : 'var(--bg3)',
-                      border: `1px solid ${isActive ? 'var(--accent)' : 'var(--border)'}`,
-                      color: isActive ? 'var(--accent)' : 'var(--text2)',
-                      cursor: 'pointer',
-                    }}
+                    className={`btn btn-sm btn-secondary leads-saved-filter${isActive ? ' is-on' : ''}`}
                     onClick={() => {
                       if (isActive) {
                         handleClearFilters();
@@ -1293,9 +1304,9 @@ export default function LeadsPage() {
                       }}
                       title="Excluir filtro salvo"
                       aria-label={`Excluir filtro ${sf.nome}`}
-                      style={{ background: 'transparent', border: 'none', color: 'var(--text3)', cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center' }}
+                      className="leads-saved-filter-remove"
                     >
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 11, height: 11 }}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M18 6 6 18M6 6l12 12" />
                       </svg>
                     </button>
@@ -1826,7 +1837,6 @@ export default function LeadsPage() {
             <button
               type="button"
               className="btn btn-sm btn-primary"
-              style={{ background: '#25D366', borderColor: '#25D366', color: '#fff', fontWeight: 600 }}
               onClick={handleConfirmWaSent}
             >
               Sim, registrar
@@ -1936,7 +1946,7 @@ export default function LeadsPage() {
             <col style={{ width: '14%' }} />
             <col style={{ width: 148 }} />
             <col style={{ width: '19%' }} />
-            <col style={{ width: 54 }} />
+            <col style={{ width: 142 }} />
           </colgroup>
           <thead>
             <tr>
@@ -2144,9 +2154,9 @@ export default function LeadsPage() {
                                 fontSize: 10,
                                 padding: '1px 6px',
                                 borderRadius: 99,
-                                background: 'rgba(99,102,241,0.14)',
-                                color: '#818cf8',
-                                border: '1px solid rgba(99,102,241,0.3)',
+                                background: 'var(--surface-control)',
+                                color: 'var(--text2)',
+                                border: '1px solid var(--border-light)',
                                 fontWeight: 600,
                                 whiteSpace: 'nowrap',
                               }}
@@ -2166,10 +2176,9 @@ export default function LeadsPage() {
                               width: 16,
                               height: 16,
                               borderRadius: '50%',
-                              background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-                              color: '#fff',
+                              background: 'var(--accent-bg)',
+                              color: 'var(--accent)',
                               flexShrink: 0,
-                              boxShadow: '0 2px 4px rgba(99,102,241,0.3)',
                             }}
                           >
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" style={{ width: 9, height: 9 }}>
@@ -2185,6 +2194,8 @@ export default function LeadsPage() {
                     </div>
                   </td>
                   <td>
+                    <div className="lead-row-actions">
+                    <CopyLeadButton name={l.nome} onCopy={() => copyLeadInfo(l, { silent: true })} />
                     <LeadActionsMenu name={l.nome}>
                       <button type="button" role="menuitem"
                         className="row-btn"
@@ -2206,9 +2217,6 @@ export default function LeadsPage() {
                       <button type="button" role="menuitem" className="row-btn" onClick={() => convertLeadToCliente(l.id)} title={l.clienteId ? 'Abrir o cliente gerado por este lead' : 'Registrar fechamento e criar cliente'} style={{ color: 'var(--green)' }}>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5c-1.1 0-2 .9-2 2v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
                       <span>{l.clienteId ? 'Ver cliente' : 'Converter em cliente'}</span></button>
-                      <button type="button" role="menuitem" className="row-btn" onClick={() => copyLeadInfo(l)} title="Copiar dados">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                      <span>Copiar dados</span></button>
                       <button type="button" role="menuitem" className="row-btn" onClick={() => openModal('lead', l.id)} title="Editar">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>
                       <span>Editar</span></button>
@@ -2216,6 +2224,7 @@ export default function LeadsPage() {
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
                       <span>Excluir</span></button>
                     </LeadActionsMenu>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -2329,51 +2338,6 @@ export default function LeadsPage() {
               </button>
             </div>
           )}
-        </div>
-      )}
-
-      {undoAction && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: 24,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 999,
-            background: 'var(--bg2)',
-            border: '1px solid var(--accent)',
-            borderRadius: 10,
-            padding: '10px 16px',
-            boxShadow: '0 10px 30px rgba(0,0,0,0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            fontSize: 13,
-            color: 'var(--text)',
-          }}
-        >
-          <span>{undoAction.label}</span>
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
-            style={{ padding: '4px 10px', fontSize: 12 }}
-            onClick={async () => {
-              const fn = undoAction.onUndo;
-              setUndoAction(null);
-              if (fn) await fn();
-              useDash.getState().toast('Alteração desfeita.');
-            }}
-          >
-            Desfazer
-          </button>
-          <button
-            type="button"
-            onClick={() => setUndoAction(null)}
-            style={{ background: 'transparent', border: 'none', color: 'var(--text3)', cursor: 'pointer', fontSize: 16, lineHeight: 1 }}
-            title="Fechar"
-          >
-            ×
-          </button>
         </div>
       )}
 

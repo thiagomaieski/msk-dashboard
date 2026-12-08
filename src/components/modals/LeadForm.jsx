@@ -212,16 +212,7 @@ export default function LeadForm({ item }) {
               <div style={{ display: 'flex', gap: 6 }}>
                 <button
                   type="button"
-                  className="btn btn-sm btn-secondary"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    fontSize: 11,
-                    padding: '3px 8px',
-                    color: (f.interacoes || []).some(i => i.tipo === 'resposta_recebida') ? 'var(--green)' : 'var(--text2)',
-                    borderColor: (f.interacoes || []).some(i => i.tipo === 'resposta_recebida') ? 'rgba(16,185,129,0.4)' : undefined,
-                  }}
+                  className={`btn btn-sm btn-secondary${(f.interacoes || []).some(i => i.tipo === 'resposta_recebida') ? ' is-on' : ''}`}
                   onClick={() => {
                     const nowISO = new Date().toISOString();
                     const newInt = { data: nowISO, texto: 'Resposta recebida', tipo: 'resposta_recebida', criadoEm: nowISO };
@@ -233,17 +224,8 @@ export default function LeadForm({ item }) {
                 </button>
                 <button
                   type="button"
-                  className="btn btn-sm btn-secondary"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    fontSize: 11,
-                    padding: '3px 8px',
-                    color: f.botBarreira ? 'var(--amber)' : 'var(--text2)',
-                    borderColor: f.botBarreira ? 'rgba(245,158,11,0.4)' : undefined,
-                    background: f.botBarreira ? 'rgba(245,158,11,0.12)' : undefined,
-                  }}
+                  className={`btn btn-sm btn-secondary${f.botBarreira ? ' is-on' : ''}`}
+                  aria-pressed={!!f.botBarreira}
                   onClick={() => setF(p => ({ ...p, botBarreira: !p.botBarreira }))}
                 >
                   <Icon name="bot" size={12} />
@@ -376,12 +358,6 @@ export default function LeadForm({ item }) {
                 className="btn btn-sm btn-primary"
                 onClick={handleSinglePreQual}
                 disabled={isPrequaling}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11,
-                  background: isPrequaling ? 'var(--bg3)' : 'var(--color-accent)',
-                  color: isPrequaling ? 'var(--text2)' : 'var(--on-accent)',
-                  border: 'none',
-                }}
               >
                 {isPrequaling
                   ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 11, height: 11, animation: 'spin 1s linear infinite' }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
@@ -549,8 +525,8 @@ export default function LeadForm({ item }) {
                   {prequalData.screenshotUrl && (
                     <button
                       type="button"
-                      className="btn btn-sm btn-secondary"
-                      style={{ marginLeft: 'auto', fontSize: 10, padding: '2px 8px', color: 'var(--red)' }}
+                      className="btn btn-sm btn-danger"
+                      style={{ marginLeft: 'auto' }}
                       onClick={() => deleteLeadScreenshot(item.id)}
                       title="Remover screenshot"
                     >Remover</button>
@@ -635,7 +611,7 @@ export default function LeadForm({ item }) {
             <button
               type="button"
               className="btn btn-secondary lead-btn-convert"
-              style={{ color: 'var(--green)', gap: 6, fontSize: 12 }}
+              style={{ gap: 6 }}
               onClick={() => {
                 useDash.getState().convertLeadToCliente(item.id);
               }}

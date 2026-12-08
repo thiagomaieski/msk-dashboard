@@ -97,8 +97,8 @@ body.light .projeto-form .custom-select-form {
 
 .projeto-form .form-input:focus,
 .projeto-form .form-textarea:focus {
-  border-color: color-mix(in srgb, var(--accent) 65%, var(--border-strong));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
 }
 
 .projeto-form .form-textarea {

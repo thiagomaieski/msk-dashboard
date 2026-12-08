@@ -794,19 +794,19 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                   style={{ width: 'auto', fontSize: 11, padding: '3px 8px', height: 28 }} />
                 {draftPending && (
                   <>
-                    <button type="button" className="btn btn-sm btn-primary" style={{ fontSize: 11, padding: '3px 10px' }}
+                    <button type="button" className="btn btn-sm btn-primary"
                       disabled={!draftValid} onClick={confirmRetorno}
                       title={draftValid ? 'Salvar esta data de retorno' : 'Data incompleta ou anterior a hoje'}>
                       Agendar
                     </button>
-                    <button type="button" className="btn btn-sm btn-secondary" style={{ fontSize: 11, padding: '3px 10px', color: 'var(--text3)' }}
+                    <button type="button" className="btn btn-sm btn-ghost"
                       onClick={cancelRetorno}>
                       Cancelar
                     </button>
                   </>
                 )}
                 {proximoContato && !draftPending && (
-                  <button type="button" className="btn btn-sm btn-secondary" style={{ fontSize: 11, padding: '3px 10px', color: 'var(--text3)' }}
+                  <button type="button" className="btn btn-sm btn-ghost"
                     onClick={() => scheduleReturn(null)}>
                     Limpar
                   </button>
@@ -885,14 +885,9 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  className="btn btn-sm btn-secondary"
+                  className="btn btn-sm btn-primary"
                   onClick={handleSinglePreQual}
                   disabled={isPrequaling}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 5, fontSize: 11,
-                    background: 'var(--color-accent)',
-                    color: 'var(--on-accent)', border: 'none',
-                  }}
                 >
                   {isPrequaling ? 'Analisando...' : (prequalData ? 'Reanalisar site' : 'Analisar site')}
                 </button>
@@ -902,13 +897,6 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                   onClick={handleQualifyWithAi}
                   disabled={isAiQualifying}
                   title="Analisar dados e print com IA para sugerir chips, resumo e prioridade"
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11,
-                    borderColor: 'color-mix(in srgb, var(--accent) 38%, var(--border))',
-                    background: isAiQualifying ? 'var(--bg2)' : 'var(--accent-bg)',
-                    color: 'var(--accent)',
-                    fontWeight: 600,
-                  }}
                 >
                   <Icon name="sparkles" size={12} />
                   <span>{isAiQualifying ? 'Analisando com IA...' : (item?.aiQualificacao ? 'Refazer IA' : 'Qualificar com IA')}</span>
@@ -956,7 +944,6 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                 <button
                   type="button"
                   className="btn btn-sm btn-primary"
-                  style={{ background: 'var(--color-accent)', borderColor: 'var(--color-accent)', color: 'var(--on-accent)' }}
                   onClick={handleConfirmAiDraft}
                 >
                   Confirmar e Salvar
@@ -1132,8 +1119,7 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                 {prequalData?.screenshotUrl && isPersisted && (
                   <button
                     type="button"
-                    className="btn btn-sm btn-secondary"
-                    style={{ fontSize: 10, padding: '2px 8px', color: 'var(--red)' }}
+                    className="btn btn-sm btn-danger"
                     onClick={() => deleteLeadScreenshot(item.id)}
                   >
                     Remover print
@@ -1176,18 +1162,9 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
             {isPersisted && (
               <button
                 type="button"
-                className="btn btn-sm btn-secondary"
+                className={`btn btn-sm btn-secondary${needsReply ? ' is-on' : ''}`}
                 disabled={needsReply}
                 title={needsReply ? 'A última interação já é uma resposta do lead' : 'Registrar que o lead respondeu'}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                  fontSize: 11,
-                  padding: '3px 10px',
-                  color: needsReply ? 'var(--green)' : 'var(--text2)',
-                  borderColor: needsReply ? 'rgba(16,185,129,0.4)' : undefined,
-                }}
                 onClick={() => addInteraction('resposta_recebida', 'Resposta recebida')}
               >
                 <Icon name="check" size={12} strokeWidth={2.2} />
@@ -1311,16 +1288,6 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                 className="btn btn-sm btn-secondary"
                 onClick={handleGenerateAiMessage}
                 disabled={isGeneratingMsg}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  fontSize: 11,
-                  borderColor: 'color-mix(in srgb, var(--accent) 38%, var(--border))',
-                  background: isGeneratingMsg ? 'var(--bg2)' : 'var(--accent-bg)',
-                  color: 'var(--accent)',
-                  fontWeight: 600,
-                }}
               >
                 <Icon name="sparkles" size={12} />
                 <span>{isGeneratingMsg ? 'Gerando mensagem...' : 'Gerar mensagem com IA'}</span>
@@ -1367,16 +1334,6 @@ export default function LeadDrawer({ isOpen, onClose, item }) {
                     type="button"
                     className="btn btn-sm btn-primary"
                     onClick={handleOpenWhatsAppWithText}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      fontSize: 11,
-                      background: 'var(--color-accent)',
-                      borderColor: 'var(--color-accent)',
-                      color: 'var(--on-accent)',
-                      fontWeight: 600,
-                    }}
                   >
                     <Icon name="message-circle" size={12} />
                     <span>Abrir WhatsApp com o texto</span>

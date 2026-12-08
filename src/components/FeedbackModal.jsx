@@ -50,18 +50,10 @@ export default function FeedbackModal({ onClose }) {
             <button
               key={opt.id}
               type="button"
-              className={`btn btn-sm ${type === opt.id ? 'btn-primary' : 'btn-secondary'}`}
+              className={`btn btn-sm btn-secondary${type === opt.id ? ' is-on' : ''}`}
+              aria-pressed={type === opt.id}
               onClick={() => setType(opt.id)}
-              style={{ 
-                flex: 1, 
-                fontSize: 11,
-                borderColor: type === opt.id ? 'var(--accent)' : 'var(--border)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                padding: '8px 4px'
-              }}
+              style={{ flex: 1, gap: 6 }}
             >
               <Icon d={opt.icon} size={12} />
               {opt.label}

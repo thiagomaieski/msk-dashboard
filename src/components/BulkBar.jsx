@@ -42,8 +42,8 @@ export default function BulkBar() {
       </span>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <button
+          type="button"
           className="btn btn-sm btn-danger"
-          style={{ background: 'var(--red)', color: '#fff', borderColor: 'var(--red)' }}
           onClick={bulkDelete}
         >
           Excluir selecionados
@@ -51,18 +51,11 @@ export default function BulkBar() {
         {currentBulkCol === 'leads' && (
           <>
             <button
-              className="btn btn-sm"
+              type="button"
+              className="btn btn-sm btn-primary"
               onClick={() => handlePreQualification({ withAi })}
               disabled={isPrequaling || selectedWithSiteOrInstagram === 0}
               title={selectedWithSiteOrInstagram === 0 ? 'Nenhum lead selecionado tem site ou Instagram válido' : `Pré-qualificar ${selectedWithSiteOrInstagram} de ${selectedItems.length} lead(s) selecionado(s)`}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 6,
-                background: (isPrequaling || selectedWithSiteOrInstagram === 0) ? 'var(--bg3)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-                color: '#fff', border: 'none', height: 30, fontSize: 12, padding: '0 12px',
-                cursor: (isPrequaling || selectedWithSiteOrInstagram === 0) ? 'not-allowed' : 'pointer',
-                opacity: selectedWithSiteOrInstagram === 0 ? 0.55 : 1,
-                boxShadow: (isPrequaling || selectedWithSiteOrInstagram === 0) ? 'none' : '0 2px 8px rgba(99,102,241,.2)',
-              }}
             >
               {isPrequaling ? (
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 12, height: 12, animation: 'spin 1s linear infinite' }}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
@@ -73,20 +66,11 @@ export default function BulkBar() {
             </button>
             <button
               type="button"
-              className="btn btn-sm btn-secondary"
+              className={`btn btn-sm btn-secondary${withAi ? ' is-on' : ''}`}
               onClick={() => setWithAi(v => !v)}
               aria-pressed={withAi}
               disabled={isPrequaling}
               title="Incluir análise com IA após a pré-qualificação (respeita o teto diário)"
-              style={{
-                height: 30,
-                fontSize: 11,
-                padding: '0 10px',
-                borderColor: withAi ? 'rgba(16,185,129,0.5)' : 'var(--border)',
-                background: withAi ? 'rgba(16,185,129,0.14)' : 'var(--bg3)',
-                color: withAi ? 'var(--green)' : 'var(--text3)',
-                fontWeight: withAi ? 600 : 500,
-              }}
             >
               <Icon name="sparkles" size={12} />
               <span>{withAi ? 'IA ativa' : 'Sem IA'}</span>
@@ -113,7 +97,7 @@ export default function BulkBar() {
           </>
         )}
       </div>
-      <button className="btn-icon" onClick={clearBulk} title="Cancelar" style={{ marginLeft: 10 }}>
+      <button type="button" className="btn-icon" onClick={clearBulk} title="Cancelar seleção" aria-label="Cancelar seleção" style={{ marginLeft: 10 }}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M18 6 6 18M6 6l12 12" />
         </svg>

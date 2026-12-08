@@ -176,7 +176,7 @@ export const createCRMSlice = (set, get) => ({
   },
 
   // ── Fase 1.1: logLeadContact — action unificada de registro de contato ──────
-  logLeadContact: async (leadId, { tipo, texto, novoStatus, proximoContatoOffsetDays }) => {
+  logLeadContact: async (leadId, { tipo, texto, novoStatus, proximoContatoOffsetDays, silent = false }) => {
     const { data, toast } = get();
     const lead = data.leads.find(l => l.id === leadId);
     if (!lead) return;
@@ -249,7 +249,7 @@ export const createCRMSlice = (set, get) => ({
     }
 
     get()._refreshData();
-    toast(tipo === 'abordagem_inicial' ? 'Abordagem registrada com sucesso' : 'Interação registrada com sucesso');
+    if (!silent) toast(tipo === 'abordagem_inicial' ? 'Abordagem registrada com sucesso' : 'Interação registrada com sucesso');
   },
 
   // Remove uma interação persistida (identificada pelo próprio objeto salvo).
@@ -334,7 +334,7 @@ export const createCRMSlice = (set, get) => ({
     toast('Filtro removido.');
   },
 
-  saveLead: async (fields, { restoreHistory = false, keepOpen = false } = {}) => {
+  saveLead: async (fields, { restoreHistory = false, keepOpen = false, silent = false } = {}) => {
     const { data, deleteFile, toast } = get();
 
     // ── Todo lead Fechado vira cliente: a mudança para "Fechado" passa pelo
@@ -384,7 +384,7 @@ export const createCRMSlice = (set, get) => ({
       }
     }
 
-    await get().saveGeneric('leads', { ...fields, modificadoEm: serverTimestamp() }, 'Lead', { keepOpen: keepOpen && !openClosingWizard });
+    await get().saveGeneric('leads', { ...fields, modificadoEm: serverTimestamp() }, 'Lead', { keepOpen: keepOpen && !openClosingWizard, silent });
     if (openClosingWizard) get().openModal('novoFechamento', fields.id);
     return { ok: true, openedClosingWizard: openClosingWizard };
   },

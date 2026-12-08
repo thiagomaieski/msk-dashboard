@@ -911,8 +911,8 @@ body.light .recorrencia-page .btn-primary {
 }
 
 .recorrencia-page .nf-modal-input:focus {
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
 }
 
 .recorrencia-page .nf-modal-input.is-readonly,

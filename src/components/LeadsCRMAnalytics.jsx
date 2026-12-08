@@ -222,18 +222,13 @@ export default function LeadsCRMAnalytics() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 13, color: 'var(--text3)', fontWeight: 500 }}>Período:</span>
-          <div style={{ display: 'inline-flex', background: 'var(--bg2)', padding: 3, borderRadius: 'var(--radius-sm, 8px)', border: '1px solid var(--border)', gap: 4 }}>
+          <div style={{ display: 'inline-flex', background: 'var(--surface-control)', padding: 3, borderRadius: 'var(--radius-pill)', border: '1px solid var(--border)', gap: 2 }}>
             {PERIODOS.map(p => (
               <button
                 key={p.value}
-                className={`btn btn-sm ${periodo === p.value ? 'btn-primary' : 'btn-secondary'}`}
-                style={{
-                  padding: '4px 10px',
-                  fontSize: 12,
-                  borderRadius: 6,
-                  border: 'none',
-                  background: periodo === p.value ? 'var(--primary)' : 'transparent',
-                }}
+                type="button"
+                aria-pressed={periodo === p.value}
+                className={`btn btn-sm ${periodo === p.value ? 'btn-primary' : 'btn-ghost'}`}
                 onClick={() => setPeriodo(p.value)}
               >
                 {p.label}
